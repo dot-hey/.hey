@@ -11,12 +11,13 @@ core.system.link.console::unchanged_entry() {
 
 # A link's line: its origin → its destination.
 core.system.link.console::link_entry() {
-  local origin="$1" label="$2"
+  local origin="$1" label="$2" reason="broken"
+  [ ! -e "$BASE/$label" ] || reason="not in your links"
   case "$3" in
     link) framework.console.output::entry blue "$UI_MARK_LINKED" "$(hey::relative "$origin") $UI_ARROW $label" ;;
     ok) core.system.link.console::unchanged_entry "$label" "already linked" ;;
     move) framework.console.output::entry blue "$UI_MARK_LINKED" "$(hey::relative "$origin") $UI_ARROW $label" "moved; relink" ;;
-    prune) framework.console.output::entry red "$UI_MARK_REMOVED" "$label" "broken; remove" ;;
+    prune) framework.console.output::entry red "$UI_MARK_REMOVED" "$label" "$reason; remove" ;;
     unlink) framework.console.output::entry red "$UI_MARK_REMOVED" "$label" "no longer listed; unlink" ;;
     skip) framework.console.output::entry yellow "$UI_MARK_TAKEN" "$label" "exists; skip" ;;
     relink) framework.console.output::entry red "$UI_MARK_TAKEN" "$label" "exists; replace" ;;
@@ -45,13 +46,16 @@ core.system.link.console::map_entry() {
 }
 
 core.system.link.console::print_seeds() {
-  local note index
+  local note index change
   for note in ${LINK_MAP_NOTES[@]+"${LINK_MAP_NOTES[@]}"}; do
     core.system.link.console::map_entry "$note"
   done
   for index in ${LINK_HOOK_PATHS[@]+"${!LINK_HOOK_PATHS[@]}"}; do
     if [ "${LINK_HOOK_MODES[$index]}" = on ]; then
-      framework.console.output::entry green "$UI_MARK_ADDED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "dotHey's hooks"
+      # Written over a link, the settings become a file of the project's own.
+      change="dotHey's hooks"
+      [ ! -L "${LINK_HOOK_PATHS[$index]}" ] || change="dotHey's hooks, in a file with the linked one's content"
+      framework.console.output::entry green "$UI_MARK_ADDED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "$change"
     else
       framework.console.output::entry red "$UI_MARK_REMOVED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "dotHey's hooks"
     fi

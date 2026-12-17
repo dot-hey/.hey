@@ -1,6 +1,7 @@
 // dotHey's design tokens for the mod, mirroring framework/ui/theme.sh (the
-// CLI's): the same icons, tones and text roles, so both interfaces read as
-// one. Colors are names every surface knows.
+// CLI's): the same icons and text roles. No role sets a color: Claude Code's
+// defaults keep it readable in every theme, and weight, dimming and icons
+// carry the meaning.
 
 export const ICONS = {
   success: '✓',
@@ -20,29 +21,26 @@ export const ICONS = {
 // Text roles: what a piece of text is, and how it's drawn.
 export const ROLES = {
   title: { weight: 'semibold' },
-  heading: { color: 'blue', weight: 'semibold' },
+  heading: { weight: 'semibold' },
   text: {},
   secondary: { dimColor: true },
   muted: { dimColor: true },
   command: { weight: 'semibold' },
-  path: { color: 'gray' },
-  code: { color: 'cyan' },
+  path: { dimColor: true },
+  code: {},
   value: { italic: true },
-  note: { color: 'blueBright', italic: true },
-  brand: { color: 'magenta', weight: 'semibold' },
-  success: { color: 'green', weight: 'semibold' },
-  error: { color: 'red', weight: 'semibold' },
-  warning: { color: 'yellow', weight: 'semibold' },
-  info: { color: 'blueBright', weight: 'semibold' },
-  next: { color: 'magenta', weight: 'semibold' },
-  // Claude Code's own activity, marked apart from dotHey's
-  native: { dimColor: true },
-  nativeBadge: { inverse: true, dimColor: true },
+  note: { italic: true },
+  brand: { weight: 'semibold' },
+  success: { weight: 'semibold' },
+  error: { weight: 'semibold' },
+  warning: { weight: 'semibold' },
+  info: { weight: 'semibold' },
+  next: { weight: 'semibold' },
 }
 
-// The border and accent of dotHey's cards.
 // The frames of the spinner on the stage in progress.
 export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 
-export const CARD = { borderStyle: 'round', borderColor: 'magenta', paddingX: 1 }
-export const PANEL = { borderStyle: 'single', borderColor: 'magenta', paddingX: 1 }
+// The borders of dotHey's cards and panel.
+export const CARD = { borderStyle: 'round', paddingX: 1 }
+export const PANEL = { borderStyle: 'single', paddingX: 1 }

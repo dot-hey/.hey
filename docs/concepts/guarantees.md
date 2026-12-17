@@ -23,7 +23,9 @@ Guarantees are the parts of dotHey that run automatically through your harness's
 
 At the start of every session, agents receive a summary with the status of dotHey, its main instructions, the location of your rules, your preferences, and an index of the other context files.
 
-To define a context file as a rule, add `type: rule` to its frontmatter. Agents are instructed to read the rules before their first change, and the other files when a task requires them. `RULES.md`, `SECURITY.md`, and `STANDARDS.md` are rules by default.
+The summary also instructs agents to onboard before their first reply: they read your product description and rules, review the available commands, features, and decisions, and confirm that they are ready.
+
+To define a context file as a rule, add `type: rule` to its frontmatter. Agents are instructed to read the rules when they onboard, and the other files when a task requires them. `RULES.md`, `SECURITY.md`, and `STANDARDS.md` are rules by default.
 
 ## Guards
 

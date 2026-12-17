@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { CARD, PANEL, ROLES } from '../hooks/lib/theme.js'
 import { emit, session, site, start, toolUse } from './session.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
@@ -111,6 +112,12 @@ test('a stage change is toasted while the panel is closed', async ($, on) => {
   await start($)
   await emit($, 'hey.work.stage.started stage=writing-tests')
   expect(toasts).toEqual(['dotHey: 3/8 Writing tests'])
+})
+
+test("the theme sets no colors, so Claude Code's defaults apply", () => {
+  for (const props of [CARD, PANEL, ...Object.values(ROLES)]) {
+    for (const name of ['color', 'backgroundColor', 'borderColor', 'inverse']) expect(props).not.toHaveProperty(name)
+  }
 })
 
 // Edge

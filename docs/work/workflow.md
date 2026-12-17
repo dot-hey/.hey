@@ -10,6 +10,8 @@ order: 1
 
 At the start of a session, agents receive your project's rules, an index of its context, and the list of available tools. In Claude Code, this is [automatic](../concepts/guarantees.md#session-context). In other harnesses, say *"hey"*, and the agent completes it with the `hey-onboarding` skill.
 
+In both cases, the agent's first reply confirms what it understood about your project and asks what to work on. If your first message is already a request, the agent confirms in one line and starts.
+
 If your project's context isn't ready yet, the agent offers to [prepare it with you](../getting-started/preparing-the-context.md).
 
 ## Building a feature

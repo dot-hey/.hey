@@ -1,5 +1,9 @@
 import { expect, test } from 'claude-code/testing'
-import { COMPOSE, CONTEXT, session, start } from './session.ts'
+import { COMPOSE, CONTEXT, STATUS, session, start } from './session.ts'
+
+const MIGRATE = { status: 'HEY-MIGRATE', message: 'HEY-MIGRATE: Ask the user to run bash hey migrate.', feature: null }
+// What goes to Claude beside a message.
+const sent = async ($) => (await $.prompt.submit({ text: 'hi', wait: false })).context
 
 // Golden
 
@@ -54,7 +58,39 @@ test("dotHey's step shows beside the spinner until the turn ends", async ($, on)
   expect(await after.find({ type: 'Text', text: /dotHey/ })).toBeUndefined()
 })
 
+test('Claude gets the status with the first message, then only when it changed', async ($, on) => {
+  let current = MIGRATE
+  session(on, { status: () => current })
+  await start($)
+  expect(await sent($)).toEqual(["dotHey's status now: " + MIGRATE.message])
+  expect(await sent($)).toBeUndefined()
+  current = STATUS
+  expect(await sent($)).toEqual(["dotHey's status now: " + STATUS.message])
+  expect(await sent($)).toBeUndefined()
+})
+
 // Edge
+
+test('another conversation, or a compacted one, gets the status again', async ($, on) => {
+  let id = 'one'
+  session(on, { id: () => id })
+  await start($)
+  await sent($)
+  id = 'two'
+  expect(await sent($)).toEqual(["dotHey's status now: " + STATUS.message])
+  expect(await sent($)).toBeUndefined()
+  await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'hi', toolUses: [] }] })
+  expect(await sent($)).toEqual(["dotHey's status now: " + STATUS.message])
+})
+
+test("a status that can't be read sends nothing, and is sent once it can", async ($, on) => {
+  let current: unknown = null
+  session(on, { status: () => current })
+  await start($)
+  expect(await sent($)).toBeUndefined()
+  current = STATUS
+  expect(await sent($)).toEqual(["dotHey's status now: " + STATUS.message])
+})
 
 test('without dotHey the system prompt is left alone and focus is off', async ($, on) => {
   session(on, { fail: true })

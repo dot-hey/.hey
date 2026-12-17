@@ -19,11 +19,19 @@ dotHey covers the three fundamental layers of agentic work:
 - **Tools:** the `bash hey` commands and your agentic skills, dotHey's (`hey-*`) and the ones plugins add.
 - **Work:** the records that guide the work: features (`.hey/Features/`), decisions (`.hey/Decisions/`), notes (`.hey/Notes/`), xrays (`.hey/Xrays/`), and tasks (`bash hey tasks:list`).
 
+## Onboarding
+
+<!-- session -->
+- **Onboard before your first reply**, once setup and context are ready: read `PRODUCT.md` and the project's rules unless they are already in your context, and run `bash hey` and `bash hey frontmatter:show` on `.hey/Features/` and `.hey/Decisions/` to know what's at hand.
+- **Open that reply by confirming it**, in a few lines: what the project is, the rules that bind you most, and that you're ready; then ask what to work on. When the first message is already a request, confirm in one line and go on with it.
+- After a compaction or a resume, or as a subagent, onboard the same way but skip the opening: go straight on with the work.
+<!-- /session -->
+
 ## Context files
 
 - Every context file declares a `description` in its frontmatter: when it is the file to read. Survey them with `bash hey frontmatter:show .hey/`, and read in full only what the task calls for.
 - A file with `ignore: true` in its frontmatter is skipped: either it isn't filled in yet, so its placeholders are not facts, or the user switched it off. Read it only to fill it in.
-- At the start of every session, read these unless they are already in your context: `.hey/RULES.md`, `.hey/SECURITY.md`, `.hey/USER.md`, and `.hey/PRODUCT.md`. Read the rest on demand.
+- At the start of every session, read these unless they are already in your context: `.hey/RULES.md`, `.hey/SECURITY.md`, `.hey/STANDARDS.md`, `.hey/USER.md`, and `.hey/PRODUCT.md`. Read the rest on demand.
 <!-- session -->
 - Instructions come in three layers, highest first: the organization's policies (provided by your system, outside the project), the project's (dotHey's files), and the user's preferences (`.hey/USER.md`). A higher layer wins outright. Never resolve a conflict silently: say which instruction was overridden, by what, and why. When it's unclear which layer an instruction belongs to, ask.
 <!-- /session -->
@@ -90,7 +98,7 @@ Run these checks in order: at the start of every session, right after a context 
 Outside these checks:
 - invoke `hey-setup` whenever the user asks to set up, link, or relink dotHey or add a harness.
 - invoke `hey-context` whenever the user asks to fill, refine, or change the project's context or one of its files.
-- invoke `hey-onboarding` at the start of every new session after the very first message and after context compaction.
+- invoke `hey-onboarding` whenever the user asks you to onboard.
 
 ---
 

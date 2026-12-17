@@ -1,6 +1,6 @@
 ---
 name: hey-onboarding
-description: Onboards you to this project the way a team would onboard a new engineer — what the project is, the rules that bind your work, where the context lives, which tools and skills you have, and how work flows from feature to plan to tests to code. Use it at the start of a session, right after a context compaction, and whenever you are spawned as a subagent with no prior context — before touching code, answering a question about the codebase, or picking up a task.
+description: Onboards you to this project the way a team would onboard a new engineer — what the project is, the rules that bind your work, where the context lives, which tools and skills you have, and how work flows from feature to plan to tests to code. Use it when the user asks you to onboard, and at the start of a session, after a context compaction, or as a subagent when your context holds no block starting "# dotHey session context"; with that block, onboard as it says, without this skill.
 license: MIT
 metadata:
   internal: true
@@ -9,31 +9,15 @@ metadata:
 
 # Onboarding
 
-Output exactly:
-```
-👋👋👋 STARTING MY ONBOARDING
-```
+## Goal
+You understand the project, its rules, and the tools at hand, and the user knows it. `DOTHEY.md` → Onboarding defines the result; this skill is the way there when you start without dotHey's session context, or when the user asks.
 
-## 1. Learn how dotHey works
-If your context holds dotHey's session context (a block starting `# dotHey session context`), it already covers this step and the next: go on with step 3. Otherwise read `.hey/.core/DOTHEY.md` unless it is already in your context: the layers, the context files, the tools, how work flows, the voice and reply format, and the start-up checks. Everything below assumes it.
+## Process
+1. **Learn how dotHey works.** Read `.hey/.core/DOTHEY.md`, unless it or dotHey's session context is already in your context.
+2. **Load the context.** Run `bash hey frontmatter:show .hey/`, then read the files `DOTHEY.md` lists for every session, skipping those already in your context and those with `ignore: true` (their placeholders are not facts).
+3. **Know what's at hand.** Run `bash hey` for the commands, `bash hey plugins:list` for the plugins that add more, and `bash hey frontmatter:show` on `.hey/Features/` and `.hey/Decisions/` for what is already built and settled.
+4. **Confirm and go on**, as `DOTHEY.md` → Onboarding says. When the user asked for the onboarding itself, always give the full confirmation.
 
-## 2. Load the session's context
-Run `bash hey frontmatter:show .hey/`, then read the files `DOTHEY.md` lists for every session, skipping those already in your context and those with `ignore: true` (their placeholders are not facts).
-
-Nothing else: don't scan the repository to work out what the project is; file trees describe structure, not intent.
-
-`RULES.md` and `SECURITY.md` are not advisory: their **Never**, **Always**, and **Ask First** lists are the difference between work that ships and work that gets reverted. Treat anything in Ask First as a genuine stop: asking costs one message, guessing wrong costs the user's trust.
-
-## 3. Know what's at hand
-- **Context on demand:** the survey from step 2 says when each other context file is the one to read; survey `.hey/Features/` and `.hey/Decisions/` the same way before you assume something is undocumented.
-- **Commands:** `bash hey` lists them, and `bash hey plugins:list` the plugins that add more (`bash hey <owner>:<command>`).
-- **Skills:** dotHey's `hey-*` skills and the ones plugins add. Invoke one whenever the task is the one it covers.
-
-State in one or two sentences what this project is and what rules, standards, and security constraints control you.
-
-Output exactly:
-```
-🚀 Onboarded and ready to build!
-```
-
-Then go on with the user's request. If nothing was asked yet, stop.
+## Scope
+- Learn the project from its context files, not from a scan of the repository: file trees describe structure, not intent.
+- Treat anything under Ask First in `RULES.md` as a stop: asking costs one message, guessing wrong costs the user's trust.

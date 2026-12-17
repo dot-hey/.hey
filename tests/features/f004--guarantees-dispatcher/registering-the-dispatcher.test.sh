@@ -35,6 +35,18 @@ test_the_users_settings_are_kept() {
   assert_contains "$(registered PreToolUse)" "hooks:run PreToolUse"
 }
 
+test_settings_linked_into_dothey_become_a_file_with_their_content() {
+  mkdir -p "$SANDBOX/.claude" "$DOTHEY/shared"
+  printf '{"model": "opus"}\n' > "$DOTHEY/shared/settings.json"
+  ln -s ../.hey/shared/settings.json "$SANDBOX/$SETTINGS"
+  hey setup --harness claude --yes
+  assert_success
+  [ ! -L "$SANDBOX/$SETTINGS" ] || fail "the settings are still a link"
+  assert_equal "$(json_value "$(cat "$SANDBOX/$SETTINGS")" '.model')" "opus"
+  assert_contains "$(registered PreToolUse)" "hooks:run PreToolUse"
+  assert_equal "$(cat "$DOTHEY/shared/settings.json")" '{"model": "opus"}'
+}
+
 test_a_settings_file_that_is_not_json_is_left_untouched() {
   mkdir -p "$SANDBOX/.claude"
   printf '{ not json\n' > "$SANDBOX/$SETTINGS"

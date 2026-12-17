@@ -7,6 +7,13 @@ test_status_show_gives_the_status_code() {
   assert_equal "$(status_value .status)" "HEY-SETUP"
 }
 
+test_status_show_gives_the_status_with_its_meaning() {
+  local explained
+  hey codes:explain HEY-SETUP --json
+  explained="$OUTPUT"
+  assert_equal "$(status_value .message)" "HEY-SETUP: $(json_value "$explained" .meaning) $(json_value "$explained" .next)"
+}
+
 test_the_newest_feature_and_its_stage_are_shown() {
   feature_record f001--old "" ""
   sleep 1

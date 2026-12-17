@@ -21,6 +21,8 @@ const SOURCE = { harness: 'claude' }
 let compiled = compile(null)
 let context = ''
 let status = null
+// The status code each conversation (by its id) last got with a message.
+const told = new Map()
 let root = ''
 let step = ''
 let stages = initial()
@@ -143,6 +145,26 @@ export function register(on) {
     const composed = await next(e)
     if (!context) return composed
     return { ...composed, sections: [...composed.sections, { id: 'dothey:session', text: context, scope: 'session' }] }
+  })
+
+  // dotHey's status, asked again with every message, goes to Claude with a
+  // conversation's first one and whenever it changed: a running conversation
+  // keeps the system prompt it started with, which may hold an older status
+  on('prompt.submit', async ($, e, next) => {
+    const current = await heyJson($, ['status:show', '--json'])
+    const conversation = await $.session.id()
+    if (!current?.message || told.get(conversation) === current.status) return next(e)
+    if (current.status !== status?.status) await refresh($)
+    const sent = await next({ ...e, context: [...(e.context ?? []), "dotHey's status now: " + current.message] })
+    if (!sent.drop) told.set(conversation, current.status)
+    return sent
+  })
+
+  // A compacted conversation is rebuilt, so its next message says the status
+  on('session.compact', async ($, e, next) => {
+    const compacted = await next(e)
+    if (!e.agentId) told.delete(await $.session.id())
+    return compacted
   })
 
   // The SessionStart hook's copy, dropped while the system prompt has one

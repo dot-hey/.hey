@@ -4,7 +4,7 @@ DESCRIPTION="Show where the work stands: dotHey's status code and the latest fea
 HIDDEN=true
 JSON=true
 
-hey::use framework.console.output framework.helpers.json core.guarantees.session
+hey::use framework.console.output framework.helpers.json core.guarantees.codes core.guarantees.session
 
 usage() {
   cat <<EOF2
@@ -16,7 +16,8 @@ Usage:
   bash hey status:show [--json]
 
 Options:
-  --json       Print {"status", "feature": {"id", "name", "stage"} | null}.
+  --json       Print {"status", "message", "feature": {"id", "name", "stage"}
+               | null}; "message" is the status with its meaning and next step.
   -h, --help   Show this help.
 EOF2
 }
@@ -54,7 +55,8 @@ handle() {
       "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(stage_of "$file")")")
   fi
   if $HEY_JSON; then
-    printf '{"status":%s,"feature":%s}\n' "$(framework.helpers.json::string "$status")" "$feature"
+    printf '{"status":%s,"message":%s,"feature":%s}\n' "$(framework.helpers.json::string "$status")" \
+      "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" "$feature"
   elif [ "$feature" = null ]; then
     printf '%s\n' "$status"
   else
