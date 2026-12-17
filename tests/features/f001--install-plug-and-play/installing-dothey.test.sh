@@ -29,7 +29,7 @@ test_install_with_setup_flags_runs_setup() {
   installer --harness agents --type parallel --yes
   assert_success
   assert_equal "$(setting_value '.state.setup.harnesses[]' "$SANDBOX/project/.hey/hey.json")" "agents"
-  assert_link_to "$SANDBOX/project/.agents/skills/hey-onboard" "$SANDBOX/project/.hey/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/project/.agents/skills/hey-onboarding" "$SANDBOX/project/.hey/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 test_install_into_agents() {

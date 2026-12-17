@@ -1,18 +1,17 @@
 ---
 title: Preparing the context
-description: Turning what you know about the project into the context files every agent reads.
+description: Describing your project to your agent, so that every future session starts with that knowledge.
 order: 3
 ---
 
 # Preparing the context
 
-Once dotHey is set up, tell your agent *"set up dotHey"* (or just *"I'm using dotHey"*). The `hey-ready` skill takes it from there:
+After setup, the next step is to describe your project. Tell your agent *"hey"*. It first completes any remaining steps of the setup, and then prepares the context with you, using the `hey-context` skill:
 
-1. It finishes whatever setup left for it, such as splitting your existing instruction files into dotHey's.
-2. It invites you to talk about the project: what it is and who it's for, the tech, the company, how you like to work, and your rules. Write as much or as little as you like; pasting existing docs works too.
-3. For an existing project, it reads cheap signals first (manifests, the README, the CI config) and drafts from them, so you correct a draft instead of starting from a blank page.
-4. It places each piece where it belongs: `PRODUCT.md`, `TECHSTACK.md`, `RULES.md`, and the rest. Facts it inferred are marked *(inferred)* until you confirm them.
+1. If your project already contains code, the agent reads key files, such as the README and the CI configuration, and prepares a first draft. You can then correct the draft instead of starting from an empty page.
+2. It invites you to talk about your project: its purpose and audience, the technology, your company, your way of working, and your rules. You can write as much or as little as you like, or paste existing documents.
+3. It saves the information in the corresponding files, such as `PRODUCT.md`, `TECHSTACK.md`, and `RULES.md`. Anything the agent deduced is marked *(inferred)* until you confirm it.
 
-When it's done, `state.isReady` in `.hey/hey.json` is `true`, and every new session onboards with the full context. Tell your agent more at any time; it updates the right file.
+Every new session then includes this context. You can give your agent more information at any time, and it updates the corresponding file.
 
 Next: [build your first feature](your-first-feature.md).

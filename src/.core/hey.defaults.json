@@ -2,6 +2,11 @@
   "general": {
     "timezone": ""
   },
+  "guards": {
+    "gitDir": true,
+    "remoteExec": true,
+    "http": true
+  },
   "tasks": {
     "service": "file",
     "githubRepo": ""
@@ -9,7 +14,7 @@
   "plugins": {
     "unprefixedCommandOwners": [],
     "denyLinkOrigin": [],
-    "denyLinkDestination": ["@hey:AGENTS.md", "@hey:GUIDELINES.md", "@hey:RULES.md", "@hey:SECURITY.md", "@hey:USER.md", "AGENTS.md"]
+    "denyLinkDestination": ["@hey:AGENTS.md", "@hey:RULES.md", "@hey:SECURITY.md", "@hey:USER.md", "AGENTS.md", ".claude/settings.json"]
   },
   "links": {
     "@hey:AGENTS.md": ["AGENTS.md"],

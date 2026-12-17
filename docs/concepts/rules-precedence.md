@@ -1,15 +1,15 @@
 ---
 title: Rules precedence
-description: How dotHey's rules sit beneath your organization's policies and above personal preferences.
+description: Which rules apply when your organization, your project, and your preferences differ.
 order: 2
 ---
 
 # Rules precedence
 
-**dotHey is not a harness**, so it doesn't enforce a hierarchy of rules on its own. It assumes your organization provisions its own policies, and that dotHey sits beneath them. When rules conflict, agents are told to flag the conflict, never to resolve it silently.
+Your agents can receive instructions from three sources. When they differ, we recommend this order of precedence, from highest to lowest:
 
-The recommended precedence, highest first:
+1. **Organization policies** are defined by your organization and provided through your system. Ideally, you can't edit them.
+2. **Project rules** are the rules in dotHey's files. Your team agrees on them and commits them with the project.
+3. **Your preferences** are your personal choices, in `.hey/USER.md`. Ideally, you don't commit this file.
 
-1. **Organization policies.** Provisioned on your system by your organization; ideally read-only for you.
-2. **Project guidelines** (dotHey). Agreed by the team and committed with the project.
-3. **User preferences.** Yours alone, in `.hey/USER.md`, ideally not committed.
+dotHey isn't a harness, so it can't enforce this order. Instead, it instructs agents to tell you about any conflict, and never to resolve one silently.

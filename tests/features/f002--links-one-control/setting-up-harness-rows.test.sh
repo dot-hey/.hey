@@ -22,7 +22,7 @@ test_unchoosing_a_harness_keeps_a_folder_a_chosen_one_reads() {
   hey setup --harness agents,codex --yes
   hey setup --harness agents --yes
   assert_success
-  assert_link_to "$SANDBOX/.agents/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.agents/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 # Edge

@@ -15,6 +15,8 @@ Turn the feature's failing tests green, one test at a time, writing code that ma
 ## Before Start
 Output exactly: 💻💻💻 BEGIN IMPLEMENTING
 
+Then run `bash hey events:emit hey.work.stage.started stage=coding`, so dotHey's interfaces show the stage.
+
 ## Process
 
 1. **Load the target.** Read the feature doc's `Implementation Plan` (steps, file paths, out of scope), `Specification`, and `Constraining Rules`, plus the failing test files. Follow `RULES.md` and `STANDARDS.md`; a `Constraining Rules` entry is a decision already made, not a suggestion.
@@ -41,7 +43,7 @@ Output exactly: 💻💻💻 BEGIN IMPLEMENTING
 
 10. **Clean up.** Once every item of the plan's DoD checklist is done, remove the `Implementation Plan` section.
 
-11. **Report** per the reply format in `GUIDELINES.md`.
+11. **Report** per the reply format in `.hey/.core/REPLIES.md`.
 
 ## Scope
 Build what the plan covers, nothing past it. Refactors, cleanups, and improvements you notice along the way get mentioned in the report, not committed silently — unplanned changes are the ones nobody reviews.

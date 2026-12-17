@@ -8,7 +8,7 @@ test_deleting_a_row_unlinks_what_it_linked() {
   delete_link '["@dotheySkills"]'
   hey link -y
   assert_success
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
   assert_link_to "$SANDBOX/AGENTS.md" "$DOTHEY/AGENTS.md"
 }
 
@@ -26,10 +26,10 @@ test_deleting_an_append_row_takes_its_section_out() {
 
 test_a_link_a_row_wants_is_made_again_after_deleting_it_by_hand() {
   hey setup --harness claude --yes
-  rm -- "$SANDBOX/.claude/skills/hey-onboard"
+  rm -- "$SANDBOX/.claude/skills/hey-onboarding"
   hey link -y
   assert_success
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 test_a_hand_made_link_into_dothey_with_no_row_is_previewed_and_removed() {

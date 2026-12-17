@@ -1,29 +1,41 @@
 ---
 title: The hey command
-description: The one entry point for you and your agents, and the conventions every command follows.
+description: The command that you and your agents use for every dotHey operation, and its conventions.
 order: 5
 ---
 
 # The hey command
 
-`hey` at your project root is the one entry point for you and your agents. Run `bash hey` for the list, and `--help` on any command for its usage, options, and examples.
+You and your agents use the same command for every dotHey operation: `hey`, in your project's root. Run `bash hey` to list all commands, or add `--help` to any command to see its usage, options, and examples. You can also browse them in the [reference](../reference/hey.md).
 
-| Area | Commands |
+## Conventions
+
+All commands follow the same conventions, so once you've learned one, the others feel familiar.
+
+- **Arguments and options:** the target of a command is an argument, such as `<id>` or `<version>`. Everything else is an option.
+- **Option values:** you can separate the value with a space or an equals sign: `--status done` or `--status=done`.
+- **Short options:** `-y` (`--yes`), `-v` (`--verbose`), `-s` (`--status`), `-l` (`--limit`), `-p` (`--page`), and `-h` (`--help`). `bash hey -v` displays the installed version.
+- **Preview:** use `--preview` or `--dry-run` to see the changes before applying them.
+- **Replacing files:** use `--overwrite` or `--force` to replace existing files.
+- **Missing values:** at a terminal, the command asks for any required value that's missing, and then shows you the complete command for next time. Without a terminal, it returns an error with the name of the option.
+- **Typing errors:** if you mistype a command, dotHey suggests the closest one.
+
+## Using the command in scripts
+
+Commands that return data accept `--json`. The result is printed to stdout. Errors, warnings, and other messages are printed to stderr, as one JSON object per line:
+
+| Object | Content |
 |---|---|
-| dotHey itself | `link`, `upgrade`, `migrate`, `version` |
-| Links | `plugins:link`, `plugins:unlink` |
-| Plugins | `plugins:add`, `plugins:update`, `plugins:remove`, `plugins:list`, `plugins:new` |
-| Records | `features:create`, `decisions:create`, `decisions:update`, `decisions:impact`, `decisions:citers`, `decisions:check`, `notes:create`, `xrays:create`, `frontmatter:show` |
-| Tasks | `tasks:initialize`, `tasks:create`, `tasks:update`, `tasks:get`, `tasks:list`, `tasks:delete`, `tasks:todo`, `tasks:doing`, `tasks:paused`, `tasks:done`, `tasks:discarded` |
-| Releases | `release:create`, `release:push`, `release:token`, `release:token:delete` |
+| `error` | `code`, `exitCode`, `message`, `run`, and `next` |
+| `warning`, `notice`, `next` | `message` and `run` |
 
-Every command follows the same conventions:
+`run` contains the dotHey command mentioned in the message, or `null`. To get the description of the commands themselves as JSON, use `bash hey --json` or `bash hey help <command> --json`.
 
-- What it acts on is a parameter (`<id>`, `<owner>/<name>`, `<version>`); how it acts is a flag.
-- Flags take their value after a space or an `=`: `--status done` or `--status=done`.
-- Common flags have short forms: `-y, --yes`, `-v, --verbose`, `-s, --status`, `-l, --limit`, `-p, --page`, `-h, --help`; `bash hey -v` is the version: the release (`dotHey 1.2.0`, `state.version`, written by the release that shipped it), with the installed commit too under `--json`.
-- What changes things can be looked at first with `--preview` (also `--dry-run`); `--overwrite` (also `--force`) replaces what's already there.
-- At a terminal, a missing required value is asked for, then the full command is shown to reuse; without one, it fails naming the flag.
-- Data commands take `--json`: the result alone on stdout; on stderr, one JSON object per line for everything else, an error as `{"error": {"code", "exitCode", "message", "run", "next"}}`, and a warning, notice, or next step as `{"warning" | "notice" | "next": {"message", "run"}}` (`run`: the dotHey command it names, or `null`). `bash hey --json` lists the commands, and `bash hey help <command> --json` describes one; both hold everything their help page says (`about`, `usage`, `arguments`, `options`, `notes`, `examples`, and any other section under `sections`).
-- Exit statuses: `0` success (an empty result too), `1` failure (or problems found, for `decisions:check`), `2` wrong usage, `4` not found, `5` needs something first (a person at a terminal, a clean tree…), `130` interrupted.
-- A mistyped command suggests the closest one; a wrong argument shows the usage line and where the help is. Each help ends with a link to these docs.
+| Exit status | Meaning |
+|---|---|
+| `0` | Success, including an empty result |
+| `1` | Failure, or problems found by `decisions:check` |
+| `2` | Incorrect usage |
+| `4` | Not found |
+| `5` | A requirement is missing, such as a person at a terminal or a clean working tree |
+| `130` | Interrupted |

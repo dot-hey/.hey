@@ -14,7 +14,7 @@ HARNESS_ID_PATTERN='^[a-z][a-z0-9-]*$'
 # What a harness can be given, each a module in capabilities/ with the same
 # calls (rows, destinations, scan),
 # used for every harness whose data declares it.
-HARNESS_CAPABILITIES=(instructions skills agents)
+HARNESS_CAPABILITIES=(instructions skills agents replies mod)
 
 # Every harness folder holding the interface and its data, by id.
 core.harnesses.harness::ids() {

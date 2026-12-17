@@ -21,7 +21,7 @@ Usage:
 
 Arguments:
   <owner>/<name>       The plugin's GitHub repo, as GitHub names it; dotHey
-                       knows it by that name in lowercase, . and _ as -.
+                       knows it by that name in lowercase.
   @<version>           A branch, tag or commit (default: main).
   <GitHub URL>         The repo's address: https://github.com/<owner>/<name>,
                        .../tree/<version>, .../commit/<sha>, or its git@ form.
@@ -143,9 +143,9 @@ Notes:
 Remove a plugin and everything it linked.
 
 ```text
-Removes the plugin's files and lock entry, its links in .hey/hey.json,
-everything it linked, and the sections it appended. Its settings, secrets and
-records are listed for you to review.
+Removes the plugin's files, its settings and links in .hey/hey.json,
+everything it linked, and the sections it appended. Its secrets in .env
+stay, and are listed for you to review.
 
 Usage:
   bash hey plugins:remove <owner>/<name> [-y, --yes]

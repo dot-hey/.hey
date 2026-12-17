@@ -1,38 +1,47 @@
 ---
 title: The public API
-description: The functions and modules plugin code may use.
+description: The functions and modules available to plugins.
 order: 7
 ---
 
 # The public API
 
-Plugin code may use this, and only this; `hey::use` refuses anything else.
+Your plugin can use all the functions and modules on this page. The rest of dotHey's code is private and can change at any time, so plugins can't load it.
 
-**The `hey::` functions:**
+## Functions
 
-| Function | Does |
+| Function | Purpose |
 |---|---|
-| `hey::use <module>...` | Load modules |
-| `hey::path project\|dothey\|plugin` | The project's, dotHey's, or the plugin's directory |
-| `hey::relative <path>` | A path relative to the project, for messages |
-| `hey::setting <path> [default]` | Read one of dotHey's settings (never `state.*`) |
-| `hey::state <path> [default]` | Read dotHey's own state (`state.*`: the installed commit, `isReady`, `setup.*`); only dotHey writes it |
-| `hey::version` | dotHey's release (`state.version`, `N.N.N`), for display |
-| `hey::plugin_setting <key> [default]`, `hey::save_plugin_setting <key> <json>` | Read and write its own settings |
-| `hey::secret`, `hey::save_secret`, `hey::remove_secret` | Its own secrets |
-| `hey::plugin_key <name>`, `hey::plugin_name <key>` | A plugin's `<owner>/<folder>` from its name, and back |
-| `hey::call <command> [args]` | Run another `bash hey` command |
-| `hey::raise <message> [next step]...`, `hey::abort …` | Report an error (and exit) |
-| `hey::on_exit <command> [<argument>...]` | Run cleanup when the command ends; each argument stays one word, never code |
+| `hey::use <module>...` | Loads modules |
+| `hey::path project\|dothey\|plugin` | Returns the folder of the project, dotHey, or the plugin |
+| `hey::relative <path>` | Returns a path relative to the project, for use in messages |
+| `hey::setting <path> [default]` | Reads one of dotHey's settings |
+| `hey::state <path> [default]` | Reads one of the values that dotHey maintains for its own use, such as `isReady` |
+| `hey::version` | Returns the version of dotHey, for display |
+| `hey::plugin_setting <key> [default]`, `hey::save_plugin_setting <key> <json>` | Read and save the plugin's settings |
+| `hey::secret`, `hey::save_secret`, `hey::remove_secret` | Read, save, and remove the plugin's secrets |
+| `hey::plugin_key <name>`, `hey::plugin_name <key>` | Convert between the [name and the folder](#plugin-names) of a plugin |
+| `hey::call <command> [args]` | Runs another `bash hey` command |
+| `hey::raise <message> [next step]...` | Reports an error |
+| `hey::abort <message> [next step]...` | Reports an error and stops the command |
+| `hey::on_exit <command> [<argument>...]` | Runs a command when the current one ends, such as to delete temporary files |
 
-**Modules:**
+## Modules
 
-- `framework.helpers.*`: `fs`, `text`, `kv`, `date`, `frontmatter`, `template`, `record`, `json`, `net`, `emoji`, `secrets`.
-- `framework.console.*`: `output`, `prompt`, `terminal`, `args`.
-- `framework.ui.*`: `theme`, `screen`, and the components `banner`, `box`, `message`, `list`, `rule`, `select`, `checkbox`, `confirm`, `progress`, `steps`, `spinner`.
-- `framework.integrations.<name>.service`: `github`.
-- Its own code: `plugins.<owner>.<folder>.<path>`.
+| Module | Content |
+|---|---|
+| `framework.helpers.*` | `fs`, `text`, `kv`, `date`, `frontmatter`, `template`, `record`, `json`, `net`, `emoji`, `secrets` |
+| `framework.console.*` | `output`, `prompt`, `terminal`, `args` ([Output conventions](output-conventions.md)) |
+| `framework.ui.*` | `theme`, `screen`, and the [UI components](ui-components.md) |
+| `framework.integrations.<name>.service` | `github` |
+| `plugins.<owner>.<folder>.<path>` | The plugin's own code |
 
-Every function is named after its module: `framework.console.output::success`, `plugins.acme.widgets.db::seed`.
+The name of a function starts with the name of its module, such as `framework.console.output::success` or `plugins.acme.widgets.db::seed`. [Framework](../core/framework.md) describes the purpose of each module.
 
-**A plugin's name is its GitHub repo's**, `<owner>/<name>` in lowercase, as GitHub tells repos apart: `acme/my-plg`, `acme/my.plg`, and `acme/my_plg` are three plugins, `acme/MyPlg` and `acme/myplg` one. Commands, settings (`plugins["acme/my.plg"]`), links, and the lock use the name. Its **folder** in `.hey/.plugins/<owner>/` is the name too, unless the name can't be a folder and module name (anything but letters, digits, and `-`, or a name Windows reserves): then it is the name with those characters as `-` and a random noun (`my-plg---otter`), and dotHey says so as it installs. The lock records it as `directory`. The folder names the plugin's modules (`plugins.acme.my-plg---otter.db`) and its secrets' prefix; `hey::plugin_key` and `hey::plugin_name` turn one into the other. dotHey's `core.*` modules, `internal` parts of the framework, and other plugins are off limits.
+## Plugin names
+
+The name of a plugin is the name of its GitHub repository in lowercase, `<owner>/<name>`. Commands, settings, and links use this name.
+
+dotHey installs the plugin in a folder with the same name, in `.hey/.plugins/<owner>/`. Folder names can contain only letters, digits, and hyphens. If the name of your plugin contains other characters, or is reserved by Windows, dotHey uses a similar folder name with a random word at the end, and displays it during the installation. For example, the folder of `acme/my.plg` could be `my-plg---otter`.
+
+The modules and secrets of a plugin use the name of its folder, as in `plugins.acme.my-plg---otter.db`.

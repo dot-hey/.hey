@@ -1,0 +1,6 @@
+{
+  "name": "dothey",
+  "version": "1.0.0",
+  "description": "dotHey's Claude Code interface: its session context in the system prompt, a status band, step labels, announcements, /hey, and report cards.",
+  "author": { "name": "dotHey" }
+}

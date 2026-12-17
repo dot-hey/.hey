@@ -1,24 +1,26 @@
 ---
 title: Records
-description: Features, decisions, notes, and tasks: the numbered documents that outlive the chat.
+description: The numbered documents for your features, decisions, notes, and tasks.
 order: 4
 ---
 
 # Records
 
-Records are the project's numbered documents, each in its own directory of `.hey/`, each created by a command that picks the next number and the file name for you.
+Records preserve the knowledge that would otherwise disappear with a chat: what you're building, what you've decided, and what remains to be done. Each record is a numbered Markdown file in `.hey/`. The commands assign the number and the file name for you.
 
-| Record | Directory | Created with |
+| Record | File | Command |
 |---|---|---|
 | Feature | `Features/fNNN--slug.md` | `bash hey features:create` |
 | Decision | `Decisions/dNNN--slug.md` | `bash hey decisions:create` |
 | Note | `Notes/nNNN--slug.md` | `bash hey notes:create` |
-| Xray | `Xrays/xNNN--slug.md` | `bash hey xrays:create` |
-| Task | `Tasks/tNNN--slug.md`, or GitHub issues | `bash hey tasks:create` |
+| [Xray](xrays.md) | `Xrays/xNNN--slug.md` | `bash hey xrays:create` |
+| Task | `Tasks/tNNN--slug.md`, or a GitHub issue | `bash hey tasks:create` |
+
+You rarely need to run these commands yourself. Describe what you need, and your agent creates the record.
 
 ## Features
 
-A feature is a specification: what to build, its constraints, the decisions it relies on, and, once planned, how to build it. The template's sections become flags:
+A feature record contains the specification: the expected behavior, the constraints, and the related decisions. Later, it also includes the implementation plan. Each section of the template has its own option:
 
 ```sh
 bash hey features:create "Password reset" \
@@ -29,7 +31,7 @@ bash hey features:create "Password reset" \
 
 ## Decisions
 
-A decision is a rule the project has settled, written as one first-person sentence anyone can obey: *"We keep the session JWT in an httpOnly cookie."* Decisions link the ones that shaped them and the features they affect, and dotHey keeps those links honest.
+A decision record contains a rule that your project has agreed on, in one clear sentence: *"We keep the session JWT in an httpOnly cookie."* It also links to the decisions that influenced it and the features it affects.
 
 ```sh
 bash hey decisions:create "JWT in httpOnly cookie" \
@@ -37,16 +39,16 @@ bash hey decisions:create "JWT in httpOnly cookie" \
   --explanation "Every authenticated response sets it as one." \
   --status accepted --influenced-by 002 --impacts 7
 
-bash hey decisions:impact 002,005                  # the features citing these decisions
-bash hey decisions:impact --term session,jwt       # the docs mentioning these terms
-bash hey decisions:citers 004                      # the decisions pointing at 004
+bash hey decisions:impact 002,005                  # the features that cite these decisions
+bash hey decisions:impact --term session,jwt       # the documents that mention these terms
+bash hey decisions:citers 004                      # the decisions that refer to 004
 bash hey decisions:update 002 --status superseded --by 007
-bash hey decisions:check                           # every link between decisions resolves
+bash hey decisions:check                           # checks the links between decisions
 ```
 
 ## Notes
 
-A note parks an idea for later, with no commitment. Without a name it gets a random one, like `swift-otter`.
+A note saves an idea for later, without any commitment. If you don't provide a name, dotHey assigns a random one, such as `swift-otter`.
 
 ```sh
 bash hey notes:create "Cache idea"
@@ -54,7 +56,7 @@ bash hey notes:create "Cache idea"
 
 ## Tasks
 
-Tasks live in the service you choose with `bash hey tasks:initialize`: plain files in `.hey/Tasks/`, or GitHub issues labelled `task`. Every `tasks:*` command works the same either way.
+You can keep your tasks as files in `.hey/Tasks/` or as GitHub issues with the `task` label. Choose the option you prefer with `bash hey tasks:initialize`. The commands work the same way with both.
 
 ```sh
 bash hey tasks:create "Throttle failed logins" --description "Brute-force attempts aren't throttled."

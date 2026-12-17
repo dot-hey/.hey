@@ -17,7 +17,7 @@ Usage:
 
 Arguments:
   <owner>/<name>       The plugin's GitHub repo, as GitHub names it; dotHey
-                       knows it by that name in lowercase, . and _ as -.
+                       knows it by that name in lowercase.
   @<version>           A branch, tag or commit (default: $PLUGIN_DEFAULT_REF).
   <GitHub URL>         The repo's address: https://github.com/<owner>/<name>,
                        .../tree/<version>, .../commit/<sha>, or its git@ form.

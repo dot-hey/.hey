@@ -7,9 +7,9 @@ hey::use framework.console.args framework.console.output framework.console.promp
 
 usage() {
   cat <<USAGE
-Removes the plugin's files and lock entry, its links in $(hey::relative "$SETTINGS_FILE"),
-everything it linked, and the sections it appended. Its settings, secrets and
-records are listed for you to review.
+Removes the plugin's files, its settings and links in $(hey::relative "$SETTINGS_FILE"),
+everything it linked, and the sections it appended. Its secrets in $(hey::relative "$HOST_ENV_FILE")
+stay, and are listed for you to review.
 
 Usage:
   bash hey plugins:remove <owner>/<name> [-y, --yes]

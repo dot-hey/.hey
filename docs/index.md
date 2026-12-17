@@ -1,16 +1,24 @@
 ---
 title: dotHey documentation
-description: Everything about dotHey, from what it is to extending it, in the order you meet it.
+description: Everything you need to use, extend, and contribute to dotHey.
 order: 0
 ---
 
 # dotHey documentation
 
-- **[Prologue](prologue/introduction.md):** what dotHey is, release notes, upgrading between versions, and contributing.
-- **[Concepts](concepts/context-tools-and-work.md):** how dotHey thinks: context, tools, and work; rules precedence; who owns what; agent mode.
-- **[Getting started](getting-started/installation.md):** installing, setting up your harnesses, preparing the context, and your first feature.
-- **[Configuration](configuration/settings.md):** settings, feature flags, linking, `.env` and secrets, GitHub access, and plugins.
+Welcome! If you're new to dotHey, start with the [introduction](prologue/introduction.md), and then [install it](getting-started/installation.md) in your project.
+
+## Using dotHey
+
+- **[Prologue](prologue/introduction.md):** what dotHey is, its releases, and how to contribute.
+- **[Concepts](concepts/context-tools-and-work.md):** the ideas behind dotHey, including its three layers and its guarantees.
+- **[Getting started](getting-started/installation.md):** installation, setup, and your first feature.
+- **[Configuration](configuration/settings.md):** settings, links, secrets, GitHub access, and plugins.
 - **[Working with agents](work/workflow.md):** the workflow, skills, reply flags, records, and xrays.
-- **[Extending](extending/plugins.md):** writing plugins: commands, context, skills, the public API, and publishing.
-- **[Maintenance](maintenance/updating.md):** updating, migrations, relocating, and releases.
-- **[Reference](reference/hey.md):** every command, with its usage, options, and examples.
+- **[Maintenance](maintenance/updating.md):** updates, migrations, relocation, and releases.
+- **[Reference](reference/hey.md):** all commands, with their options and examples.
+
+## Extending and contributing
+
+- **[Extending](extending/plugins.md):** creating and publishing your own plugins.
+- **[The core](core/architecture.md):** the internal structure of dotHey, for contributors.

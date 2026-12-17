@@ -1,6 +1,7 @@
 ---
 name: SECURITY.md
 description: Security practices and rules for AI coding agents — secure coding, secrets handling, dependency vetting, and how to treat untrusted external content, tools, skills, and MCPs. Apply throughout the work, not just at review time.
+type: rule
 ---
 
 # Security

@@ -22,7 +22,7 @@ The Markdown files at the top of `.hey/`. Survey them with `bash hey frontmatter
 
 - `RULES.md`, `SECURITY.md`, and `STANDARDS.md` ship as dotHey's opinionated defaults, active from the start: keep them, only extend them and replace placeholders. A user who wants one off sets `ignore: true` in its frontmatter.
 - `USER.md` holds the user's personal preferences: fill it only with what they say about how they like to work.
-- Out of scope: `AGENTS.md` and `.core/DOTHEY.md` (dotHey's), `SCHEMA.md` (generated), and plugin regions (between `<!-- <owner>/<name> -->` markers).
+- Out of scope: `AGENTS.md` and `.core/` (dotHey's), `SCHEMA.md` (generated), and plugin regions (between `<!-- <owner>/<name> -->` markers).
 
 ## 1. Know where you start
 Two answers, each from a command:
@@ -59,7 +59,7 @@ Only after a pass over the whole context, not a single-file request:
 - If the scan's `setup.pending` lists `context`, run `bash hey setup:done context`.
 
 ## 5. Report
-In the reply format of `DOTHEY.md`:
+In the reply format of `REPLIES.md`:
 
 - ✅ The files prepared.
 - ⚠️ Only the gaps that would weaken the work — a file still empty, or a section too thin to guide decisions (e.g. no tech stack, no audience for the product) — each with what would make it sound. Don't list every empty section, and don't ask questions for their own sake; the user can add more anytime by just saying it.
@@ -69,4 +69,4 @@ Output exactly:
 ✅✅✅ PROJECT CONTEXT READY
 ```
 
-Then stop: touch no other file and code nothing. Go on with the next start-up check in `DOTHEY.md`.
+Then stop: touch no other file and code nothing. Go on with the next start-up check in `DOTHEY.md`, when you're following it.

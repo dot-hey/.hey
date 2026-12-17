@@ -10,7 +10,7 @@ test_relocate_moves_dothey_into_agents_and_keeps_it_working() {
   assert_file "$SANDBOX/.agents/.hey/.core/system/boot.sh"
   assert_no_file "$SANDBOX/.hey"
   assert_link_to "$SANDBOX/hey" "$SANDBOX/.agents/.hey/.core/system/bin/hey"
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$SANDBOX/.agents/.hey/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$SANDBOX/.agents/.hey/.core/modules/onboarding/skills/hey-onboarding"
   assert_link_to "$SANDBOX/AGENTS.md" "$SANDBOX/.agents/.hey/AGENTS.md"
   assert_contains "$(cat "$SANDBOX/.agents/.hey/AGENTS.md")" ".agents/.hey/"
   assert_not_contains "$(cat "$SANDBOX/.agents/.hey/AGENTS.md")" ".agents/.agents/"
@@ -30,7 +30,7 @@ test_setup_relocates_when_asked() {
   hey setup --harness claude --dir .agents/.hey --yes
   assert_success
   assert_file "$SANDBOX/.agents/.hey/.core/system/boot.sh"
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$SANDBOX/.agents/.hey/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$SANDBOX/.agents/.hey/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 # Edge

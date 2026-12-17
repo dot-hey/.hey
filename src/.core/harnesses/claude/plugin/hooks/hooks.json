@@ -1,0 +1,4 @@
+{
+  "description": "dotHey's mod: presentation and channels for its guarantees",
+  "modules": ["./register.js"]
+}

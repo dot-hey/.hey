@@ -1,17 +1,19 @@
 ---
 title: Context, skills, agents, and stubs
-description: What a plugin's directories become in the project.
+description: Adding knowledge, skills, agents, and files to a user's project.
 order: 5
 ---
 
 # Context, skills, agents, and stubs
 
-| Directory | Suggested as |
-|---|---|
-| `context/<Doc>.md` | An append to `.hey/<Doc>.md`, created when dotHey has none |
-| `skills/<name>/` | A link into `.agents/skills/` |
-| `agents/<name>.md` | A link into `.agents/agents/` |
-| `stubs/<path>.stub` | An append to `<path>` in the project |
+dotHey suggests links and additions to the user based on the folders in your plugin:
 
-- Appends go between markers naming the plugin, so they never collide with dotHey's or another plugin's, and are taken back cleanly on removal.
-- A skill or agent with the same name as dotHey's or another plugin's is reported; wherever both link to one place, the first declared wins.
+| Folder | Suggestion |
+|---|---|
+| `context/<Doc>.md` | Adds the content to `.hey/<Doc>.md`, and creates the file if it doesn't exist |
+| `skills/<name>/` | Links the skill in `.agents/skills/` |
+| `agents/<name>.md` | Links the agent in `.agents/agents/` |
+| `stubs/<path>.stub` | Adds the content to `<path>` in the project |
+
+- **Separate sections:** dotHey adds your content between markers with the name of your plugin. Your content never mixes with that of other plugins, and dotHey can remove it completely later.
+- **Unique names:** give your skills and agents distinctive names. If two of them have the same name and location, dotHey links only the first one and tells the user.

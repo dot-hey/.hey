@@ -15,7 +15,7 @@ Output exactly:
 ```
 
 ## 1. Learn how dotHey works
-Read `.hey/.core/DOTHEY.md` unless it is already in your context: the layers, the context files, the tools, how work flows, the voice and reply format, and the start-up checks. Everything below assumes it.
+If your context holds dotHey's session context (a block starting `# dotHey session context`), it already covers this step and the next: go on with step 3. Otherwise read `.hey/.core/DOTHEY.md` unless it is already in your context: the layers, the context files, the tools, how work flows, the voice and reply format, and the start-up checks. Everything below assumes it.
 
 ## 2. Load the session's context
 Run `bash hey frontmatter:show .hey/`, then read the files `DOTHEY.md` lists for every session, skipping those already in your context and those with `ignore: true` (their placeholders are not facts).

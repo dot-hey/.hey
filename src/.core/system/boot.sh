@@ -87,7 +87,8 @@ hey::plugin_of() {
 # it, into HEY_MODULE_HOME: core.system.<part> and core.modules.<module>,
 # plugins.<owner>.<name>, or, for a framework module with an internal/ part,
 # the directory holding internal/; empty when anyone may load it. The
-# harnesses (core.harnesses.*) are the core's to use, from anywhere in it.
+# harnesses (core.harnesses.*) and the guarantees (core.guarantees.*) are the
+# core's to use, from anywhere in it.
 hey::module_home() {
   local name="$1" path
   HEY_MODULE_HOME=""
@@ -97,7 +98,7 @@ hey::module_home() {
       path="${path%%".$HEY_PRIVATE_SEGMENT."*}"
       HEY_MODULE_HOME="$FRAMEWORK_DIR/${path//./\/}"
       ;;
-    core.harnesses.*) HEY_MODULE_HOME="$CORE_DIR" ;;
+    core.harnesses.* | core.guarantees.*) HEY_MODULE_HOME="$CORE_DIR" ;;
     core.* | plugins.*)
       path="${name#*.}"
       name="${path#*.}"

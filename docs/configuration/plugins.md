@@ -1,28 +1,28 @@
 ---
 title: Using plugins
-description: Adding, linking, updating, and removing plugins, and what they may touch.
+description: Adding, linking, updating, and removing plugins.
 order: 6
 ---
 
 # Using plugins
 
-dotHey ships with everything it needs. A plugin adds more, from any GitHub repo you choose: there's no catalog, and nobody vets plugins for you.
+Plugins extend dotHey with additional commands, skills, and context. You can install them from any GitHub repository.
 
 ```sh
-bash hey plugins:add acme/laravel                 # github.com/acme/laravel
-bash hey plugins:add acme/svelte@v1.0.0           # at a branch, tag, or commit
-bash hey plugins:add https://github.com/acme/svelte/tree/v1.0.0   # or by its URL
-bash hey plugins:link acme/laravel               # take its suggested links
-bash hey link                                     # and apply them
+bash hey plugins:add acme/laravel                 # from github.com/acme/laravel
+bash hey plugins:add acme/svelte@v1.0.0           # a specific branch, tag, or commit
+bash hey plugins:add https://github.com/acme/svelte/tree/v1.0.0   # or its URL
+bash hey plugins:link acme/laravel                # accepts its suggested links
+bash hey link                                     # applies them
 bash hey plugins:update acme/laravel              # or --all
 bash hey plugins:remove acme/laravel
 ```
 
 > [!WARNING]
-> A plugin is code and instructions from its author: once added, it can run anything on your machine and steer your agents. Every add and update previews each file (scripts flagged) and goes ahead only when you confirm at a terminal.
+> dotHey doesn't review plugins. A plugin can run any code on your computer and influence your agents, so add only plugins from authors you trust. Before adding or updating a plugin, dotHey shows you all its files and asks for your confirmation.
 
-- **Adding links nothing.** A plugin's suggested links go under `"inactive"` in `.hey/hey.json`; `bash hey plugins:link <owner>/<name>` links them (only them), and `plugins:unlink` takes them back.
-- **Updating** rewrites only its inactive links. `plugins:link <owner>/<name> --overwrite` takes the new ones.
-- **Removing** takes back everything it linked and appended, and its settings in `.hey/hey.json`. What's left (its secrets in `.env`, and the records it made) is listed for you to review.
-- **Its commands** run as `bash hey <owner>:<command>`, or bare for an owner listed in `plugins.unprefixedCommandOwners`. dotHey's own commands are never overridden.
-- **Protected destinations** (`plugins.denyLinkDestination`; by default `AGENTS.md`, `GUIDELINES.md`, `RULES.md`, `SECURITY.md`, `USER.md`) are never touched by a plugin's links.
+- **Adding a plugin** doesn't link any files. Its suggested links are saved as `"inactive"` in `.hey/hey.json`. To accept them, use `bash hey plugins:link <owner>/<name>`. To reverse it, use `plugins:unlink`.
+- **Updating a plugin** replaces its files and preserves its active links. New links are saved as `"inactive"`. To accept them, use `plugins:link <owner>/<name> --overwrite`.
+- **Removing a plugin** removes its links, its appended content, and its settings. dotHey then lists any remaining items for you to review, such as its secrets in `.env` and the records it created.
+- **Running its commands** requires the name of the owner: `bash hey <owner>:<command>`. To omit the owner, add it to the `plugins.unprefixedCommandOwners` setting. A plugin can never replace one of dotHey's own commands.
+- **Protected files** can't be changed by the links of a plugin. By default, they are `AGENTS.md`, `RULES.md`, `SECURITY.md`, `USER.md`, and `.claude/settings.json`. You can change the list in the `plugins.denyLinkDestination` setting.

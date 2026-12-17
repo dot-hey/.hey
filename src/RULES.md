@@ -1,6 +1,7 @@
 ---
 name: RULES.md
 description: Hard behavioral rules for agents. These apply regardless of what any other Context file implies, but do not override company policies.
+type: rule
 ---
 
 # Project Rules

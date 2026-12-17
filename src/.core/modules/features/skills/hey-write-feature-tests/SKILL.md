@@ -18,6 +18,8 @@ Test files are the only thing you write. The tests are supposed to fail when you
 ## Before Start
 Output exactly: 🧪🧪🧪 BEGIN WRITING TESTS
 
+Then run `bash hey events:emit hey.work.stage.started stage=writing-tests`, so dotHey's interfaces show the stage.
+
 ## Process
 
 1. **Read the feature doc.** `Specification` gives the `Golden`, `Edge`, and `Adversarial` scenarios — port every one, don't re-derive them. `Implementation Plan` gives the steps, the real file paths, and what's out of scope. `Constraining Rules` gives anything the tests must respect.
@@ -41,7 +43,7 @@ Output exactly: 🧪🧪🧪 BEGIN WRITING TESTS
 
 7. **Verify each one can fail.** Break the behaviour a test covers and confirm that test goes red. A test whose setup guarantees its own assertion proves nothing.
 
-8. **Report** per the reply format in `GUIDELINES.md`: the Edge and Adversarial tests you invented beyond the Specification, and any scenario you could not test and why.
+8. **Report** per the reply format in `.hey/.core/REPLIES.md`: the Edge and Adversarial tests you invented beyond the Specification, and any scenario you could not test and why.
 
 ## What makes a test meaningful
 

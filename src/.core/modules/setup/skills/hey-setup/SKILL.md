@@ -57,7 +57,7 @@ One item at a time, in order. Run `bash hey setup:done <item>` as each is finish
 Change links only through `links` in `.hey/hey.json` followed by `bash hey link`, or through `bash hey setup` for a harness's links; never with your own scripts or `ln`. `skip` in `links` is the user's: add to it only when they ask.
 
 ## 5. Report
-In the reply format of `DOTHEY.md`:
+In the reply format of `REPLIES.md`:
 
 - ✅ The harnesses linked, and what moved or was referenced.
 - ⚠️ What the user chose to leave, and what didn't go as planned.
@@ -69,4 +69,4 @@ Output exactly:
 ✅✅✅ DOTHEY IS SET UP
 ```
 
-Then stop: touch no other file and code nothing. Go on with the next start-up check in `DOTHEY.md`.
+Then stop: touch no other file and code nothing. Go on with the next start-up check in `DOTHEY.md`, when you're following it.

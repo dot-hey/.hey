@@ -5,7 +5,7 @@
 # only ever changed through the map; bash hey link does the linking. Rows are
 # tab-separated: "<link|append|skip>\t<origin>\t<destination>".
 
-hey::use core.harnesses.harness core.harnesses.capabilities.agents framework.helpers.fs framework.helpers.json framework.helpers.text
+hey::use core.harnesses.harness core.harnesses.capabilities.agents core.harnesses.capabilities.replies framework.helpers.fs framework.helpers.json framework.helpers.text
 
 SETUP_TYPES=" parallel centralize "
 SETUP_DEFAULT_TYPE="parallel"
@@ -291,7 +291,7 @@ core.modules.setup.service::plan_map() {
     function harness_row(origin, destination) {
       sub(/\/$/, "", destination)
       if (!(destination in place)) return 0
-      return origin ~ /^@dothey(Skills|Agents)$/ || origin == "@hey:Skills/*" || origin == "@hey:Agents/*" || origin == "@hey:AGENTS.md" || origin ~ /^@harness:/
+      return origin ~ /^@dothey(Skills|Agents)$/ || origin == "@hey:Skills/*" || origin == "@hey:Agents/*" || origin == "@hey:AGENTS.md" || origin ~ /^@hey:\.core\// || origin ~ /^@harness:/
     }
     BEGIN {
       n = split(places, lines, "\n")
@@ -444,7 +444,14 @@ core.modules.setup.service::entry_link() {
 # Saves the choice: the harnesses, the type, the rows written, and what
 # is left for the agent.
 core.modules.setup.service::save() {
-  local harnesses="$1" type="$2" pending="$3"
+  local harnesses="$1" type="$2" pending="$3" before id
+  before=" $(core.modules.setup.service::list "$SETUP_HARNESSES_SETTING" | tr '\n' ' ')"
+  # A harness chosen for the first time gets dotHey's reply style selected,
+  # once: nothing selects it again if the user changes or removes it.
+  for id in $harnesses; do
+    [[ "$before" == *" $id "* ]] || ! core.harnesses.harness::declares "$id" repliesStyle \
+      || core.harnesses.capabilities.replies::select "$id" || true
+  done
   # shellcheck disable=SC2086 # harness ids, one word each (^[a-z][a-z0-9-]*$)
   hey::save_state "$SETUP_HARNESSES_SETTING" "$(printf '%s\n' $harnesses | core.modules.setup.service::json_list)" \
     && hey::save_state "$SETUP_TYPE_SETTING" "$(framework.helpers.json::string "$type")" \

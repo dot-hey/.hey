@@ -1,15 +1,17 @@
 ---
 title: Stack plugins
-description: Plugins that add what is specific to one language, framework, or platform.
-order: 14
+description: Adding support for a language, a framework, or a platform.
+order: 13
 ---
 
 # Stack plugins
 
-dotHey's defaults hold for any language and framework. A stack plugin adds what one stack needs on top:
+dotHey's default rules and skills apply to any tech stack. A stack plugin complements them with the knowledge and tools for a specific one:
 
-- **Context:** its conventions, appended to dotHey's docs: `context/STANDARDS.md` for its practices, `context/TECHSTACK.md` for its commands (build, test with its filters, lint, format, migrate), `context/NOMENCLATURE.md` for its naming.
-- **Skills:** its specifics for dotHey's workflow, such as a write-tests skill for its test framework, which `hey-write-feature-tests` follows alongside its own steps.
-- **Commands:** what the workflow needs from the stack, such as a schema dump into `SCHEMA.md` or a references search for File Maps.
+- **Context:** add the conventions of the stack to dotHey's files. Use `context/STANDARDS.md` for its practices, `context/TECHSTACK.md` for its commands, such as build, test, and lint, and `context/NOMENCLATURE.md` for its naming rules.
+- **Skills:** adapt dotHey's workflow to the stack. For example, a skill for a test framework can complement `hey-write-feature-tests`.
+- **Commands:** automate tasks specific to the stack, such as exporting the database schema to `SCHEMA.md`.
 
-Write context that refines dotHey's defaults rather than repeating them: only what is true for the stack and not already said. A stack plugin is an ordinary plugin: see [Creating a plugin](creating.md).
+Include only information that is specific to the stack, and avoid repeating dotHey's default rules. This keeps the context short for agents.
+
+To get started, see [Creating a plugin](creating.md).

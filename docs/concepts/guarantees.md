@@ -1,0 +1,65 @@
+---
+title: Guarantees
+description: The behavior that dotHey enforces automatically, the settings that control it, and the alternative when it is unavailable.
+order: 5
+---
+
+# Guarantees
+
+Guarantees are the parts of dotHey that run automatically through your harness's hooks, independently of the model and its instructions. They are currently available for Claude Code. Other harnesses follow [equivalent instructions](#without-hooks).
+
+## What dotHey guarantees
+
+| Event | Result |
+|---|---|
+| A session starts, resumes, or is compacted | The agent receives the [session context](#session-context) |
+| A subagent starts | The subagent receives the project's rules and context |
+| An agent changes a file for the first time in a session | The agent is reminded of the project's rules |
+| You send a message | Your [reply flags](../work/reply-flags.md) are applied |
+| An agent finishes a reply | Unnecessary phrases are reported to the agent with your next message |
+| An agent uses a tool | Unsafe operations are refused by the [guards](#guards) |
+
+## Session context
+
+At the start of every session, agents receive a summary with the status of dotHey, its main instructions, the location of your rules, your preferences, and an index of the other context files.
+
+To define a context file as a rule, add `type: rule` to its frontmatter. Agents are instructed to read the rules before their first change, and the other files when a task requires them. `RULES.md`, `SECURITY.md`, and `STANDARDS.md` are rules by default.
+
+## Guards
+
+| Protection | Refuses | Setting |
+|---|---|---|
+| dotHey's core | Direct changes to `.hey/.core/`, to dotHey's entries in the harness's settings, and to the guards themselves | Always enabled |
+| Git directory | Access to the contents of `.git/` | `guards.gitDir` |
+| Remote scripts | Direct execution of remote scripts, such as `curl … \| sh` | `guards.remoteExec` |
+| Unencrypted requests | Requests to `http://` addresses | `guards.http` |
+
+Only you can change these [settings](../configuration/settings.md). Guards reduce risk, but they are not a sandbox and cannot detect every unsafe command.
+
+## Reply format
+
+For Claude Code, dotHey provides its reply format as an output style named `dotHey`. When you first choose Claude Code, setup selects this style, unless your project already uses another one. To change it, run `/output-style`. dotHey respects your selection, and doesn't apply or check its own format while another style is active.
+
+## Claude Code interface
+
+dotHey extends the Claude Code interface to display its work: the current stage, the progress of the feature, and the result of each operation.
+
+| Command | Result |
+|---|---|
+| `/hey <command>` | Runs a `bash hey` command without using the model |
+| `/hey-status` | Shows or hides the status panel. In an empty prompt, the `0` key has the same effect |
+| `/hey-focus` | Switches between dotHey's activity only, which is the default, and all activity |
+
+To assign a custom shortcut to the status panel, add `"ctrl+x s": "command:hey-status"` to a `Chat` block in `~/.claude/keybindings.json`.
+
+The extension requires Claude Code 2.1.287 or later.
+
+## Changes to your settings
+
+For Claude Code, setup adds dotHey's hooks and output style to `.claude/settings.json`, and preserves the existing content of the file. The hooks are removed when you deselect Claude Code in [setup](../getting-started/setup.md).
+
+## Without hooks
+
+Hooks are unavailable in cloud sessions, in harnesses other than Claude Code, and when you or your organization disable them. In these cases, agents follow dotHey's complete instructions instead, and the result depends on the model.
+
+The structure of the guarantees is described in [The core](../core/guarantees.md).

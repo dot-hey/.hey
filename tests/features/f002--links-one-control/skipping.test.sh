@@ -26,7 +26,7 @@ test_setup_keeps_a_skip_on_a_row_a_chosen_harness_wants() {
   hey setup --harness claude --yes
   assert_success
   assert_equal "$(map_value '.skip["@dotheySkills"][]')" ".claude/skills/"
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
 }
 
 test_unchoosing_a_harness_writes_no_skip() {
@@ -34,7 +34,7 @@ test_unchoosing_a_harness_writes_no_skip() {
   hey setup --harness agents --yes
   assert_success
   assert_equal "$(map_value '.skip')" "{}"
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
 }
 
 test_a_plugin_s_skipped_suggestion_is_never_linked() {

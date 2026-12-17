@@ -1,10 +1,12 @@
 ---
 title: plugin.json
-description: The plugin manifest: description, requirements, settings, and suggested links.
+description: The file that describes a plugin, with its requirements, settings, and suggested links.
 order: 3
 ---
 
 # plugin.json
+
+Every plugin has a `plugin.json` file in its `dothey/` folder:
 
 ```json
 {
@@ -17,25 +19,25 @@ order: 3
 }
 ```
 
-| Key | Meaning |
+| Key | Purpose |
 |---|---|
-| `description` | **Required.** One line, shown wherever the plugin is listed |
-| `requires` | The plugin API it's built for (currently `3`); a mismatch is refused |
-| `depends` | Binaries or `framework.integrations.<name>` it needs; reported, never installed |
-| `settings` | Its own settings with their defaults, camelCase keys, never `"@env:"` |
-| `link`, `append` | Its suggested links and appends, as `{"<origin>": ["<destination>"]}` |
+| `description` | **Required.** A one-line description of the plugin |
+| `requires` | The version of the plugin API that the plugin supports, currently `3`. dotHey doesn't install plugins made for a different version |
+| `depends` | The programs or `framework.integrations.<name>` modules that the plugin needs. If one is missing, dotHey tells the user, but doesn't install it |
+| `settings` | The settings of the plugin with their default values. The keys use camelCase, and the values can't contain `"@env:"` references |
+| `link`, `append` | The suggested links and added content, as `{"<origin>": ["<destination>"]}` |
 
-**Origins** in `link` and `append`:
+## Origins
 
-- A path in the plugin, written into the links as `@plugin:<owner>.<name>:<path>`.
-- `@hey:<Doc>.md`, one of dotHey's top-level docs.
-- `@dotheySkills`, `@dotheyAgents`: dotHey's own skills and agents, for a harness plugin.
+- A path in the plugin, such as `skills/acme-review`
+- One of dotHey's context files, as `@hey:<Doc>.md`
+- All of dotHey's skills or agents, as `@dotheySkills` or `@dotheyAgents`, which are useful for harness plugins
 
-**Destinations:**
+## Destinations
 
-- Links go to project paths outside `.hey/` and `.git/`, never `.env`.
-- Appends may also go to `@hey:<Doc>.md`.
-- A destination protected by `plugins.denyLinkDestination` is reported and never applied.
+- Links can go to any path in the project, except `.hey/`, `.git/`, and `.env`.
+- Content can also be added to dotHey's context files, as `@hey:<Doc>.md`.
+- Users can protect files from plugins with the `plugins.denyLinkDestination` setting. dotHey doesn't apply links to protected files, and tells the user.
 
 > [!NOTE]
-> For each of `skills/`, `agents/`, `context/`, and `stubs/`, dotHey suggests what it finds there, unless `plugin.json` places something from that directory itself. Once it does, only what `plugin.json` declares is suggested for that directory.
+> You don't need to declare the content of `skills/`, `agents/`, `context/`, and `stubs/`, because dotHey suggests it automatically. If you declare an item from one of these folders, dotHey suggests only the declared items from that folder.

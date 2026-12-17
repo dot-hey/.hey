@@ -1,6 +1,7 @@
 ---
 name: STANDARDS.md
 description: The non-negotiable engineering practices for this codebase, independent of language and framework. Apply them throughout the work — while designing, writing, testing, reviewing, and shipping code.
+type: rule
 ---
 
 # Engineering Standards

@@ -21,6 +21,12 @@
   "agents": {
     "dir": ".claude/agents/"
   },
+  "replies": ".claude/output-styles/dotHey.md",
+  "repliesStyle": {
+    "file": ".claude/settings.json",
+    "key": "outputStyle"
+  },
+  "mod": ".claude/skills/dothey",
   "context": {
     "rule": [
       ".claude/rules/"
@@ -37,6 +43,28 @@
     ],
     "personal": [
       "CLAUDE.local.md"
+    ]
+  },
+  "hooks": {
+    "file": ".claude/settings.json",
+    "command": "bash \"$CLAUDE_PROJECT_DIR\"/hey hooks:run {event} --harness claude",
+    "events": [
+      "SessionStart",
+      "UserPromptSubmit",
+      "PreToolUse",
+      "SubagentStart",
+      "Stop"
+    ],
+    "blocking": [
+      "PreToolUse"
+    ],
+    "parts": {
+      "SessionStart": 1,
+      "SubagentStart": 1
+    },
+    "styleSettings": [
+      ".claude/settings.local.json",
+      ".claude/settings.json"
     ]
   }
 }

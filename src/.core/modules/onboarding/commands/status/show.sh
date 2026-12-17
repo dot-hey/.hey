@@ -1,0 +1,63 @@
+# shellcheck shell=bash
+
+DESCRIPTION="Show where the work stands: dotHey's status code and the latest feature's stage."
+HIDDEN=true
+JSON=true
+
+hey::use framework.console.output framework.helpers.json core.guarantees.session
+
+usage() {
+  cat <<EOF2
+Prints dotHey's status code (READY, or the setup step that's due) and the
+feature changed last, with its stage: documented, planned, or built. For
+dotHey's own interface (the mod's band); not listed.
+
+Usage:
+  bash hey status:show [--json]
+
+Options:
+  --json       Print {"status", "feature": {"id", "name", "stage"} | null}.
+  -h, --help   Show this help.
+EOF2
+}
+
+# The newest fNNN--<slug>.md record in Features/.
+newest_feature() {
+  local file newest=""
+  for file in "$FEATURES_DIR"/"$FEATURE_PREFIX"[0-9][0-9][0-9]--*.md; do
+    [ -f "$file" ] || continue
+    [ -z "$newest" ] || [ "$file" -nt "$newest" ] || continue
+    newest="$file"
+  done
+  [ -n "$newest" ] && printf '%s\n' "$newest"
+}
+
+# A record's stage from its sections: built (a File Map, no plan), planned
+# (a plan), or documented.
+stage_of() {
+  awk '
+    /^## / { section = substr($0, 4); next }
+    section == "Implementation Plan" && /[^[:space:]]/ && $0 != "None" { plan = 1 }
+    section == "File Map" && /[^[:space:]]/ && $0 != "None" { map = 1 }
+    END { print (plan ? "planned" : (map ? "built" : "documented")) }
+  ' "$1"
+}
+
+handle() {
+  local status file name feature=null
+  [ $# -eq 0 ] || framework.console.output::fail_as "$EXIT_USAGE" "status:show takes no arguments."
+  status=$(core.guarantees.session::status)
+  if file=$(newest_feature); then
+    name="${file##*/}"
+    name="${name%.md}"
+    feature=$(printf '{"id":%s,"name":%s,"stage":%s}' "$(framework.helpers.json::string "${name%%--*}")" \
+      "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(stage_of "$file")")")
+  fi
+  if $HEY_JSON; then
+    printf '{"status":%s,"feature":%s}\n' "$(framework.helpers.json::string "$status")" "$feature"
+  elif [ "$feature" = null ]; then
+    printf '%s\n' "$status"
+  else
+    printf '%s · %s %s · %s\n' "$status" "${name%%--*}" "${name#*--}" "$(stage_of "$file")"
+  fi
+}

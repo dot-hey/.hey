@@ -1,0 +1,23 @@
+---
+name: hey-codes
+description: What dotHey's HEY-* codes mean and the next step for each. Use when dotHey's session context, a refused tool call, or a command names a HEY-* code.
+user-invocable: false
+---
+
+# dotHey codes
+
+dotHey names its states and refusals with a code, so a short line can say a lot: the session context's `status:` line, a guard's refusal, a command's output. `bash hey codes:explain <code>` prints one row of this table.
+
+| Code | Meaning | Next step |
+|---|---|---|
+| READY | dotHey is set up and the project's context is ready. | Work as usual. |
+| HEY-SETUP | dotHey's setup isn't finished. | Run the hey-setup skill before any other work. |
+| HEY-CONTEXT | The project's context isn't ready yet. | Run the hey-context skill before any other work. |
+| HEY-MIGRATE | dotHey's files need a quick upgrade. | Ask the user to run bash hey migrate at a terminal. |
+| HEY-G-CORE | dotHey's core and its entries in the harness's settings change only through bash hey. | Use the bash hey command for the change (e.g. bash hey upgrade, bash hey setup). |
+| HEY-G-GUARDS | Only the user changes dotHey's guards in hey.json. | Tell the user which guard is in the way and why; they decide. |
+| HEY-G-GITDIR | Nothing reads or changes .git/. | Use git commands instead. |
+| HEY-G-REMOTEEXEC | A remote script never runs straight in a shell. | Download it, show the user what it does, and ask first. |
+| HEY-G-HTTP | Requests use https://, never plain http://. | Use the https:// address. |
+| HEY-R-FILLER | A reply carried filler dotHey's reply format leaves out (REPLIES.md). | Leave it out of the next replies; this one needs no resending. |
+| HEY-G-UNREADABLE | dotHey couldn't read the tool call, so its guards refused it. | Retry the call; if it keeps failing, tell the user. |

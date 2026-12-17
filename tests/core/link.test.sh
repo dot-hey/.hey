@@ -269,10 +269,10 @@ test_link_map_shortcuts_resolve_dothey_modules_plugins_and_sets() {
   assert_link_to "$SANDBOX/plugin/widgets.json" "$DOTHEY/.plugins/acme/widgets/plugin.json"
   assert_link_to "$SANDBOX/dotted/n.md" "$DOTHEY/Notes/deep.er/n.md"
   assert_link_to "$SANDBOX/notes/deep.er" "$DOTHEY/Notes/deep.er"
-  assert_link_to "$SANDBOX/dothey/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/dothey/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   assert_no_file "$SANDBOX/dothey/widgets-example"
   assert_link_to "$SANDBOX/plugins/widgets-example" "$DOTHEY/.plugins/acme/widgets/skills/widgets-example"
-  assert_no_file "$SANDBOX/plugins/hey-onboard"
+  assert_no_file "$SANDBOX/plugins/hey-onboarding"
 }
 
 test_link_map_removals_win_and_never_touch_real_files() {
@@ -370,7 +370,7 @@ test_skill_and_agent_sets_follow_the_skills_standard() {
   hey link -y
   assert_success
   assert_link_to "$SANDBOX/.claude/skills/hey-tools" "$DOTHEY/.core/modules/onboarding/skills/hey-tools"
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   assert_link_to "$SANDBOX/.claude/skills/new-skill" "$DOTHEY/.core/modules/newmodule/skills/new-skill"
   assert_no_file "$SANDBOX/.claude/skills/not-a-skill"
   assert_link_to "$SANDBOX/.claude/agents/notes-agent.md" "$DOTHEY/.core/modules/notes/agents/notes-agent.md"
@@ -445,7 +445,7 @@ test_link_leaves_out_everything_of_a_module_a_feature_flag_turns_off() {
   assert_link_to "$SANDBOX/skills/hey-release-example" "$DOTHEY/.core/modules/release/skills/hey-release-example"
   sandbox::settings '"featureFlags": {}, "links": {"@dotheySkills": ["skills/"], "@module:release:skills/hey-release-example": ["one/hey-release-example"], "append": {"@module:release:notes.md": ["notes.md"]}, "skip": {}, "inactive": {}}'
   hey link -y
-  assert_link_to "$SANDBOX/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   assert_no_file "$SANDBOX/skills/hey-release-example"
   assert_no_file "$SANDBOX/one/hey-release-example"
   assert_failure

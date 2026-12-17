@@ -1,33 +1,34 @@
 ---
 title: Settings
-description: Every setting in .hey/hey.json, and where each value comes from.
+description: All settings in .hey/hey.json, with their purpose.
 order: 1
 ---
 
 # Settings
 
-Every setting lives in `.hey/hey.json`, nested by area. A value comes from there, else from dotHey's defaults (`.hey/.core/hey.defaults.json`, which lists every setting).
+You can configure dotHey in `.hey/hey.json`. Include only the settings that you want to change. For all others, dotHey uses the default values in `.hey/.core/hey.defaults.json`.
 
 ```json
 {
   "featureFlags": { "release": true },
   "general": { "timezone": "Europe/Madrid" },
+  "guards":  { "gitDir": true, "remoteExec": true, "http": true },
   "tasks":   { "service": "file", "githubRepo": "" },
   "plugins": { "unprefixedCommandOwners": ["acme"], "acme/widgets": { "apiUrl": "https://…" } },
   "links":   { "@hey:AGENTS.md": ["AGENTS.md"], "append": {}, "skip": {}, "inactive": {} },
-  "release": { "destination": ".ignore/release", "branch": "main", "remotes": { "github": "https://github.com/<owner>/<repo>.git" } },
-  "state":   { "version": "1.2.0", "commit": "<commit>", "isReady": true, "migrations": ["0001-<slug>"], "setup": { "harnesses": ["claude"], "type": "parallel", "pending": [], "done": ["context"] } }
+  "release": { "destination": ".ignore/release", "branch": "main", "remotes": { "github": "https://github.com/<owner>/<repo>.git" } }
 }
 ```
 
-| Setting | Meaning |
+| Setting | Purpose |
 |---|---|
-| `featureFlags.*` | [Feature flags](../configuration/feature-flags.md) |
-| `general.timezone` | An IANA name or a fixed offset (`UTC+2`), for every date dotHey writes |
-| `tasks.service`, `tasks.githubRepo` | Where tasks live; set by `bash hey tasks:initialize` |
-| `plugins.unprefixedCommandOwners` | Plugin owners whose commands run without the `<owner>:` prefix |
-| `plugins.denyLinkOrigin`, `plugins.denyLinkDestination` | What no plugin may link or append from, or to |
-| `plugins["<owner>/<name>"]` | A plugin's own settings, written with their defaults when it's added |
-| `links` | What `bash hey link` links and appends ([Linking](../configuration/linking.md)) |
-| `release.*` | [Releases](../maintenance/releases.md) |
-| `state.*` | dotHey's own, never a setting: the release installed (`version`, shown by `bash hey -v`) and its commit (what `bash hey upgrade` compares against), whether the context is ready, the migrations applied, and [setup](../getting-started/setup.md)'s record (`state.setup`: the harnesses chosen, the type, and what is left for the agent). dotHey writes it; it has no defaults and never reads from `.env` |
+| `featureFlags.*` | Enables optional features ([Feature flags](feature-flags.md)) |
+| `general.timezone` | The time zone for all dates, as an IANA name or a fixed offset, such as `UTC+2` |
+| `guards.gitDir`, `guards.remoteExec`, `guards.http` | Enable or disable the [guards](../concepts/guarantees.md#guards), which are enabled by default. Agents can't change them |
+| `tasks.service`, `tasks.githubRepo` | The location of your tasks. `bash hey tasks:initialize` sets these values for you |
+| `plugins.unprefixedCommandOwners` | The plugin owners whose commands don't require the `<owner>:` prefix |
+| `plugins.denyLinkOrigin`, `plugins.denyLinkDestination` | The files that plugins can't link from or to |
+| `plugins["<owner>/<name>"]` | The settings of a plugin. dotHey adds them with their default values when you add the plugin |
+| `links` | The files that dotHey links into your project ([Linking](linking.md)) |
+| `release.*` | The configuration of your [releases](../maintenance/releases.md) |
+| `state.*` | Values that dotHey maintains for its own use, such as the installed version. They aren't settings, so please don't edit them |

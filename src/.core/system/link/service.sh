@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-hey::use framework.helpers.date framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.harnesses.transform
+hey::use framework.helpers.date framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.harnesses.transform core.harnesses.harness core.harnesses.capabilities.hooks
 
 LINK_SEPARATOR="->"
 LINK_TREE_SUFFIX="/*"
@@ -46,6 +46,12 @@ LINK_PLANNED_GROUP=""
 LINK_GROUP=""
 LINK_GROUPS=()
 LINK_NOTICES=()
+# The harness settings files whose dotHey hook entries change (d003): each
+# path, its harness, on or off, and the file as it will be.
+LINK_HOOK_PATHS=()
+LINK_HOOK_IDS=()
+LINK_HOOK_MODES=()
+LINK_HOOK_DOCUMENTS=()
 LINK_DENIED_ORIGINS=""
 LINK_DENIAL=""
 LINK_DENIED_DESTINATIONS=""
@@ -1044,6 +1050,58 @@ core.system.link.service::plan() {
     core.system.link.service::plan_pruning all
   fi
   core.system.link.service::plan_appends
+  [ -n "$LINK_ONLY_GROUP" ] || core.system.link.service::plan_hooks
+}
+
+# dotHey's hook entries in the settings of every harness that declares hooks:
+# in for the harnesses setup chose, out for the rest. A settings file that
+# isn't JSON is left as it is, with a notice.
+core.system.link.service::plan_hooks() {
+  local chosen id path document merged mode
+  chosen=$(hey::state setup.harnesses "[]" 2>/dev/null) || chosen="[]"
+  chosen=" $(framework.helpers.json::values "$chosen" '.[]' | tr '\n' ' ')"
+  while IFS= read -r id; do
+    core.harnesses.harness::declares "$id" hooks && path=$(core.harnesses.capabilities.hooks::file "$id") || continue
+    mode=off
+    [[ "$chosen" != *" $id "* ]] || mode=on
+    document=""
+    if [ -f "$path" ]; then
+      document=$(cat -- "$path")
+    elif [ "$mode" = off ]; then
+      continue
+    fi
+    if ! merged=$(core.harnesses.capabilities.hooks::merge "$id" "$document" "$mode"); then
+      LINK_NOTICES+=("Left $(hey::relative "$path") as it is: it isn't valid JSON, so dotHey's hooks couldn't be $([ "$mode" = on ] && printf added || printf 'taken out'). Please fix it and run bash hey link.")
+      continue
+    fi
+    [ "$(framework.helpers.json::encoded "$merged" .)" != "$(framework.helpers.json::encoded "$document" .)" ] || continue
+    LINK_HOOK_PATHS+=("$path")
+    LINK_HOOK_IDS+=("$id")
+    LINK_HOOK_MODES+=("$mode")
+    LINK_HOOK_DOCUMENTS+=("$merged")
+  done < <(core.harnesses.harness::ids)
+}
+
+# Writes the planned hook entries; a settings file left as {} by taking them
+# out is removed.
+core.system.link.service::apply_hooks() {
+  local index path label
+  for index in ${LINK_HOOK_PATHS[@]+"${!LINK_HOOK_PATHS[@]}"}; do
+    path="${LINK_HOOK_PATHS[$index]}"
+    label=$(hey::relative "$path")
+    if [ "${LINK_HOOK_MODES[$index]}" = off ]; then
+      if [ "$(framework.helpers.json::encoded "${LINK_HOOK_DOCUMENTS[$index]}" .)" = "{}" ]; then
+        rm -f -- "$path" || core.system.link.service::fail "Couldn't remove $label."
+      else
+        printf '%s\n' "${LINK_HOOK_DOCUMENTS[$index]}" | framework.helpers.fs::write "$path" || core.system.link.service::fail "Couldn't take dotHey's hooks out of $label."
+      fi
+      LINK_UNAPPENDED=$((LINK_UNAPPENDED + 1))
+    elif mkdir -p -- "${path%/*}" && printf '%s\n' "${LINK_HOOK_DOCUMENTS[$index]}" | framework.helpers.fs::write "$path"; then
+      LINK_APPENDED=$((LINK_APPENDED + 1))
+    else
+      core.system.link.service::fail "Couldn't add dotHey's hooks to $label."
+    fi
+  done
 }
 
 # Only what plugins no longer installed leave behind: their entries dropped
@@ -1075,7 +1133,7 @@ core.system.link.service::count_changes() {
   local action
   LINK_CHANGES=0
   ! $LINK_SEED_USER || LINK_CHANGES=$((LINK_CHANGES + 1))
-  LINK_CHANGES=$((LINK_CHANGES + ${#LINK_MAP_NOTES[@]}))
+  LINK_CHANGES=$((LINK_CHANGES + ${#LINK_MAP_NOTES[@]} + ${#LINK_HOOK_PATHS[@]}))
   for action in ${LINK_ACTIONS[@]+"${LINK_ACTIONS[@]}"} ${LINK_APPEND_ACTIONS[@]+"${LINK_APPEND_ACTIONS[@]}"}; do
     ! core.system.link.service::is_change "$action" || LINK_CHANGES=$((LINK_CHANGES + 1))
   done
@@ -1130,6 +1188,7 @@ core.system.link.service::apply() {
     fi
   done
   core.system.link.service::apply_appends
+  core.system.link.service::apply_hooks
 }
 
 # What an append writes between its markers: the origin as it is, or into

@@ -6,16 +6,16 @@ order: 1
 
 # Installation
 
-dotHey runs on bash 3.2+ with standard Unix tools, macOS included. From your project's root:
+dotHey requires Bash 3.2 or later and standard Unix tools, so it runs on macOS and Linux without additional software. From your project's root, run the installer:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/dotHeydev/dotHey/main/install.sh | bash
 ```
 
-Rather read it first? Download `install.sh`, read it, then run `bash install.sh`.
+If you prefer to review the script first, download `install.sh`, read it, and then run `bash install.sh`.
 
-The installer creates `.hey/` and the `hey` command at the root, then hands over to [setup](setup.md), which asks a few questions and links dotHey where your harnesses read it. With no one at a terminal, it links only `AGENTS.md`, so any agent finds dotHey, and names the setup command to run later.
+The installer creates the `.hey/` folder and the `hey` command in your project's root. It then starts [setup](setup.md), which asks you a few questions and makes dotHey available to your harnesses.
 
-To install somewhere other than `.hey/`, pass `--dir`, as in `--dir .agents/.hey` (see [Relocating](../maintenance/relocating.md)).
+To install dotHey in a different folder, use the `--dir` option, such as `--dir .agents/.hey`. You can also [move it later](../maintenance/relocating.md).
 
 Next: [set up your harnesses](setup.md).

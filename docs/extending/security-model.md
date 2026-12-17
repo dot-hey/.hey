@@ -1,16 +1,17 @@
 ---
 title: Security model
-description: The guards dotHey enforces, and where your trust decision stays.
-order: 11
+description: How dotHey protects a project, and the decisions that depend on the user.
+order: 10
 ---
 
 # Security model
 
-- **Every guard is a predicate in `guards.sh`**, called where dotHey acts: where links and appends may go, what plugins may declare, which settings and secrets code may touch, when `-y` may skip a confirmation.
-- **At boot, dotHey's functions and its path variables become read-only**, so no plugin or edited file can switch a guard off during a run.
-- **dotHey never runs plugin code while adding it**, and refuses archives with paths outside the plugin, symlinks, or stubs for `.git/`.
-- **Changes need a person:** adding, updating, and removing plugins, linking, and migrating all ask at a terminal, so no agent or script can approve them.
-- **Secrets never surface:** they're read from `.env` alone, every printed line is masked, and releases refuse to ship anything that looks like one.
+dotHey includes several protections for the projects that use it:
+
+- **Verified actions:** dotHey checks its own actions against a set of policies. They cover the destinations of links, the content of plugins, access to settings and secrets, and the changes that require confirmation. Plugins can't change these policies while a command runs.
+- **Safe installation:** dotHey never runs the code of a plugin while adding it. It doesn't install plugins that contain symbolic links, paths outside their own folder, or stubs for `.git/`.
+- **Confirmation by a person:** adding, updating, and removing plugins, linking files, and running migrations require confirmation at a terminal. Agents and scripts can't approve these changes. The exceptions are listed in [Agent mode](../concepts/agent-mode.md#changes-that-require-your-approval).
+- **Protected secrets:** dotHey reads secrets only from `.env`, hides them in its messages, and stops a release that contains text resembling a secret.
 
 > [!CAUTION]
-> These guards protect what *dotHey* does, not what a plugin's own code does: a plugin runs with your permissions. Deciding whom to trust at `plugins:add` stays the real boundary.
+> These protections apply to dotHey's own actions, not to the code of a plugin. A plugin runs with the same permissions as the user, so users should add only plugins from authors they trust.

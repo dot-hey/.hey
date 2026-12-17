@@ -18,6 +18,8 @@ The feature doc is the only file you write. No source, migrations, tests, or oth
 ## Before Start
 Output exactly: 🗺️🗺️🗺️ BEGIN DRAFTING PLAN
 
+Then run `bash hey events:emit hey.work.stage.started stage=planning`, so dotHey's interfaces show the stage.
+
 ## Process
 
 1. **Find the feature doc.** Named or linked, read it in full. Otherwise, run `bash hey frontmatter:show .hey/Features/` and ask about any plausible match. If there's no match, confirm with the user if they want to create one, if yes, run the `hey-document-feature` skill first; otherwise proceed with planning a feature or task as you normally do.

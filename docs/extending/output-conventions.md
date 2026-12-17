@@ -1,37 +1,39 @@
 ---
 title: Output conventions
-description: Printing messages that read the same for people and agents.
+description: Printing messages that are clear to users and agents.
 order: 8
 ---
 
 # Output conventions
 
-Print through `framework.console.output`, never with raw `echo`: every line passes one point that masks secrets, styles the output at a terminal, and keeps it plain for agents.
+Print all messages with `framework.console.output` instead of `echo`. It hides secrets, adds colors at a terminal, and keeps the text plain for agents.
 
 ```bash
 framework.console.output::success "Seeded the database."                  # ✓
 framework.console.output::error "Couldn't reach the API." "Please check apiUrl in .hey/hey.json."
-framework.console.output::fail  "Couldn't reach the API." "Please try again later."   # and exit
+framework.console.output::fail  "Couldn't reach the API." "Please try again later."   # and exits
 framework.console.output::warn  "The API is slow today."                  # !
-framework.console.output::info  "Pushing to staging…"                     # ℹ
+framework.console.output::info  "Pushing to staging…"                     # i
 framework.console.output::next  "Run it again with --fresh."              # →
-framework.console.output::entry green "$UI_MARK_ADDED" ".agents/skills/acme-review"    # a listed change
+framework.console.output::entry green "$UI_MARK_ADDED" ".agents/skills/acme-review"    # an item in a list of changes
 ```
 
-- **One message, one line** when it fits: what happened, then at most one `→` next step.
-- **The voice is plain and friendly:** "Couldn't…", "Please…", "Do you want to…?"; never "Invalid", "Error:", or "the user".
-- **Commands, paths, and values are styled for you** at a terminal: write `bash hey link`, `.hey/hey.json`, and `"value"` as they are.
-- **When something needs a person**, end with `"$OUTPUT_MANUAL_RUN bash hey <command>"`: people read "Please run the command manually:", agents "Please ask the user to run it in a terminal:".
-- **Questions** go through `framework.console.prompt::confirm "Do you want to…?"`, which needs a terminal.
+## Writing messages
+
+- **Keep messages short.** Describe what happened in one line, and add one next step if the user needs it.
+- **Be friendly and clear.** Write "Couldn't…", "Please…", and "Do you want to…?". Avoid "Invalid", "Error:", and "the user".
+- **Write commands, paths, and values as they are,** such as `bash hey link`, `.hey/hey.json`, and `"value"`. dotHey highlights them automatically at a terminal.
+- **Ask questions with `framework.console.prompt::confirm`.** It requires a terminal, so provide an option that answers the question for agents and scripts.
+- **If an action requires a person,** end the message with `"$OUTPUT_MANUAL_RUN bash hey <command>"`. dotHey adapts the text for users and agents.
 
 ## Styling
 
-Styles compose in three levels, and nest freely: an inner style ends without ending the one around it, and a style spanning several lines carries onto each.
+You can also style text yourself, and combine styles freely:
 
-| Level | Helpers |
+| Level | Functions |
 |---|---|
-| Primitives | `bold`, `italic`, `dim`, `red`, `green`, `yellow`, `blue`, `cyan`, `gray`, `light_blue`, or `style <name> <text>` |
-| What text is | `path`, `command`, `value`, `setting`, `code`, `heading`, `note` |
+| Basic styles | `bold`, `italic`, `dim`, `red`, `green`, `yellow`, `blue`, `cyan`, `gray`, `light_blue`, or `style <name> <text>` |
+| Types of text | `path`, `command`, `value`, `setting`, `code`, `heading`, `note` |
 | Messages | `success`, `error`, `fail`, `warn`, `info`, `next`, `entry`, `change`, `title` |
 
 ```bash
@@ -39,4 +41,4 @@ framework.console.output::warn "Kept $(framework.console.output::path "$file"); 
 framework.console.output::line "$(framework.console.output::bold acme/widgets) $(framework.console.output::note "from ./widgets")"
 ```
 
-Each helper returns markup, not escape codes. The markup becomes escape codes only as a line prints, and only at a terminal; to print styled text another way (a `read -p` prompt, say), pass it through `framework.console.output::render <descriptor> <text>` first.
+Styled text displays correctly only when you print it with the functions in this module. To print it in any other way, such as with `read -p`, convert it first with `framework.console.output::render <descriptor> <text>`.

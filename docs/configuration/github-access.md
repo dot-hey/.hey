@@ -1,14 +1,16 @@
 ---
 title: GitHub access
-description: How dotHey reaches GitHub for plugins and tasks.
+description: How dotHey connects to GitHub for plugins and tasks.
 order: 5
 ---
 
 # GitHub access
 
-Everything dotHey does on GitHub (plugin downloads, tasks kept as issues) takes the first route that works:
+dotHey connects to GitHub to download plugins and to manage tasks that you keep as issues. You don't need to configure anything for public plugins. For private repositories and tasks, use one of these options:
 
-1. **`gh`**, as your logged-in account, or as `HEY_GH_TOKEN`'s owner when that's set in `.env`. A token always wins over the login, for this project only.
-2. **GitHub's API**, with `HEY_GH_TOKEN`, when `gh` is missing or fails.
+1. **The GitHub CLI:** if you've signed in with `gh`, dotHey uses your account.
+2. **A token:** add `HEY_GH_TOKEN` to your project's `.env` file. dotHey then uses the token instead of your `gh` account, in this project only. This option also works without the GitHub CLI.
 
-When every route fails, one error names each attempt, why it failed, and what to do. Public plugins download without any of this; private repos need read access, and tasks need issues and labels. Releases use their own tokens.
+The account or token needs read access to private repositories. For tasks, it also needs permission to manage issues and labels.
+
+If the connection fails, dotHey lists each attempt with the reason and a solution. [Releases](../maintenance/releases.md) use separate tokens.

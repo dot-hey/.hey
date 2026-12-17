@@ -1,17 +1,18 @@
 ---
 title: Updating dotHey
-description: Upgrading dotHey's core and your plugins.
+description: Updating dotHey and your plugins.
 order: 1
 ---
 
 # Updating dotHey
 
 ```sh
-bash hey upgrade                # upgrades in one step; offers bash hey link when the links need it
-bash hey upgrade --link -y      # ...and relinks right after (options after --link are bash hey link's)
-bash hey plugins:update --all   # plugins update on their own
+bash hey upgrade                # updates dotHey
+bash hey upgrade --link -y      # updates dotHey and its links, without asking
+bash hey plugins:update --all   # updates your plugins
 ```
 
-- `upgrade` replaces `.hey/.core/` only; your context, records, and plugins are never touched.
-- A file is deleted only when the installed version had it and the latest doesn't; one you edited is kept and listed.
-- When a new version changes the format of a file dotHey keeps, `bash hey migrate` converts it. Until then, every other command asks for it first.
+- **What changes:** an upgrade replaces only dotHey's own code, in `.hey/.core/`. Your context, records, and plugins stay as they are.
+- **Files you've edited:** an upgrade removes the files that the new version no longer includes. If you've edited one of them, dotHey keeps it and tells you.
+- **Links:** if the new version requires changes to your links, dotHey offers to update them.
+- **Migrations:** some versions also require a [migration](migrations.md).

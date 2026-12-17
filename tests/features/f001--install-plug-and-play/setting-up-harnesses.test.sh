@@ -9,8 +9,8 @@ test_setup_links_every_chosen_harness() {
   assert_link_to "$SANDBOX/AGENTS.md" "$DOTHEY/AGENTS.md"
   assert_no_file "$SANDBOX/.claude/CLAUDE.md"
   assert_contains "$(cat "$SANDBOX/CLAUDE.md")" "@AGENTS.md"
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
-  assert_link_to "$SANDBOX/.agents/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
+  assert_link_to "$SANDBOX/.agents/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   assert_equal "$(setting_value '.state.setup.harnesses[]' | tr '\n' ,)" "claude,agents"
 }
 
@@ -24,7 +24,7 @@ test_setup_previews_the_plan_for_the_detected_harnesses() {
   assert_contains "$OUTPUT" ".claude/skills/"
   assert_not_contains "$OUTPUT" ".cursor/"
   assert_equal "$(cat "$DOTHEY/hey.json")" "$(cat "$SANDBOX/before.json")"
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
 }
 
 test_parallel_keeps_existing_files_and_imports_dothey() {
@@ -36,7 +36,7 @@ test_parallel_keeps_existing_files_and_imports_dothey() {
   assert_contains "$(cat "$SANDBOX/CLAUDE.md")" "Keep this line."
   assert_contains "$(cat "$SANDBOX/CLAUDE.md")" "@AGENTS.md"
   [ -d "$SANDBOX/.claude/skills/mine" ] && [ ! -L "$SANDBOX/.claude/skills/mine" ] || fail "the project's skill was moved"
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 test_centralize_moves_skills_into_dothey_and_links_them_back() {
@@ -68,13 +68,13 @@ test_centralize_previews_where_each_item_moves() {
 # Edge
 
 test_centralize_leaves_an_item_named_like_dotheys_in_place() {
-  own_skill .claude/skills/hey-onboard
+  own_skill .claude/skills/hey-onboarding
   own_skill .claude/skills/mine
   hey setup --harness claude --type centralize --yes
   assert_success
-  [ -d "$SANDBOX/.claude/skills/hey-onboard" ] && [ ! -L "$SANDBOX/.claude/skills/hey-onboard" ] || fail "the clashing skill was moved"
-  assert_no_file "$DOTHEY/Skills/hey-onboard"
-  assert_contains "$OUTPUT$ERRORS" ".claude/skills/hey-onboard"
+  [ -d "$SANDBOX/.claude/skills/hey-onboarding" ] && [ ! -L "$SANDBOX/.claude/skills/hey-onboarding" ] || fail "the clashing skill was moved"
+  assert_no_file "$DOTHEY/Skills/hey-onboarding"
+  assert_contains "$OUTPUT$ERRORS" ".claude/skills/hey-onboarding"
   assert_file "$DOTHEY/Skills/mine/SKILL.md"
 }
 
@@ -84,7 +84,7 @@ test_preview_changes_nothing() {
   hey setup --harness claude --type centralize --preview
   assert_success
   assert_equal "$(cat "$DOTHEY/hey.json")" "$(cat "$SANDBOX/before.json")"
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
   assert_no_file "$DOTHEY/Skills/mine"
 }
 
@@ -97,7 +97,7 @@ test_setup_without_a_person_and_no_choice_stops_naming_the_flags() {
 test_setup_without_a_person_only_previews() {
   HEY_INTERNAL_CALL="" hey setup --harness claude
   assert_success
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
 }
 
 test_rerunning_setup_unlinks_harnesses_no_longer_chosen() {
@@ -105,10 +105,10 @@ test_rerunning_setup_unlinks_harnesses_no_longer_chosen() {
   hey setup --harness claude,agents --yes
   hey setup --harness agents --yes
   assert_success
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
   assert_not_contains "$(cat "$SANDBOX/CLAUDE.md")" "@AGENTS.md"
   assert_contains "$(cat "$SANDBOX/CLAUDE.md")" "Keep this line."
-  assert_link_to "$SANDBOX/.agents/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.agents/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   assert_equal "$(setting_value '.state.setup.harnesses[]')" "agents"
 }
 
@@ -117,7 +117,7 @@ test_rechoosing_a_harness_links_it_again() {
   hey setup --harness agents --yes
   hey setup --harness claude --yes
   assert_success
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 test_rerunning_setup_duplicates_nothing() {
@@ -132,10 +132,10 @@ test_rerunning_setup_duplicates_nothing() {
 test_setup_unlinks_links_for_harnesses_not_chosen() {
   links "link:@hey:AGENTS.md->AGENTS.md" "link:@dotheySkills->.claude/skills/"
   hey link -y
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   hey setup --harness agents --yes
   assert_success
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
 }
 
 # Adversarial
@@ -174,7 +174,7 @@ test_an_unknown_type_is_refused() {
   hey setup --harness claude --type merge --yes
   assert_failure
   assert_equal "$STATUS" 2
-  assert_no_file "$SANDBOX/.claude/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.claude/skills/hey-onboarding"
 }
 
 test_the_plan_groups_changes_by_folder_rather_than_listing_files() {
@@ -182,7 +182,7 @@ test_the_plan_groups_changes_by_folder_rather_than_listing_files() {
   assert_success
   assert_contains "$OUTPUT" ".claude/"
   assert_contains "$OUTPUT" ".kiro/"
-  assert_not_contains "$OUTPUT" ".claude/skills/hey-onboard"
+  assert_not_contains "$OUTPUT" ".claude/skills/hey-onboarding"
 }
 
 test_centralize_moves_a_skill_found_twice_once_and_links_its_copy() {
@@ -258,7 +258,7 @@ test_commands_point_a_person_at_setup_until_it_ran() {
 test_harnesses_that_read_agents_skills_are_linked_there_only() {
   hey setup --harness cursor,copilot --yes
   assert_success
-  assert_link_to "$SANDBOX/.agents/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.agents/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   assert_no_file "$SANDBOX/.cursor/skills"
   assert_no_file "$SANDBOX/.github/skills"
 }
@@ -282,13 +282,13 @@ test_junie_gets_dothey_in_its_centralize_agents_md_when_there_is_one() {
 test_an_agent_may_apply_setup_with_yes() {
   HEY_INTERNAL_CALL="" AI_AGENT=1 hey setup --harness agents --yes
   assert_success
-  assert_link_to "$SANDBOX/.agents/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.agents/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 test_yes_without_a_person_or_an_agent_is_refused() {
   HEY_INTERNAL_CALL="" HEY_NO_INPUT=1 hey setup --harness agents --yes
   assert_equal "$STATUS" 5
-  assert_no_file "$SANDBOX/.agents/skills/hey-onboard"
+  assert_no_file "$SANDBOX/.agents/skills/hey-onboarding"
 }
 
 test_setup_puts_back_a_missing_dot_entry_and_the_alias_finds_dothey() {

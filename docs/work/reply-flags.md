@@ -1,14 +1,16 @@
 ---
 title: Reply flags
-description: Changing the length and place of one reply.
+description: Options that change the length or the location of a reply.
 order: 3
 ---
 
 # Reply flags
 
-Agents reply concisely by default. Add a flag to your message to change that one reply:
+Agents reply concisely by default. To change a single reply, add one of these flags to your message:
 
-- `--short` / `--s`: the bare minimum: the outcome and blockers.
-- `--expand` / `--xp`: a little more detail than usual.
-- `--xray` / `--x`: answer in an xray file instead of the chat, or move the conversation into one.
-- `--chat`: bring an xray's open questions back into the chat.
+| Flag | Result |
+|---|---|
+| `--short` or `--s` | Only the result and any obstacles |
+| `--expand` or `--e` | A reply with more detail |
+| `--xray` or `--x` | A reply in an [xray](xrays.md), which is a file for longer discussions. You can also use it to move the current conversation to one |
+| `--chat` | The open questions of an xray, in the chat |

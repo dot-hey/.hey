@@ -1,12 +1,14 @@
 ---
 title: Xrays
-description: Discussions held in a file, one point per line, so every point can be answered on its own.
+description: Detailed discussions in a file, where you can answer each point separately.
 order: 5
 ---
 
 # Xrays
 
-An xray is a discussion held in a file instead of the chat: topics, questions, propositions with the recommended one first, and a discussion broken down **one point per line**, so you can answer any point on its own. Agents open one when a topic is too big for the chat, or when you add `--x` to a message.
+Some topics are too complex for a chat. An xray moves the discussion to a file, with numbered topics, questions, and proposals. Each point has its own line, so you can answer it directly below.
+
+Agents create an xray when a discussion has several questions or options. To request one, add `--x` to your message.
 
 ```markdown
 ## I. ⚠️ Caching
@@ -27,9 +29,12 @@ An xray is a discussion held in a file instead of the chat: topics, questions, p
 **Outcome:** A, logged-out pages only → [d012](../Decisions/d012--edge-cache.md)
 ```
 
-- 🤖 marks the agent's points; yours have no mark.
-- 🛎️ asks the other side for a reply.
-- `[ ]` tracks what's to action; `[x]` what's done.
-- Refer to a point as `I1--2.1`, or `x004 I1--2.1` from elsewhere.
+| Symbol | Meaning |
+|---|---|
+| 🤖 | A point written by the agent. Your points don't need a symbol |
+| 🛎️ | A point that needs a reply |
+| `[ ]` and `[x]` | A pending action and a completed one |
 
-The agent replies in the chat with the file's path only, answers in place, and can bring the open questions back into the chat (`--chat`) when you're away from an editor.
+To mention a specific point, use its number, such as `I1--2.1`. From another file or the chat, include the xray as well: `x004 I1--2.1`.
+
+The agent answers in the file and sends you its path in the chat. If you can't open the file, add `--chat` to your message to see the open questions in the chat.

@@ -45,9 +45,16 @@ core.system.link.console::map_entry() {
 }
 
 core.system.link.console::print_seeds() {
-  local note
+  local note index
   for note in ${LINK_MAP_NOTES[@]+"${LINK_MAP_NOTES[@]}"}; do
     core.system.link.console::map_entry "$note"
+  done
+  for index in ${LINK_HOOK_PATHS[@]+"${!LINK_HOOK_PATHS[@]}"}; do
+    if [ "${LINK_HOOK_MODES[$index]}" = on ]; then
+      framework.console.output::entry green "$UI_MARK_ADDED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "dotHey's hooks"
+    else
+      framework.console.output::entry red "$UI_MARK_REMOVED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "dotHey's hooks"
+    fi
   done
   case "$(core.system.link.service::user_state)" in
     create) framework.console.output::entry green "$UI_MARK_ADDED" "$DOTHEY_NAME/USER.md" "from USER.example.md" ;;

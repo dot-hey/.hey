@@ -1,20 +1,26 @@
 ---
 title: Linking
-description: How bash hey link puts dotHey where your harnesses read it, and the links that drive it.
+description: Making dotHey's files available to your harnesses, and configuring the links.
 order: 3
 ---
 
 # Linking
 
-`bash hey link` puts dotHey where your harness reads it: it symlinks files and appends sections, following the `"links"` in `.hey/hey.json`. It previews every change and asks before applying any; run it again whenever skills, agents, or docs are added, renamed, or removed.
+Each harness reads its instructions, skills, and agents from specific locations in your project. `bash hey link` creates links from those locations to dotHey's files, so you maintain a single copy of each one.
 
 ```sh
-bash hey link                       # preview, then apply
-bash hey link -v                    # also list what stays as it is
-bash hey link --overwrite    # replace taken destinations; files are backed up first
+bash hey link                # shows the changes, then applies them
+bash hey link -v             # also lists the links that don't change
+bash hey link --overwrite    # replaces existing files, after creating a backup
 ```
 
+Existing folders are never replaced, even with `--overwrite`.
+
+Run the command again whenever you add, rename, or remove a skill, an agent, or a context file. It always shows you the changes and asks for confirmation first. Without a terminal, it only shows them.
+
 ## The links
+
+The `links` setting in `.hey/hey.json` defines all links:
 
 ```json
 {
@@ -33,33 +39,43 @@ bash hey link --overwrite    # replace taken destinations; files are backed up f
 }
 ```
 
-| Entry | Meaning |
+| Entry | Purpose |
 |---|---|
-| `"<origin>": [destinations]` | Symlink each destination to the origin |
-| `"append"` | Append the origin's file to each destination, between markers naming its owner |
-| `"skip"` | Yours alone: never link or append these, a plugin's and a harness's included; a destination still pointing at the origin is unlinked, and what was appended there taken back. It wins over the rest, and setup never writes or clears it |
-| `"<owner>/<name>"` | A plugin's active links, in the same shape |
-| `"inactive"` | A plugin's suggested links, never applied until `bash hey plugins:link` takes them |
+| `"<origin>": [destinations]` | Creates a link to the origin in each destination |
+| `"append"` | Adds the content of the origin to each destination file |
+| `"skip"` | Excludes links and appended content, including those of plugins and harnesses. It takes precedence over all other entries, and dotHey never changes it |
+| `"<owner>/<name>"` | Contains the active links of a plugin, in the same format |
+| `"inactive"` | Contains the links that a plugin suggests. They aren't applied until you accept them with `bash hey plugins:link` |
 
-**Origins:**
+## Origins
 
-- `@hey:<path>`: anything in `.hey/`
-- `@module:<name>:<path>`
-- `@plugin:<owner>.<name>:<path>`
-- `@dotheySkills`, `@dotheyAgents`: each of dotHey's skills or agents
-- `@pluginsSkills`, `@pluginsAgents`: every plugin's
+An origin is the file or folder that you want to link:
 
-A `/*` ending takes each entry inside one by one.
+| Origin | Content |
+|---|---|
+| `@hey:<path>` | A file or folder in `.hey/` |
+| `@module:<name>:<path>` | A file or folder in one of dotHey's modules |
+| `@plugin:<owner>.<name>:<path>` | A file or folder in a plugin |
+| `@dotheySkills`, `@dotheyAgents` | All of dotHey's skills or agents |
+| `@pluginsSkills`, `@pluginsAgents` | All skills or agents from your plugins |
 
-**Destinations** are project paths outside `.hey/` and `.git/`, never `.env`; appends may also go to `@hey:<Doc>.md`.
+## Destinations
 
-**Appends** go between `<!-- <owner>/<name> -->` markers (`#` outside Markdown). Into Markdown, they sit under a rule and a `## <owner>/<name>` heading, with the origin's description quoted. Each owner keeps its own section of a file, so appends never collide. A `.json` takes no markers, so it is only created when missing.
+A destination is a path in your project. It can't be inside `.hey/` or `.git/`, and it can't be your `.env` file. Appended content can also go into dotHey's context files, such as `@hey:STANDARDS.md`.
 
-**Removing an entry** unlinks what it linked, and takes its appended section out, at the next `bash hey link`: link compares the disk with the links each run, in the folders it knows of (the links' own, every harness's, and the project's root). A link into `.hey/` there that no entry wants goes too, even one you made by hand; a link elsewhere, or your own file, is never touched. An entry whose folder nothing else names isn't found once deleted: skip it instead, or delete its link.
+The end of a path determines what it refers to: `<path>` is a file or folder, `<path>/` is a folder, and `<path>/*` is each item inside the folder. In the two `deny` settings, `<start>*` also matches all paths that begin with `<start>`.
 
-**When two entries claim one destination**, your own links win over a plugin's, then the first declared; the one left out is reported.
+## Appended content
 
-Paths read the same everywhere dotHey takes one: `<path>` is that path, `<path>/` that directory, `<path>/*` everything inside it, and, in the deny lists only, `<start>*` anything starting with `<start>`.
+dotHey adds appended content between markers with the name of its owner, such as `<!-- acme/tools -->`. Each owner has its own section, so the content of one plugin never affects another. JSON files can't contain markers, so dotHey only creates them when they don't exist.
+
+## Removing a link
+
+When you remove an entry, the next `bash hey link` removes its links and appended content. In the folders that your harnesses and your other links use, it also removes any link into `.hey/` that has no entry, including those created manually. Your own files and links to other locations are never changed. If a link remains, delete it or add it to `"skip"`.
+
+## Conflicts
+
+If two entries have the same destination, your own links take precedence over those of a plugin. Between two entries of the same type, the first one applies. dotHey tells you which entry it didn't apply.
 
 > [!NOTE]
-> dotHey edits only the entries it changes and leaves the rest of `hey.json` as you wrote it. A file that doesn't parse is refused, never overwritten. JSON keeps only the last of two identical keys, so `link` offers to merge them.
+> dotHey changes only the necessary entries in `hey.json` and preserves the rest of the file. If the file isn't valid JSON, dotHey doesn't modify it. If it contains the same key twice, `bash hey link` offers to combine the entries.

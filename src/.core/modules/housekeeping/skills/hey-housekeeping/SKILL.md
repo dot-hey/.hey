@@ -100,7 +100,7 @@ Add decision backlinks to the features each decision affects: `bash hey decision
 Full suite, static analysis, and formatter check all pass.
 
 ## Report
-Per the reply format in `GUIDELINES.md`:
+Per the reply format in `.hey/.core/REPLIES.md`:
 - `✅ <area>: <what was fixed>` — one line per area.
 - `⚠️ Critical Path: <what changed>` — every Critical Path change, always listed.
 - `🌀 <item>: <why it needs the user>` — only items still open; offer to track them with `hey-create-task`.

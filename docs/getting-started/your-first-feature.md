@@ -1,38 +1,38 @@
 ---
 title: Your first feature
-description: A walkthrough from describing a feature to tested, working code.
+description: From an idea to tested, working code, step by step.
 order: 4
 ---
 
 # Your first feature
 
-This walkthrough takes one feature from an idea to tested code. It assumes dotHey is [installed](installation.md) and the [context is prepared](preparing-the-context.md).
+In this walkthrough, you'll take a feature from an idea to tested code. Before you start, make sure dotHey is [installed](installation.md) and your project's [context is ready](preparing-the-context.md).
 
-## 1. Describe it
+## 1. Describe the feature
 
 Tell your agent what you want, in your own words:
 
 > Users should be able to reset a forgotten password by email.
 
-The agent asks whether to document it as a feature, then drafts `.hey/Features/f001--auth-password-reset.md` with its specification: the golden path, the edge cases, and the adversarial ones, in Given/When/Then. It asks only what it can't infer, usually two to four questions with its best guess in each.
+The agent offers to document it as a feature, and writes the specification in `.hey/Features/f001--auth-password-reset.md`. The specification covers the expected behavior, the edge cases, and possible misuse, in Given/When/Then format. If something is unclear, the agent asks a few questions and suggests an answer for each one.
 
 ## 2. Review the specification
 
-Read the file and correct anything that's off. The specification is what the tests come from, so this is the moment to get it right.
+Read the specification and correct anything that isn't right. The tests are based on it, so this is the best moment to make changes.
 
-## 3. Let it build
+## 3. Build the feature
 
-Say *"build it"*. The `hey-build-full-feature` skill asks once whether to stop at each stage or run through, then:
+Say *"build it"*. The agent asks whether you want to review each stage or only the final result. It then follows these steps:
 
-1. drafts the implementation plan into the same file;
-2. writes the tests, and runs them to see them fail for the right reason;
-3. writes the code, one test at a time, until every test passes;
-4. updates the feature's File Map and any decisions it touched.
+1. It adds the implementation plan to the feature's file.
+2. It writes the tests and runs them to confirm that they fail for the right reason.
+3. It writes the code, one test at a time, until all tests pass.
+4. It updates the feature's file and any related decisions.
 
-It stops and asks only for what is yours to decide: a new dependency, a change to the data model, or a plan that turns out wrong.
+The agent stops only when it needs your decision, such as adding a dependency, changing the data model, or correcting the plan.
 
-## 4. Check the result
+## 4. Review the result
 
-The agent replies in the same short format every time: what landed, anything that needs your attention, and what you must do next, if anything.
+When the work is complete, the agent sends you a short report with the result, anything that needs your attention, and the next step, if there is one.
 
-Next: learn the [workflow](../work/workflow.md) in depth.
+Next: learn more about [the workflow](../work/workflow.md).

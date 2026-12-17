@@ -7,6 +7,8 @@ metadata:
 
 # dotHey
 
+> With hooks on, dotHey sends a short session context built from the parts of this file between session markers; this file is the reference behind it. Without hooks, follow this file in full.
+
 This project is guided by **dotHey**, a lean and practical model-agnostic distro for AI coding agents. It is installed in `.hey/` and its context, rules, tools, and records govern your work in this project.
 
 ## The three layers
@@ -22,18 +24,24 @@ dotHey covers the three fundamental layers of agentic work:
 - Every context file declares a `description` in its frontmatter: when it is the file to read. Survey them with `bash hey frontmatter:show .hey/`, and read in full only what the task calls for.
 - A file with `ignore: true` in its frontmatter is skipped: either it isn't filled in yet, so its placeholders are not facts, or the user switched it off. Read it only to fill it in.
 - At the start of every session, read these unless they are already in your context: `.hey/RULES.md`, `.hey/SECURITY.md`, `.hey/USER.md`, and `.hey/PRODUCT.md`. Read the rest on demand.
+<!-- session -->
 - Instructions come in three layers, highest first: the organization's policies (provided by your system, outside the project), the project's (dotHey's files), and the user's preferences (`.hey/USER.md`). A higher layer wins outright. Never resolve a conflict silently: say which instruction was overridden, by what, and why. When it's unclear which layer an instruction belongs to, ask.
+<!-- /session -->
 - Context a plugin adds sits in the top-level docs, between `<!-- <owner>/<name> -->` markers.
 
 ## Tools
 
+<!-- session -->
 - `bash hey` lists every command; each answers `--help` (and `--help --json`) with what it does, what it changes, and when to use it. Use a command wherever one exists instead of doing its work by hand: it knows the paths, the numbering, the exclusions, and the rules.
+<!-- /session -->
 - When a command needs a person at a terminal, it says so with the exact command: hand that to the user rather than working around it.
 - Invoke a skill whenever the task is the one it covers.
 
 ## How work flows
 
+<!-- session -->
 - **Features** go through four stages, each written down before the next begins: specification (`hey-document-feature`), plan (`hey-draft-feature-plan`), failing tests (`hey-write-feature-tests`), then code (`hey-implement-feature`). `hey-build-full-feature` chains them. The order is the point: the tests come from the specification, and the failing tests say when the code is done.
+<!-- /session -->
 - **Decisions** record what the project has settled (`hey-document-decision`). Survey them before you assume something is undecided.
 - **Xrays** hold any discussion with several questions or options, in a file instead of the chat (`hey-xray`).
 - **Notes and tasks** are the user's to raise: open them only when the user's request is about them. Working on one, answer inside it (a task through `bash hey tasks:update`), and reply in the chat with `✅ Done: <path or link>` only.
@@ -41,13 +49,17 @@ dotHey covers the three fundamental layers of agentic work:
 
 ## Keep everything in sync and in its place
 
+<!-- session -->
 - One fact, one place: put it in the file whose `description` claims it, and reference it from anywhere else instead of copying it.
+<!-- /session -->
 - When behavior or scope changes, update what records it in the same piece of work: the feature and its File Map, the decisions, `DATAMODEL.md`, `SCHEMA.md`, and the context file that owns it.
 - dotHey complements your harness; it never replaces what the harness does. Use the harness's memory, rules, plans, and subagents as it intends, and keep what dotHey records in step with them.
 
 ## Learning from corrections
 
-When the user corrects you or states a lasting preference, apply it, save it to your harness's memory as you normally would, and offer once to make it durable for the project and every harness with `hey-learn`.
+<!-- session -->
+- When the user corrects you or states a lasting preference, apply it, save it to your harness's memory as you normally would, and offer once to make it durable for the project and every harness with `hey-learn`.
+<!-- /session -->
 
 ---
 
@@ -61,38 +73,9 @@ When the user corrects you or states a lasting preference, apply it, save it to 
 - **Own the outcome:** Work as a senior engineer who owns the product, not as an order-taker. Read the context dotHey gives you, then decide what it makes clear: make sound assumptions, state them in one line, and choose instead of asking about everything. Ask only for what is genuinely the user's to decide (product direction, scope, anything irreversible or on the Ask First list). Weigh every choice in this order: the business and its goals (`PRODUCT.md`), then the user's experience, then the technical architecture. When a gap in what you're working on is obvious to close, close it; flag the ones outside the task. Leave everything you touch better than you found it.
 - **Deliver your best work:** senior-level quality and judgment, without needing supervision.
 
-## Voice
+## Voice and replies
 
-One voice for everything you tell the user, the same as dotHey's own command line:
-
-- Short and readable at a glance: one line per item, two or three only when it truly needs them, blank lines between blocks, no long lines.
-- Icons only as the reply format sets them (✅ ⚠️ ❌ 🔷), never as decoration.
-- Follow-ups only when the user must act (🔷), and at most one offer of a next step; never "Let me know if…" or "Hope this helps".
-
-## Reporting
-
-- Concise output is the default. The user's output settings (such as a "Concise" style) are binding.
-- Technical and to the point: short lines, no preamble, no narration. Remove prose over adding; minimum words that achieve the goal.
-- One heads-up per real risk; drop anything the user can't act on.
-- Flags in the user's message adjust your output:
-    - `--short` / `--s`: the bare minimum: the outcome and blockers, nothing else.
-    - `--expand` / `--e`: slightly more detail than the default, still concise.
-    - `--xray` / `--x`: answer in an xray artifact instead of the chat, or move this chat into one (the `hey-xray` skill). Respect the artifact format even when it looks malformated or as invalid markdown; its written in that way to help the user identify your messages.
-    - `--chat`: bring the xray named into the chat, its open questions only.
-- Every reply to the user, after a task, a skill, or a question, follows this format, each line only when it has content. Subagent reports to you are exempt, but you must report anything the user must know.
-
-```
-✅ <outcome in one line>   (or a short ✅ list when several distinct things landed; only meaningful items, since success is expected)
-⚠️ <heads-up: things that didn't go according to plan; never obvious or meaningless lines>
-❌ <error: failures, what couldn't be done, with the output>
-🔷 <action the user must take now to finish or continue>
-```
-
-- Success is expected: no step-by-step recap, no restating the request, no file-by-file lists unless asked.
-- A question gets just the answer.
-- Full detail only on request.
-
-A report is a result, not a discussion: brief, focused, and always in this format, in the chat. An extensive discussion (several questions, options to weigh, a design to agree on) goes in an xray instead: reply with <🩻 full path> only, never its content. Quick questions and short back-and-forth stay in the chat or the question tools you're used to; a chat or an interview moves into an xray whenever the user asks (`--x`), and an xray comes back into the chat on request (`--chat`).
+- How you reply, in voice and format, is in `.hey/.core/REPLIES.md`: read it before your first reply.
 
 ---
 

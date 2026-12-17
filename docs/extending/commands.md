@@ -1,12 +1,14 @@
 ---
 title: Commands
-description: Writing a plugin command.
+description: Creating a command for your plugin.
 order: 4
 ---
 
 # Commands
 
-Each `dothey/commands/<name>.sh` is a command; subdirectories become namespaces (`commands/db/seed.sh` runs as `bash hey acme:db:seed`; one level of subdirectories at most). A command declares a `DESCRIPTION`, a `usage` function for `--help`, and a `handle` function that receives the arguments. dotHey sources every file, never runs it on its own, so a file starts with `# shellcheck shell=bash` instead of a shebang and needs no executable bit:
+Each file in `dothey/commands/` is a command, and its path determines the name. For the owner `acme`, `commands/seed.sh` runs as `bash hey acme:seed`, and `commands/db/seed.sh` runs as `bash hey acme:db:seed`. You can use one level of subfolders.
+
+A command has three parts: a `DESCRIPTION`, a `usage` function with its help page, and a `handle` function that performs the work.
 
 ```bash
 # shellcheck shell=bash
@@ -44,9 +46,14 @@ handle() {
 }
 ```
 
-- `DESCRIPTION` is one short line, shown in `bash hey`. `HIDDEN=true` keeps a command out of that list; it still runs.
-- `usage` follows the layout of every dotHey help page: a short description, then `Usage:`, `Arguments:`, `Options:`, `Examples:`, and `Notes:` when they help. dotHey styles it at a terminal; keep it plain text.
-- `--flag=value` reaches `handle` as `--flag value`, already split.
-- An argument error via `framework.console.args::invalid` or `::unexpected` shows the first usage line and where the help is.
+- **File header:** start the file with `# shellcheck shell=bash` instead of a shebang. The file doesn't need to be executable, because dotHey loads it for you.
+- **Description:** write one short line, which appears in the list of commands. To exclude a command from the list, add `HIDDEN=true`. Users can still run it.
+- **Help page:** use plain text with the sections `Usage:`, `Arguments:`, `Options:`, `Examples:`, and `Notes:`, as necessary. dotHey adds the colors.
+- **Option values:** `handle` receives `--flag=value` as two separate arguments, `--flag value`.
+- **Incorrect arguments:** report them with `framework.console.args::invalid` or `::unexpected`. Both show the user an example and the help command.
 
-Commands are refused when their owner is one of dotHey's command names, or when another plugin already has them. `plugins.unprefixedCommandOwners` lets an owner's commands run without the prefix, never over dotHey's own.
+## Command names
+
+Choose an owner and command names that aren't in use. dotHey doesn't install a plugin if its owner has the same name as one of dotHey's commands, or if another plugin already provides the same command.
+
+Users can omit your owner name from the commands with the `plugins.unprefixedCommandOwners` setting. Even then, a plugin can't replace one of dotHey's own commands.

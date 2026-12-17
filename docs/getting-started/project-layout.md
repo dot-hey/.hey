@@ -1,25 +1,26 @@
 ---
 title: Project layout
-description: What dotHey adds to your project, and what each part is for.
+description: The files and folders that dotHey adds to your project.
 order: 6
 ---
 
 # Project layout
 
+After installation, your project contains these files and folders:
+
 ```text
 your-project/
-├── hey                     # the entry point: bash hey <command>
-├── AGENTS.md               # linked from .hey/AGENTS.md: points agents to dotHey
+├── hey                     # the command: bash hey <command>
+├── AGENTS.md               # a link to .hey/AGENTS.md
 └── .hey/
-    ├── AGENTS.md           # the entry every agent reads first
-    ├── GUIDELINES.md  RULES.md  SECURITY.md  STANDARDS.md
+    ├── AGENTS.md           # the first file that agents read
+    ├── RULES.md  SECURITY.md  STANDARDS.md
     ├── PRODUCT.md  TECHSTACK.md  DATAMODEL.md  …
-    ├── USER.md             # your own preferences
-    ├── hey.json            # the project's settings, links included
+    ├── USER.md             # your personal preferences
+    ├── hey.json            # the settings, including the links
     ├── Features/  Decisions/  Notes/  Xrays/  Tasks/
-    ├── .plugins/           # installed plugins, with plugins-lock.json
-    └── .core/              # dotHey itself, replaced by bash hey upgrade
-        └── KERNEL.md       # how every agent uses dotHey
+    ├── .plugins/           # the installed plugins
+    └── .core/              # dotHey's own code, replaced with every upgrade
 ```
 
-The inside of `.hey/.core/` is described in [Architecture](../extending/architecture.md).
+If you'd like to know more about `.hey/.core/`, see [Architecture](../core/architecture.md).

@@ -1,17 +1,19 @@
 ---
 title: Feature flags
-description: Turning optional modules on and off.
+description: Enabling optional features.
 order: 2
 ---
 
 # Feature flags
 
-Some of dotHey's modules are off until you turn their flag on in `.hey/hey.json`. A module that's off is off entirely: it lists no commands, running one stops with how to turn it on, and `bash hey link` neither links nor appends anything from it, removing what it linked before. Its command and skill names stay reserved, so no plugin takes them while it's off.
+Some features are disabled by default because not every project needs them. To enable a feature, set its flag to `true` in `.hey/hey.json`:
 
 ```json
 { "featureFlags": { "release": true } }
 ```
 
-| Flag | Turns on |
+| Flag | Feature |
 |---|---|
 | `featureFlags.release` | [Releases](../maintenance/releases.md) |
+
+While a feature is disabled, its commands and skills aren't available. If you run one of its commands, dotHey explains how to enable the feature. Plugins can't use the names of its commands or skills, so you can enable it at any time without conflicts.

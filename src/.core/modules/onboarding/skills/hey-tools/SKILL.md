@@ -16,3 +16,7 @@ Every dotHey operation has a `bash hey` command, and each command's help is its 
 3. **Run it,** with `--json` wherever the help offers it.
 
 Prefer a command over doing its work by hand: it knows the paths, the exclusions, the numbering, and the rules. When one needs a person at a terminal, it says so with the exact command: hand that to the user rather than working around it.
+
+## Events
+
+dotHey's interfaces follow events: facts named `hey.<domain>.<entity>….<pastTenseVerb>`, declared in `.hey/.core/events.json` (`bash hey events:rules` lists them). Most come from the activity itself: `bash hey` commands, test runs, writes to dotHey's records, report replies. A fact only the work knows is emitted where it happens: `bash hey events:emit <name> [<key>=<value>...]`, such as `bash hey events:emit hey.work.stage.started stage=coding`. The skills that own a stage already do this.

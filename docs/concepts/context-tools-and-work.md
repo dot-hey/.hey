@@ -1,23 +1,25 @@
 ---
 title: Context, tools, and work
-description: The three things an agent needs to work well, and how dotHey layers its instructions.
+description: The three layers of dotHey, and the files that agents read.
 order: 1
 ---
 
 # Context, tools, and work
 
-dotHey covers the three things an agent needs to work well:
+Agents need three things to work well on your project, and dotHey provides each one as a layer:
 
-- **Context:** what the agent must know about the project: product, rules, security, standards, stack, data model, design, nomenclature. One Markdown file per concern, at the top of `.hey/`.
-- **Tools:** what helps it work faster and reliably: skills, the `hey` command, harness settings.
-- **Work:** the artifacts that guide the work: feature specifications, plans, decisions, tasks, notes, and xrays.
+- **Context** is the knowledge about your project: its product, rules, security policy, standards, tech stack, data model, design, and terminology. Each topic has its own Markdown file in `.hey/`.
+- **Tools** help agents work faster and more reliably. They include the skills, the `hey` command, and the settings of your harness.
+- **Work** contains the documents that guide and record the work: feature specifications, plans, decisions, tasks, notes, and xrays.
 
-## How the instructions are layered
+## The files that agents read
 
-- **The kernel** (`.hey/.core/KERNEL.md`) teaches every agent what dotHey is and how to use it. It's dotHey's own: always read, and improved by every upgrade. The root `AGENTS.md` points agents to it.
-- **The guidelines** are dotHey's opinionated defaults: `GUIDELINES.md` (how agents work and reply), `RULES.md`, `SECURITY.md`, and `STANDARDS.md`. They're active from the start, and yours to change.
-- **The project's context** (`PRODUCT.md`, `TECHSTACK.md`, `DATAMODEL.md`, and the rest) describes your project. It ships empty, and your agent fills it with you through the `hey-ready` skill.
+- **dotHey's instructions** explain to every agent what dotHey is and how to work with it. They're updated with every upgrade, so you don't need to maintain them. Agents receive them [automatically](guarantees.md#session-context) or through the `AGENTS.md` file in your project's root.
+- **The rules** are `RULES.md`, `SECURITY.md`, and `STANDARDS.md`. They contain sensible defaults that apply from the start, and you can change them to suit your project.
+- **Your project's context** includes `PRODUCT.md`, `TECHSTACK.md`, `DATAMODEL.md`, and other files that describe your project. They're empty at first, and your agent completes them with you through the `hey-context` skill.
 
-Each context file declares a `description` in its frontmatter saying when to read it, so agents survey them cheaply (`bash hey frontmatter:show .hey/`) and open in full only what a task needs.
+## Loading only the necessary files
 
-A file with `ignore: true` in its frontmatter is skipped. The project's context files ship with it until they're filled in; add it to any other file to switch that file off.
+Each context file has a `description` in its frontmatter that explains when to read it. Agents review these descriptions with `bash hey frontmatter:show .hey/`, and open only the files that the current task requires.
+
+Agents skip any file with `ignore: true` in its frontmatter. Your project's context files include it until they're completed. You can also add it to any other file that you want agents to skip.

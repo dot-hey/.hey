@@ -119,11 +119,11 @@ test_owner_may_not_be_a_core_command_name() {
 
 test_linked_entries_may_have_any_name_and_a_clash_is_reported() {
   scaffold_plugin acme/widgets
-  mkdir -p "$SANDBOX/widgets/dothey/skills/hey-onboard" "$SANDBOX/widgets/dothey/skills/review"
+  mkdir -p "$SANDBOX/widgets/dothey/skills/hey-onboarding" "$SANDBOX/widgets/dothey/skills/review"
   : > "$SANDBOX/widgets/dothey/skills/review/SKILL.md"
   validate_plugin acme/widgets widgets
   assert_success
-  assert_contains "$ERRORS" "skills/hey-onboard"
+  assert_contains "$ERRORS" "skills/hey-onboarding"
   assert_not_contains "$ERRORS" "skills/review"
 }
 
@@ -147,14 +147,14 @@ test_linked_entries_that_clash_between_plugins_are_reported_and_the_first_wins()
 test_link_never_lets_a_plugin_replace_a_core_link() {
   scaffold_plugin acme/widgets
   add_plugin acme/widgets widgets
-  mkdir -p "$DOTHEY/.plugins/acme/widgets/skills/hey-onboard"
-  : > "$DOTHEY/.plugins/acme/widgets/skills/hey-onboard/SKILL.md"
+  mkdir -p "$DOTHEY/.plugins/acme/widgets/skills/hey-onboarding"
+  : > "$DOTHEY/.plugins/acme/widgets/skills/hey-onboarding/SKILL.md"
   links "link:@hey:AGENTS.md->AGENTS.md" "link:@dotheySkills->.claude/skills/" "link:@hey:RULES.md->.claude/rules/RULES.md" \
     "link:@pluginsSkills->.claude/skills" "link:@plugin:acme.widgets:plugin.json->AGENTS.md" "link:@hey:SECURITY.md->.claude/rules/RULES.md"
   hey link -y
   assert_success
   assert_link_to "$SANDBOX/AGENTS.md" "$DOTHEY/AGENTS.md"
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   assert_link_to "$SANDBOX/.claude/rules/RULES.md" "$DOTHEY/RULES.md"
 }
 

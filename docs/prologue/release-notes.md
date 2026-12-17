@@ -1,11 +1,11 @@
 ---
 title: Release notes
-description: What changed in each dotHey release.
+description: Where to find the changes in each dotHey release.
 order: 2
 ---
 
 # Release notes
 
-Each release's notes are published with it on [GitHub](https://github.com/dotHeydev/dotHey/releases). `bash hey -v` shows the release you have installed.
+The notes for each release are published on [GitHub](https://github.com/dotHeydev/dotHey/releases). To see which release you have installed, run `bash hey -v`.
 
-To move to the latest release, see the [upgrade guide](upgrade-guide.md).
+When you're ready for the latest release, follow the [upgrade guide](upgrade-guide.md).

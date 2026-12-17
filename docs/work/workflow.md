@@ -1,26 +1,28 @@
 ---
 title: The workflow
-description: How agents onboard, and how a feature goes from idea to tested code.
+description: How agents start a session, and how a feature progresses from an idea to tested code.
 order: 1
 ---
 
 # The workflow
 
-## Onboarding
+## Starting a session
 
-Every session starts with the `hey-onboard` skill (agents run it when you say *"hey"*, after a context compaction, or as a fresh subagent). The root `AGENTS.md` points every agent to dotHey's kernel (`.hey/.core/KERNEL.md`), and the skill walks it through the project, its rules, where the context lives, and the tools at hand.
+At the start of a session, agents receive your project's rules, an index of its context, and the list of available tools. In Claude Code, this is [automatic](../concepts/guarantees.md#session-context). In other harnesses, say *"hey"*, and the agent completes it with the `hey-onboarding` skill.
 
-If `.hey/hey.json` says the context isn't ready yet (`state.isReady`), the agent offers to run `hey-ready`, which turns your answers into the context files.
+If your project's context isn't ready yet, the agent offers to [prepare it with you](../getting-started/preparing-the-context.md).
 
-## The feature workflow
+## Building a feature
 
-Features go through four stages, each written down before the next begins:
+Each feature goes through four stages, and each stage produces a result that you can review:
 
 | Stage | Skill | Result |
 |---|---|---|
-| 1. Specify | `hey-document-feature` | `.hey/Features/fNNN--slug.md`, its specification in Given/When/Then |
-| 2. Plan | `hey-draft-feature-plan` | An implementation plan in that same file |
-| 3. Test | `hey-write-feature-tests` | Tests derived from the specification, failing before any code exists |
-| 4. Build | `hey-implement-feature` | Code written against those tests, one at a time |
+| 1. Specify | `hey-document-feature` | A feature file, `.hey/Features/fNNN--slug.md`, with the specification in Given/When/Then format |
+| 2. Plan | `hey-draft-feature-plan` | The implementation plan, in the same file |
+| 3. Test | `hey-write-feature-tests` | Tests based on the specification, which fail because the code doesn't exist yet |
+| 4. Build | `hey-implement-feature` | The code, written one test at a time until all tests pass |
 
-`hey-build-full-feature` chains all four and enters wherever the work actually is. The order is the point: the specification is what the tests come from, and the failing tests are what say the work is done.
+The order matters. The specification defines the tests, and the tests confirm when the feature is complete.
+
+To go through all stages in one request, use `hey-build-full-feature`. It continues from the current stage of the feature.

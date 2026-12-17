@@ -34,7 +34,7 @@ Output exactly: 🧠🧠🧠 BEGIN LEARNING
 
 5. **Confirm, then write.** Show the user the line and its file in one message, and write it only once they agree. Add it to the section it belongs to, matching the file's format; never append a loose list at the end.
 
-6. **Report** per the reply format in `GUIDELINES.md`: ✅ the file and the line.
+6. **Report** per the reply format in `.hey/.core/REPLIES.md`: ✅ the file and the line.
 
 ## Scope
 One lesson per run. Never edit dotHey's own files (`.hey/.core/`), plugin regions (between `<!-- <owner>/<name> -->` markers), or records other than through their own skills.

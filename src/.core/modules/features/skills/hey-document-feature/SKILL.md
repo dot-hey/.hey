@@ -21,6 +21,8 @@ The user is describing something to build, add, or change that's user- or system
 
 Inform the user of your invocation of this skill by outputting exactly: 🧮🧮🧮 BEGIN DOCUMENTING FEATURE
 
+Then run `bash hey events:emit hey.work.stage.started stage=specifying`, so dotHey's interfaces show the stage.
+
 ## Process
 1. **Confirm intent.** Unless the user explicitly asked to document/create a feature (or named this skill directly), you're invoking this skill on your own judgment — so before gathering context or drafting anything, ask the user directly whether they want to document this as a new feature. A plain question is enough; this doesn't need a full Interview Tool round. If they agree, proceed. If not, stop this skill and continue as a normal conversation using your default process.
 2. **Survey existing features.** Run `bash hey frontmatter:show .hey/Features/` to get a lightweight index (name + description per file) without reading full file bodies.
@@ -31,7 +33,7 @@ Inform the user of your invocation of this skill by outputting exactly: 🧮🧮
 7. If there's anything to ask, run **one** Interview Tool round (your harness's tool for asking the user structured questions, or plain chat when it has none). Only run a second round if an answer opens up a genuinely new, material question; don't chain rounds by default.
 8. Fold answers into the draft.
 9. **Create or update the file.** See Output section below to know how.
-10. **Confirm.** Run a command to dump its content (e.g. `cat <path>`) rather than pasting it into your response. Then report per the reply format in `GUIDELINES.md`: ✅ the filepath, 👉 ask whether the documentation is correct. Proceeding on an unchallenged draft counts as acceptance, but the user must see it first.
+10. **Confirm.** Run a command to dump its content (e.g. `cat <path>`) rather than pasting it into your response. Then report per the reply format in `.hey/.core/REPLIES.md`: ✅ the filepath, 🔷 ask whether the documentation is correct. Proceeding on an unchallenged draft counts as acceptance, but the user must see it first.
 
 ## Interviewing Guidelines
 - Never ask about anything explicitly or clearly told by the user.

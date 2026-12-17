@@ -1,11 +1,22 @@
 ---
 title: Agent mode
-description: How the hey command behaves when an AI agent runs it, and why agents can't approve changes for you.
+description: How the hey command adapts to AI agents, and which changes require your approval.
 order: 4
 ---
 
 # Agent mode
 
-When an AI agent runs `bash hey`, output turns plain: no colors, highlighting, or spinner, nothing ever prompts (even in a terminal), and anything that needs a person asks the agent to hand it over. It switches on by itself when `AI_AGENT` or `CLAUDECODE=1` is set, or with `--agent` on any command. `--no-input` (automatic under `CI`) does the same for scripts.
+The `hey` command adapts its behavior when an AI agent runs it. The output is plain text without colors or animations, and the command never prompts for input. If an operation requires a person, the command asks the agent to pass it on to you.
 
-Commands that change what you'd want to review (linking, plugins, migrations, deletions) always need a confirmation by a person at a terminal; `bash hey upgrade` doesn't, so it can run unattended. `-y` skips the question but still needs one, so no agent can approve a change for you; `--preview` shows any of those changes to anyone, agents included.
+Agent mode is active when the `AI_AGENT` variable is set or `CLAUDECODE` is `1`, and you can enable it for any command with `--agent`. For scripts, `--no-input` has the same effect, and it's enabled automatically in CI.
+
+## Changes that require your approval
+
+Some commands make changes that you'll want to review first, such as linking files, managing plugins, running migrations, and deleting tasks. These commands always require confirmation from a person at a terminal. The `-y` option skips the question, but it still requires a terminal, so an agent can't approve a change on your behalf.
+
+Agents can use `--preview` to show you the changes in advance.
+
+There are two exceptions:
+
+- `bash hey upgrade` doesn't require confirmation, so you can automate it.
+- `bash hey setup --yes` also works for agents, so you can ask your agent to set up dotHey for you.

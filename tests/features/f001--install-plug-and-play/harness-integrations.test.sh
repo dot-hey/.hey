@@ -22,7 +22,7 @@ test_a_new_harness_folder_is_offered_and_linked_without_core_changes() {
   assert_contains "$(json_value "$OUTPUT" '.detected[]')" "acme"
   hey setup --harness acme --yes
   assert_success
-  assert_link_to "$SANDBOX/.acme/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.acme/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 test_changing_harness_data_links_its_new_place_and_leaves_the_old_row_to_the_user() {
@@ -32,7 +32,7 @@ test_changing_harness_data_links_its_new_place_and_leaves_the_old_row_to_the_use
   harness_data acme skills '".acme/tools/"'
   hey setup --harness acme --yes
   assert_success
-  assert_link_to "$SANDBOX/.acme/tools/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.acme/tools/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
   assert_equal "$(map_value '["@dotheySkills"][]' | sort | tr '\n' ' ')" ".acme/skills/ .acme/tools/ "
 }
 
@@ -49,7 +49,7 @@ test_broken_harnesses_are_skipped_and_the_rest_work() {
   assert_not_contains "$(json_value "$OUTPUT" '.harnesses[].id')" "nameless"
   hey setup --harness claude --yes
   assert_success
-  assert_link_to "$SANDBOX/.claude/skills/hey-onboard" "$DOTHEY/.core/modules/onboarding/skills/hey-onboard"
+  assert_link_to "$SANDBOX/.claude/skills/hey-onboarding" "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding"
 }
 
 # Adversarial
@@ -60,8 +60,8 @@ test_harness_data_aimed_outside_the_project_is_refused() {
   copy_harness agents inner && harness_data inner skills '".hey/inner/"'
   copy_harness agents env && harness_data env skills '".env"'
   hey setup --harness up,git,inner,env --yes
-  assert_no_file "$SANDBOX/../outside/hey-onboard"
-  assert_no_file "$SANDBOX/.git/hooks/hey-onboard"
-  assert_no_file "$DOTHEY/inner/hey-onboard"
+  assert_no_file "$SANDBOX/../outside/hey-onboarding"
+  assert_no_file "$SANDBOX/.git/hooks/hey-onboarding"
+  assert_no_file "$DOTHEY/inner/hey-onboarding"
   [ ! -L "$SANDBOX/.env" ] || fail ".env was linked"
 }
