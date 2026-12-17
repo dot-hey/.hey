@@ -16,7 +16,7 @@ The file `.core/events.json` declares all events and documents its own format. I
 | `rules` | The activity of an agent that corresponds to each event |
 | `listeners` | The response of the interfaces to each event |
 | `stages` | The stages of the work, in order |
-| `steps` | The labels of the steps displayed during an operation |
+| `steps` | The labels of the current step, displayed during an operation |
 
 The command `bash hey events:rules` displays the complete declarations, including those of the installed plugins.
 

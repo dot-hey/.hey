@@ -42,15 +42,26 @@ Only you can change these [settings](../configuration/settings.md). Guards reduc
 
 For Claude Code, dotHey provides its reply format as an output style named `dotHey`. When you first choose Claude Code, setup selects this style, unless your project already uses another one. To change it, run `/output-style`. dotHey respects your selection, and doesn't apply or check its own format while another style is active.
 
+The reply that ends a turn of work is a report: its outcome and state, one line per technical result, and the actions that require your attention. Answers to questions have no special format.
+
 ## Claude Code interface
 
-dotHey extends the Claude Code interface to display its work: the current stage, the progress of the feature, and the result of each operation.
+dotHey extends the Claude Code interface to display the work as short steps, with the result of each one. The current step replaces Claude Code's spinner, and finished work is displayed in a results card.
 
 | Command | Result |
 |---|---|
 | `/hey <command>` | Runs a `bash hey` command without using the model |
-| `/hey-status` | Shows or hides the status panel. In an empty prompt, the `0` key has the same effect |
-| `/hey-focus` | Switches between dotHey's activity only, which is the default, and all activity |
+| `/hey-status` | Shows or hides the status panel. While the line above the prompt is enabled, the `0` key in an empty prompt has the same effect |
+| `/hey-mode <mode>` | Selects how much of the work is displayed. Without a mode, it displays the current one |
+
+| Mode | Displays |
+|---|---|
+| `focus` | Only the key steps |
+| `default` | The steps, with their key details. Every session starts in this mode |
+| `verbose` | Everything dotHey knows about each step: commands, paths, arguments, and files |
+| `off` | Claude Code's own interface, without dotHey's output |
+
+Notices and the line above the prompt are disabled by default. To enable them, use the `ui.toasts` and `ui.promptLine` [settings](../configuration/settings.md).
 
 To assign a custom shortcut to the status panel, add `"ctrl+x s": "command:hey-status"` to a `Chat` block in `~/.claude/keybindings.json`.
 

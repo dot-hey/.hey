@@ -14,7 +14,7 @@ const shows = async ($, id, text) => {
 
 // Golden
 
-test("in focus, Claude Code's own activity is hidden", async ($, on) => {
+test("Claude Code's own activity is hidden", async ($, on) => {
   session(on)
   await start($)
   for (const component of ['ToolUse', 'ToolResult', 'ToolGroup', 'ToolProgress']) {
@@ -25,25 +25,7 @@ test("in focus, Claude Code's own activity is hidden", async ($, on) => {
   }
 })
 
-test("dotHey's calls draw as a card with their arguments and outcome", async ($, on) => {
-  session(on)
-  await start($)
-  const card = await $.ui.mount(site('ToolUse', toolUse('Bash', { command: 'bash hey features:create "Claude mod" --json' }, { output: { stdout: '{"id":"f006--claude-mod","path":".hey/Features/f006--claude-mod.md"}' } })))
-  expect(await card.find({ type: 'Box' })).toMatchObject({ props: { borderStyle: 'round' } })
-  expect(await card.find({ type: 'Text', text: 'bash hey features:create' })).toBeDefined()
-  expect(await card.find({ type: 'Text', text: '"Claude mod" --json' })).toBeDefined()
-  expect(await card.find({ type: 'Text', text: '+ feature .hey/Features/f006--claude-mod.md' })).toBeDefined()
-})
-
-test("a skill's banners draw as dotHey lines", async ($, on) => {
-  session(on)
-  await start($)
-  const message = await $.ui.mount(site('AssistantMessage', { text: '💻💻💻 BEGIN IMPLEMENTING', isFirstOfReply: true }))
-  expect(await message.find({ type: 'Text', text: 'IMPLEMENTING' })).toMatchObject({ props: { weight: 'semibold' } })
-  expect(await message.find({ type: 'Text', text: NATIVE })).toBeUndefined()
-})
-
-test('in focus, the opening reply and the last one stay; the narration between is hidden', async ($, on) => {
+test('the opening reply and the last one stay; the narration between is hidden', async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
@@ -58,19 +40,13 @@ test('in focus, the opening reply and the last one stay; the narration between i
   expect(await shows($, 'm3', texts.m3)).toBe(true)
 })
 
-test('reports draw as a card', async ($, on) => {
-  session(on)
-  await start($)
-  const card = await $.ui.mount(site('AssistantMessage', { text: '✅ Done\n🔷 Run it', isFirstOfReply: true }))
-  expect(await card.find({ type: 'Box' })).toMatchObject({ props: { borderStyle: 'round' } })
-})
-
 test('a report with lists and wrapped lines under its lines is still a card', async ($, on) => {
   session(on)
   await start($)
   const text = '✅ Built f006:\n- **Focus:** hides activity,\n  wrapped here.\n\n⚠ One heads-up.\n🔷 Try it.'
   const card = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }))
-  expect(await card.find({ type: 'Box' })).toMatchObject({ props: { borderStyle: 'round' } })
+  expect(await card.find({ type: 'Text', text: 'Focus' })).toBeDefined()
+  expect(await card.find({ type: 'Text', text: 'Heads-up:' })).toBeDefined()
 })
 
 test('a reply that only mentions an icon later is not a report', async ($, on) => {
@@ -122,30 +98,11 @@ test("the theme sets no colors, so Claude Code's defaults apply", () => {
 
 // Edge
 
-test('/hey-focus off shows Claude Code activity; no argument toggles back', async ($, on) => {
-  session(on)
-  await start($)
-  expect((await $.command.run({ command: 'hey-focus', args: 'off' })).text).toMatch(/Focus off/)
-  const row = await $.ui.mount(site('ToolUse', toolUse('Read', { file_path: '/work/a' })))
-  expect(await row.find({ type: 'Text', text: NATIVE })).toBeDefined()
-  expect((await $.command.run({ command: 'hey-focus', args: '' })).text).toMatch(/Focus on/)
-  expect((await $.command.run({ command: 'hey-focus', args: 'on' })).text).toMatch(/Focus on/)
-})
-
-test("a dotHey call's result folds into its card, focus or not", async ($, on) => {
-  session(on)
-  await start($)
-  await $.command.run({ command: 'hey-focus', args: 'off' })
-  await $.ui.mount(site('ToolUse', toolUse('Bash', { command: 'bash hey link' }), 'call-1'))
-  const result = await $.ui.mount(site('ToolResult', { tool: 'Bash', output: 'linked', isErrored: false }, 'call-1'))
-  expect(await result.find({ type: 'Text' })).toBeUndefined()
-})
-
-test('a banner and text in one reply: the banner as a line, the text kept', async ($, on) => {
+test('a banner and text in one reply: the banner as a step, the text kept', async ($, on) => {
   session(on)
   await start($)
   const message = await $.ui.mount(site('AssistantMessage', { text: 'Starting the plan.\n🗺️🗺️🗺️ BEGIN DRAFTING PLAN', isFirstOfReply: true }))
-  expect(await message.find({ type: 'Text', text: 'DRAFTING PLAN' })).toBeDefined()
+  expect(await message.find({ type: 'Text', text: 'Drafting plan' })).toBeDefined()
   expect(await message.find({ type: 'Markdown' })).toMatchObject({ props: { text: 'Starting the plan.' } })
 })
 
@@ -161,11 +118,12 @@ test('no toast while the panel is open; closing it brings them back', async ($, 
   expect(toasts).toEqual(['dotHey: 2/8 Planning'])
 })
 
-test('an emit call draws no card of its own', async ($, on) => {
+test('an emitted stage draws as its step, not as a command', async ($, on) => {
   session(on)
   await start($)
   const row = await $.ui.mount(site('ToolUse', toolUse('Bash', { command: 'bash hey events:emit hey.work.stage.started stage=coding' })))
-  expect(await row.find({ type: 'Text' })).toBeUndefined()
+  expect(await row.find({ type: 'Text', text: 'Coding' })).toBeDefined()
+  expect(await row.find({ type: 'Text', text: /bash hey/ })).toBeUndefined()
 })
 
 test('a failed dotHey call shows its error mark', async ($, on) => {

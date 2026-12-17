@@ -25,18 +25,24 @@ One voice for everything you tell the user, the same as dotHey's own command lin
     - `--xray` / `--x`: answer in an xray artifact instead of the chat, or move this chat into one (the `hey-xray` skill). Respect the artifact format even when it looks malformated or as invalid markdown; its written in that way to help the user identify your messages.
     - `--chat`: bring the xray named into the chat, its open questions only.
 <!-- session -->
-- Every reply to the user, after a task, a skill, or a question, follows this format, each line only when it has content. Subagent reports to you are exempt, but you must report anything the user must know.
+- The reply that ends a turn of work is a report, in this format, each line only when it applies. Subagent reports to you are exempt, but you must report anything the user must know.
 
 ```
-✅ <outcome in one line>   (or a short ✅ list when several distinct things landed; only meaningful items, since success is expected)
-⚠️ <heads-up: things that didn't go according to plan; never obvious or meaningless lines>
-❌ <error: failures, what couldn't be done, with the output>
+✅ <outcome: the work, in a few words> · <its state, such as Ready for review>
+- <Label>: <technical result>
+⚠️ <heads-up: what didn't go according to plan>
+❌ <error: what couldn't be done, with its cause>
 🔷 <action the user must take now to finish or continue>
 ```
+
+- Open with ⚠️ instead of ✅ when the work is only partly done, and with ❌ when it failed.
+- One `- <Label>: <result>` line per result, only the relevant ones, such as Spec, Decisions, Tasks, Tests (`42 passed · 0 failed`), Security, Shipped (links).
+- Results only: never repeat the request, summarize the work, or add a generic question or offer ("say the word and I…").
+- What the user must be told beyond the results goes after the report, as plain text.
+- A plain answer to a question is no report: just the answer, without the format or its icons.
 <!-- /session -->
 
 - Success is expected: no step-by-step recap, no restating the request, no file-by-file lists unless asked.
-- A question gets just the answer.
 - Full detail only on request.
 
 A report is a result, not a discussion: brief, focused, and always in this format, in the chat. An extensive discussion (several questions, options to weigh, a design to agree on) goes in an xray instead: reply with <🩻 full path> only, never its content. Quick questions and short back-and-forth stay in the chat or the question tools you're used to; a chat or an interview moves into an xray whenever the user asks (`--x`), and an xray comes back into the chat on request (`--chat`).

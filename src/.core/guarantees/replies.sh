@@ -9,7 +9,7 @@ hey::use core.guarantees.codes
 # Filler, matched in lowercase, outside code: openers at the reply's start,
 # closers anywhere.
 REPLIES_OPENERS='^(great question|certainly[!,.]|sure[!,.]|absolutely[!,.]|of course[!,.])'
-REPLIES_CLOSERS='(let me know if|hope this helps|feel free to (ask|reach out|let me know)|happy to help|is there anything else)'
+REPLIES_CLOSERS='(let me know if|hope this helps|feel free to (ask|reach out|let me know)|happy to help|is there anything else|(just )?say the word)'
 
 # Records the filler in GUARANTEE_REPLY, if any.
 core.guarantees.replies::check() {

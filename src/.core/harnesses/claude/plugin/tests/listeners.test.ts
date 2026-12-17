@@ -37,12 +37,11 @@ test('tests, failures, docs and the report follow coding', () => {
   expect(state.reached).toContain('reporting')
 })
 
-test('the declared listener gives steps, toasts, logs and refreshes', () => {
+test('the declared listener gives steps, toasts and refreshes', () => {
   expect(tool(initial(), 'Bash', { command: 'bash hey decisions:impact x' }).effects).toContainEqual({ type: 'step', text: 'checking decisions' })
   const created = after(initial(), 'Bash', { command: 'bash hey decisions:create X' }, {}, '{"path":".hey/Decisions/d004--x.md"}').effects
   expect(created).toContainEqual({ type: 'toast', text: 'dotHey: decision created' })
   expect(created).toContainEqual({ type: 'refresh' })
-  expect(after(initial(), 'Read', { file_path: '/p/.git/HEAD' }, { deny: 'HEY-G-GITDIR: x' }).effects).toContainEqual({ type: 'log', text: 'HEY-G-GITDIR: Read refused by dotHey' })
 })
 
 test('the progress listener toasts a stage change only while the panel is closed', () => {

@@ -58,17 +58,17 @@ test('listeners match by name, prefix or * and the more specific wins', () => {
   expect(catches('hey.commands.*.*.ran', 'hey.commands.link.ran')).toBe(false)
   expect(catches('hey.commands.*.*.ran', 'hey.commands.decisions.create.ran')).toBe(true)
   const emit = tool('Bash', { command: 'bash hey events:emit hey.work.note.added text=hi' })
-  expect(emit.map((event) => reactionTo(compiled, event).card)).toEqual([undefined, null])
-  expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link' })[0]).card).toMatchObject({ title: 'bash hey link' })
-  expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link:list' })[0]).card).toMatchObject({ title: 'bash hey link:list' })
+  expect(emit.map((event) => reactionTo(compiled, event).row)).toEqual([{ item: 'hi', itemFrom: 'focus' }, null])
+  expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link' })[0]).row).toMatchObject({ title: 'bash hey link' })
+  expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link:list' })[0]).row).toMatchObject({ title: 'bash hey link:list' })
 })
 
 test('a plugin adds events, rules and listeners after core, never replacing them', () => {
-  const plugin = { events: { 'hey.plugins.acme.ship.deployed': { payload: ['env'] } }, rules: [{ id: 'deploy', on: 'result', tool: 'Bash', field: 'command', pattern: '^deploy (?<env>\\w+)', event: 'hey.plugins.acme.ship.deployed', only: 'ok' }], listeners: { 'hey.plugins.acme': { toast: 'Deployed {env}' }, 'hey.skills': { card: null } } }
+  const plugin = { events: { 'hey.plugins.acme.ship.deployed': { payload: ['env'] } }, rules: [{ id: 'deploy', on: 'result', tool: 'Bash', field: 'command', pattern: '^deploy (?<env>\\w+)', event: 'hey.plugins.acme.ship.deployed', only: 'ok' }], listeners: { 'hey.plugins.acme': { toast: 'Deployed {env}' }, 'hey.skills': { row: null } } }
   const both = compile({ core, plugins: [{ plugin: 'acme/ship', events: plugin }] })
   const [deployed] = derive(both, 'result', { tool: 'Bash', input: { command: 'deploy prod' }, result: {} })
   expect(reactionTo(both, deployed).toast).toBe('Deployed prod')
-  expect(reactionTo(both, derive(both, 'tool', { tool: 'Skill', input: { skill: 'hey-xray' } })[0]).card).toBeDefined()
+  expect(reactionTo(both, derive(both, 'tool', { tool: 'Skill', input: { skill: 'hey-xray' } })[0]).row).toBeDefined()
   expect(isDeclared(both, 'hey.plugins.acme.ship.deployed')).toBe(true)
 })
 

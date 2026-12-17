@@ -33,6 +33,17 @@ test_a_feature_with_a_file_map_and_no_plan_is_built() {
   assert_equal "$(status_value .feature.stage)" "built"
 }
 
+test_the_ui_settings_are_off_by_default() {
+  hey status:show --json
+  assert_contains "$OUTPUT" '"ui":{"toasts":false,"promptLine":false}'
+}
+
+test_each_ui_setting_turns_on_by_itself() {
+  core "hey::use framework.helpers.json framework.helpers.fs; framework.helpers.json::set \"\$(cat '$DOTHEY/hey.json')\" .ui.toasts true | framework.helpers.fs::write '$DOTHEY/hey.json'"
+  hey status:show --json
+  assert_contains "$OUTPUT" '"ui":{"toasts":true,"promptLine":false}'
+}
+
 test_status_show_is_not_listed() {
   hey --json
   assert_not_contains "$OUTPUT" '"status:show"'

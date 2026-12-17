@@ -55,7 +55,7 @@ Only Claude Code currently supports `hooks.sh`, `replies.sh`, and `mod.sh`. The 
 | Path | Purpose |
 |---|---|
 | `hooks/register.js` | Connects the mod to Claude Code |
-| `hooks/lib/` | The processing of events, the interface components, and their visual style |
+| `hooks/lib/` | The processing of events, the display modes, the steps and the report, the interface components, and their visual style |
 | `hooks/listeners/` | The response of the interface to each event |
 | `tests/` | The tests of the mod |
 

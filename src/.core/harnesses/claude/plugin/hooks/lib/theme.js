@@ -16,6 +16,10 @@ export const ICONS = {
   done: '✓',
   brand: '◆',
   added: '+',
+  step: '⏺',
+  item: '└',
+  question: '?',
+  answer: '›',
 }
 
 // Text roles: what a piece of text is, and how it's drawn.
@@ -41,6 +45,6 @@ export const ROLES = {
 // The frames of the spinner on the stage in progress.
 export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 
-// The borders of dotHey's cards and panel.
+// The borders of the results card and the panel.
 export const CARD = { borderStyle: 'round', paddingX: 1 }
 export const PANEL = { borderStyle: 'single', paddingX: 1 }

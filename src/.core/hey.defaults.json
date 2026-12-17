@@ -7,6 +7,10 @@
     "remoteExec": true,
     "http": true
   },
+  "ui": {
+    "toasts": false,
+    "promptLine": false
+  },
   "tasks": {
     "service": "file",
     "githubRepo": ""

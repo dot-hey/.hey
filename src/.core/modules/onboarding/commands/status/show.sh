@@ -17,7 +17,8 @@ Usage:
 
 Options:
   --json       Print {"status", "message", "feature": {"id", "name", "stage"}
-               | null}; "message" is the status with its meaning and next step.
+               | null, "ui": {"toasts", "promptLine"}}; "message" is the status
+               with its meaning and next step, "ui" the interface's settings.
   -h, --help   Show this help.
 EOF2
 }
@@ -44,6 +45,11 @@ stage_of() {
   ' "$1"
 }
 
+# Whether the interface setting ui.<name> is on: only true turns it on.
+ui_setting() {
+  if [ "$(hey::setting "ui.$1" false 2>/dev/null)" = true ]; then printf 'true'; else printf 'false'; fi
+}
+
 handle() {
   local status file name feature=null
   [ $# -eq 0 ] || framework.console.output::fail_as "$EXIT_USAGE" "status:show takes no arguments."
@@ -55,8 +61,8 @@ handle() {
       "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(stage_of "$file")")")
   fi
   if $HEY_JSON; then
-    printf '{"status":%s,"message":%s,"feature":%s}\n' "$(framework.helpers.json::string "$status")" \
-      "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" "$feature"
+    printf '{"status":%s,"message":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s}}\n' "$(framework.helpers.json::string "$status")" \
+      "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" "$feature" "$(ui_setting toasts)" "$(ui_setting promptLine)"
   elif [ "$feature" = null ]; then
     printf '%s\n' "$status"
   else

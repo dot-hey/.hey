@@ -1,21 +1,31 @@
 // dotHey's mod for Claude Code: wiring only. Claude Code's events become
 // dotHey's (lib/events.js, from the declarations in events.json, core's and
 // each plugin's, read through bash hey events:rules); listeners
-// (listeners/) turn them into effects, applied here; lib/components.js
-// draws what the listeners declared (d003, f006).
+// (listeners/) turn them into effects, applied here; lib/steps.js tells
+// which steps the tool calls make, and lib/components.js draws them (d003,
+// f006).
 
 import { compile, derive, reactionTo } from './lib/events.js'
 import { handle } from './listeners/index.js'
 import { initial, labelOf, summary } from './listeners/progress.js'
-import { eventCard, indicator, nothing, reply, statusPanel } from './lib/components.js'
-import { firstLine, outputText, shortPath } from './lib/format.js'
-import { drawn, followed, turnStarted } from './lib/replies.js'
+import { currentStep, indicator, nothing, reply, reportCard, statusPanel, stepList } from './lib/components.js'
+import { outputText, sentence } from './lib/format.js'
+import { choose, DEFAULT_MODE, MODES, OFF, showsIn } from './lib/modes.js'
+import { drawn, followed, split, turnStarted } from './lib/replies.js'
+import { parseReport } from './lib/report.js'
+import { layout, partsOf, stepIn } from './lib/steps.js'
 
 const SESSION_HEADER = '# dotHey session context'
 const PANE = 'dothey-status'
 // The band's button presses on this digit, typed alone in an empty prompt.
 const HOTKEY = '0'
 const SOURCE = { harness: 'claude' }
+// How often the spinners turn, in milliseconds.
+const FRAME_MS = 100
+// What the current step says when nothing names it.
+const WORKING = 'Working'
+// The mode each kind of reply before a tool call shows from.
+const REPLIES_FROM = { opening: 'focus', narration: 'verbose' }
 
 // What the mod holds for the session.
 let compiled = compile(null)
@@ -27,17 +37,27 @@ let root = ''
 let step = ''
 let stages = initial()
 let isPaneOpen = false
-// Focus: only dotHey's work shows (the default); off, Claude Code's too.
-let isFocused = true
+// How much shows (lib/modes.js).
+let mode = DEFAULT_MODE
 let isWorking = false
 let frame = 0
 let spinner = null
 let columns = 0
 let replies = turnStarted()
-// The replies a listener hides in focus, and the calls dotHey drew (their
-// results fold into their cards).
+// The replies a listener hides, and each reply's banners drawn as steps.
 const hiddenReplies = new Set()
-const dotheyCalls = new Set()
+const bannerSteps = new Map()
+// Skill calls whose banner is still to come: their row already shows the step.
+let announcedSkills = 0
+// The session's calls that declare a row, and what shows between them, in
+// order (lib/steps.js), and the steps they make in the current mode.
+let entries = []
+const calls = new Map()
+let steps = null
+
+// The settings the interface follows (.hey/hey.json › ui).
+const hasToasts = () => mode !== OFF && status?.ui?.toasts === true
+const hasPromptLine = () => mode !== OFF && status?.ui?.promptLine === true
 
 // The band as plain text, for VS Code's status line.
 function bandLine(current) {
@@ -47,16 +67,64 @@ function bandLine(current) {
   return parts.join(' · ')
 }
 
-// What a tool call's row shows: the card of its first event that declares
-// one (a listener can declare none, to hide it), and the outcome its result
-// events declare.
-function shownCall(tool, input, output, isErrored) {
-  const before = derive(compiled, 'tool', { tool, input }, SOURCE).map((event) => reactionTo(compiled, event))
-  const card = before.map((reaction) => reaction.card).find((one) => one !== undefined)
-  if (!card) return null
-  const text = outputText(output)
-  const after = output === undefined ? [] : derive(compiled, 'result', { tool, input, result: { isError: isErrored }, output: text }, SOURCE).map((event) => reactionTo(compiled, event))
-  return { card, outcome: after.map((reaction) => reaction.outcome).find(Boolean) || firstLine(text) }
+// Records a call's <changes>, and what its row shows from then on.
+function track(id, changes) {
+  const call = { ...calls.get(id)?.call, ...changes }
+  const parts = partsOf(compiled, call, SOURCE)
+  const known = calls.get(id)
+  if (known) Object.assign(known, { call, parts })
+  else {
+    const entry = { id, call, parts }
+    calls.set(id, entry)
+    entries.push(entry)
+  }
+  steps = null
+}
+
+// A call as a render site gives it ({ tool, input, output, isRunning, … }).
+function callOf(props) {
+  const text = outputText(props.output)
+  return { tool: props.tool, input: props.input || {}, output: props.output, text, deny: props.isErrored ? text : undefined, isRunning: props.isRunning, isErrored: props.isErrored, isInterrupted: props.isInterrupted }
+}
+
+// The steps that the rows of <shown> ([id, props] pairs) draw: a call seen
+// running is drawn from the session's record, any other (a resumed session's)
+// on its own.
+function stepsOf(shown) {
+  const unknown = []
+  for (const [id, props] of shown) {
+    const known = calls.get(id)
+    if (!known) unknown.push({ id, parts: partsOf(compiled, callOf(props), SOURCE) })
+    else if (known.call.isRunning !== Boolean(props.isRunning) || Boolean(known.call.isInterrupted) !== Boolean(props.isInterrupted)) track(id, callOf(props))
+  }
+  const alone = layout(unknown, mode)
+  steps ??= layout(entries, mode)
+  return shown.map(([id]) => (calls.has(id) ? steps.get(id) : alone.get(id))).filter(Boolean)
+}
+
+const isStepRunning = () => {
+  steps ??= layout(entries, mode)
+  return [...steps.values()].some((one) => one?.isRunning)
+}
+
+// The steps the banners of reply <id> show: an opening one, unless the skill's
+// call already shows it; a closing one shows nothing.
+function stepsOfReply(id, events) {
+  if (!bannerSteps.has(id)) {
+    const rows = []
+    for (const event of events) {
+      const row = reactionTo(compiled, event).row
+      const isBanner = row?.view === 'banner'
+      if (!row || (isBanner && event.payload.phase !== 'BEGIN')) continue
+      if (isBanner && announcedSkills > 0) {
+        announcedSkills -= 1
+        continue
+      }
+      rows.push({ title: isBanner ? sentence(row.title) : row.title || '', service: row.service || '', view: '', from: row.from || 'focus', details: [], items: row.item ? [{ text: row.item, from: row.itemFrom || 'default' }] : [], outcome: null, isRunning: false })
+    }
+    bannerSteps.set(id, rows)
+  }
+  return bannerSteps.get(id).map((parts) => stepIn(parts, mode)).filter(Boolean)
 }
 
 // Runs bash hey <args> in the project, never through a shell.
@@ -73,13 +141,19 @@ async function heyJson($, args, stdin) {
   }
 }
 
+// VS Code draws no band, so its status line stands in for it.
+async function showStatusLine($) {
+  const surfaces = await $.session.surfaces()
+  if (!surfaces.includes('vscode') || surfaces.includes('terminal')) return
+  await $.ui.status(status && hasPromptLine() ? bandLine(status) : undefined)
+}
+
 // The session context and the status, read again from bash hey.
 async function refresh($) {
   const answer = await heyJson($, ['hooks:run', 'SessionStart', '--harness', 'claude'], '{"hook_event_name":"SessionStart","source":"startup"}')
   context = answer?.hookSpecificOutput?.additionalContext || ''
   status = await heyJson($, ['status:show', '--json'])
-  const surfaces = await $.session.surfaces()
-  if (status && surfaces.includes('vscode') && !surfaces.includes('terminal')) await $.ui.status(bandLine(status))
+  await showStatusLine($)
   $.ui.invalidate('ui.render')
 }
 
@@ -88,9 +162,9 @@ function setWorking($, value) {
   isWorking = value
   spinner?.cancel()
   spinner = value
-    ? $.clock.every(100, () => {
+    ? $.clock.every(FRAME_MS, () => {
         frame += 1
-        if (isPaneOpen || stages.current || step) $.ui.invalidate('ui.render')
+        if (mode !== OFF || isPaneOpen) $.ui.invalidate('ui.render')
       })
     : null
 }
@@ -101,9 +175,11 @@ async function publish($, events) {
   const effects = handle(compiled, events, { stages: compiled.stages, state: stages, steps: compiled.steps, isPanelOpen: isPaneOpen }, reactionTo)
   for (const effect of effects) {
     if (effect.type === 'stage') stages = effect.state
-    else if (effect.type === 'toast') await $.ui.toast(effect.text)
-    else if (effect.type === 'log') $.ui.log(effect.text)
-    else if (effect.type === 'step') step = effect.text
+    else if (effect.type === 'toast') {
+      if (hasToasts()) await $.ui.toast(effect.text)
+    } else if (effect.type === 'log') {
+      if (mode !== OFF) $.ui.log(effect.text)
+    } else if (effect.type === 'step') step = effect.text
     else if (effect.type === 'refresh') await refresh($)
     else if (effect.type === 'working') setWorking($, effect.isWorking)
     else if (effect.type === 'hide') hiddenReplies.add(effect.id)
@@ -127,13 +203,13 @@ export function register(on) {
   on('session.start', async ($, e, next) => {
     root = await $.session.root()
     compiled = compile(await heyJson($, ['events:rules', '--json']))
-    // Without dotHey's declarations there's nothing to focus on
-    if (!compiled.rules.length) isFocused = false
+    // Without dotHey's declarations there's nothing to show
+    if (!compiled.rules.length) mode = OFF
     await publish($, derive(compiled, 'session', {}, SOURCE))
     try {
       await $.command.register({ name: 'hey', description: 'Run a dotHey command (bash hey …) without a turn', argumentHint: '<command> [args]', immediate: true })
-      await $.command.register({ name: 'hey-status', description: "Show or hide dotHey's status panel (or press " + HOTKEY + ' in an empty prompt)', immediate: true })
-      await $.command.register({ name: 'hey-focus', description: "Show only dotHey's work (on), or Claude Code's too (off); toggles", argumentHint: '[on|off]', immediate: true })
+      await $.command.register({ name: 'hey-status', description: "Show or hide dotHey's status panel", immediate: true })
+      await $.command.register({ name: 'hey-mode', description: "Choose how much of the work shows, or say which mode it's in", argumentHint: '[' + MODES.join('|') + ']', immediate: true })
     } catch {
       // A name already taken: dotHey works without it
     }
@@ -149,12 +225,19 @@ export function register(on) {
 
   // dotHey's status, asked again with every message, goes to Claude with a
   // conversation's first one and whenever it changed: a running conversation
-  // keeps the system prompt it started with, which may hold an older status
+  // keeps the system prompt it started with, which may hold an older status.
+  // The interface's settings come with it, so a change shows from then on
   on('prompt.submit', async ($, e, next) => {
     const current = await heyJson($, ['status:show', '--json'])
+    const previous = status
+    if (current) {
+      status = current
+      await showStatusLine($)
+      $.ui.invalidate('ui.render')
+    }
     const conversation = await $.session.id()
     if (!current?.message || told.get(conversation) === current.status) return next(e)
-    if (current.status !== status?.status) await refresh($)
+    if (current.status !== previous?.status) await refresh($)
     const sent = await next({ ...e, context: [...(e.context ?? []), "dotHey's status now: " + current.message] })
     if (!sent.drop) told.set(conversation, current.status)
     return sent
@@ -178,6 +261,8 @@ export function register(on) {
 
   on('turn.start', async ($, e, next) => {
     replies = turnStarted(replies)
+    announcedSkills = 0
+    entries.push({ breaksFrom: 'focus' })
     await publish($, derive(compiled, 'turn-start', {}, { ...SOURCE, turn: e.turnId }))
     return next(e)
   })
@@ -187,19 +272,30 @@ export function register(on) {
   on('turn.complete', async ($, e, next) => {
     if (!e.agentId) {
       const source = { ...SOURCE, turn: e.turnId }
-      await publish($, [...derive(compiled, 'reply', { text: e.answer }, source), ...derive(compiled, 'turn-end', {}, source)])
+      // A call the turn's end cut short is no longer running
+      for (const { id, call } of calls.values()) if (call.isRunning) track(id, { isRunning: false, isInterrupted: true })
+      await publish($, [...derive(compiled, 'reply', { text: split(compiled, e.answer, source).rest }, source), ...derive(compiled, 'turn-end', {}, source)])
     }
     return next(e)
   })
 
   // Every tool call: the reply it follows, and its events before the call and
-  // after it, go to the listeners
+  // after it, go to the listeners; a subagent's calls have no row here
   on('tool.call', async ($, e, next) => {
+    const hasRow = !e.agentId && Boolean(e.tool_use_id)
     const before = followed(replies)
     replies = before.replies
-    await publish($, [...derive(compiled, before.kind, { id: before.id }, SOURCE), ...derive(compiled, 'tool', { tool: e.tool, input: e }, SOURCE)])
+    if (before.kind) entries.push({ breaksFrom: REPLIES_FROM[before.kind] })
+    const events = derive(compiled, 'tool', { tool: e.tool, input: e }, SOURCE)
+    if (!e.agentId && events.some((event) => event.name.startsWith('hey.skills.'))) announcedSkills += 1
+    if (hasRow) track(e.tool_use_id, { tool: e.tool, input: e, isRunning: true })
+    await publish($, [...derive(compiled, before.kind, { id: before.id }, SOURCE), ...events])
     const result = await next(e)
-    await publish($, derive(compiled, 'result', { tool: e.tool, input: e, result, output: outputText(result.result ?? result.output) }, SOURCE))
+    const output = result.result ?? result.output
+    const text = result.deny || outputText(output) || result.text || ''
+    if (hasRow) track(e.tool_use_id, { output, text, deny: result.deny, isRunning: false, isErrored: Boolean(result.deny || result.isError) })
+    await publish($, derive(compiled, 'result', { tool: e.tool, input: e, result, output: text }, SOURCE))
+    $.ui.invalidate('ui.render')
     return result
   })
 
@@ -218,11 +314,14 @@ export function register(on) {
     return {}
   })
 
-  on('command.run', { command: 'hey-focus' }, async ($, e) => {
-    const wanted = (e.args || '').trim()
-    isFocused = wanted === 'on' ? true : wanted === 'off' ? false : !isFocused
+  on('command.run', { command: 'hey-mode' }, async ($, e) => {
+    if (!compiled.rules.length) return { text: "dotHey's events can't be read, so the mode stays " + OFF + '.' }
+    const chosen = choose(mode, (e.args || '').trim())
+    mode = chosen.mode
+    steps = null
+    await showStatusLine($)
     $.ui.invalidate('ui.render')
-    return { text: isFocused ? "Focus on: only dotHey's work shows." : "Focus off: Claude Code's activity shows too." }
+    return { text: chosen.text }
   })
 
   on('ui.close', async ($, e, next) => {
@@ -238,43 +337,53 @@ export function register(on) {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.viewport?.columns) columns = e.viewport.columns
-    if (!status && !stages.current) return next(e)
+    if (!hasPromptLine()) return next(e)
     const toggle = () => toggleStatus($)
     return indicator($.ui.resolve(e), compiled.stages, stages, status, { isWorking, frame, toggle, hotkey: HOTKEY })
   })
 
+  // The current step in place of Claude Code's spinner; nothing while a
+  // step's own row is turning
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
-    const label = step || labelOf(compiled.stages, stages.current)
-    if (!label || (stages.current === 'done' && !step)) return next(e)
-    return next({ ...e, props: { ...e.props, suffix: ' · dotHey: ' + label.toLowerCase() + '…' } })
+    if (mode === OFF) return next(e)
+    const el = $.ui.resolve(e)
+    if (isStepRunning()) return nothing(el)
+    const stage = stages.current === 'done' ? '' : labelOf(compiled.stages, stages.current)
+    return currentStep(el, step ? step.charAt(0).toUpperCase() + step.slice(1) : stage || WORKING, frame)
   })
 
-  // A tool call's row: a dotHey card where a listener declares one; in focus,
-  // Claude Code's own rows are hidden
+  // A tool call's row: the step it starts, or nothing. Claude Code's own full
+  // view (ctrl+o) stays as it is
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
-    const shown = shownCall(e.props.tool, e.props.input || {}, e.props.isRunning ? undefined : e.props.output, e.props.isErrored)
-    if (!shown) return isFocused ? nothing($.ui.resolve(e)) : next(e)
-    dotheyCalls.add(e.requestId)
-    const card = { ...shown.card, path: shortPath(shown.card.path, root) }
-    return eventCard($.ui.resolve(e), card, e.props, e.props.isRunning ? '' : shown.outcome, frame)
+    if (mode === OFF || e.props.isExpanded) return next(e)
+    return stepList($.ui.resolve(e), stepsOf([[e.requestId, e.props]]), { frame, root })
   })
 
-  on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
-    if (dotheyCalls.has(e.requestId) || isFocused) return nothing($.ui.resolve(e))
-    return next(e)
+  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
+    if (mode === OFF || e.props.isExpanded) return next(e)
+    const shown = e.props.calls.map((call, index) => [call.tool_use_id || e.requestId + '-' + index, call])
+    return stepList($.ui.resolve(e), stepsOf(shown), { frame, root })
   })
 
-  on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => (isFocused ? nothing($.ui.resolve(e)) : next(e)))
-  on('ui.render', { component: 'ToolProgress' }, async ($, e, next) => (isFocused ? nothing($.ui.resolve(e)) : next(e)))
+  on('ui.render', { component: 'ToolResult' }, async ($, e, next) => (mode === OFF || e.props.isExpanded ? next(e) : nothing($.ui.resolve(e))))
+  on('ui.render', { component: 'ToolProgress' }, async ($, e, next) => (mode === OFF ? next(e) : nothing($.ui.resolve(e))))
 
-  // A reply: the lines its events declare, a report card; in focus, nothing
-  // for one a listener hides
+  // A reply: its banners as steps, a report as the results card, narration
+  // only in verbose; any other text as Claude Code draws it
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     replies = drawn(replies, e.requestId, isWorking)
-    const lines = derive(compiled, 'text', { text: e.props.text }, SOURCE).map((event) => ({ line: event.line, shown: reactionTo(compiled, event).line })).filter((one) => one.shown)
-    const isReport = derive(compiled, 'reply', { text: e.props.text }, SOURCE).some((event) => reactionTo(compiled, event).card?.view === 'report')
-    const isHidden = isFocused && hiddenReplies.has(e.requestId) && !isReport
-    if (!lines.length && !isReport && !isHidden) return next(e)
-    return reply($.ui.resolve(e), lines, e.props.text, { isReport, isHidden })
+    if (mode === OFF) return next(e)
+    const el = $.ui.resolve(e)
+    const { events, rest } = split(compiled, e.props.text, SOURCE)
+    const shown = stepsOfReply(e.requestId, events)
+    const isReport = derive(compiled, 'reply', { text: rest }, SOURCE).some((event) => reactionTo(compiled, event).card === 'report')
+    if (isReport) {
+      const card = reportCard(el, parseReport(rest), e.viewport?.columns)
+      return shown.length ? el.Box({ flexDirection: 'column', children: [stepList(el, shown, { frame, root }), card] }) : card
+    }
+    const isNarration = hiddenReplies.has(e.requestId)
+    if (!events.length && !isNarration) return next(e)
+    const text = isNarration && !showsIn(mode, REPLIES_FROM.narration) ? '' : rest
+    return reply(el, shown, text, { isDim: isNarration, frame, root })
   })
 }

@@ -4,7 +4,7 @@ import { mock } from 'claude-code/testing'
 import core from './events.fixture.js'
 
 export const CONTEXT = '# dotHey session context\nstatus: READY'
-export const STATUS = { status: 'READY', message: 'READY: Work as usual.', feature: { id: 'f006', name: 'claude-mod', stage: 'planned' } }
+export const STATUS = { status: 'READY', message: 'READY: Work as usual.', feature: { id: 'f006', name: 'claude-mod', stage: 'planned' }, ui: { toasts: true, promptLine: true } }
 export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] }
 
 type Options = { surfaces?: string[]; fail?: boolean; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any }
@@ -40,7 +40,7 @@ export function session(on, { surfaces = ['terminal'], fail = false, toasts = []
 
 export const start = ($, surface = 'terminal') => $.session.start({ surface, isInteractive: true, cwd: '/work' })
 
-export const site = (component: string, props: Record<string, unknown>, requestId = 'id-1') => ({ plugin: 'dothey', component, requestId, surface: 'terminal', viewport: { columns: 120, rows: 40 }, props })
+export const site = (component: string, props: Record<string, unknown>, requestId = 'id-1', surface = 'terminal') => ({ plugin: 'dothey', component, requestId, surface, viewport: { columns: 120, rows: 40 }, props })
 
 export const emit = ($, args: string) => $.tool.call({ tool: 'Bash', command: 'bash hey events:emit ' + args })
 

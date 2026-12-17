@@ -21,6 +21,12 @@ test_filler_at_the_start_is_pointed_out() {
   assert_contains "$(context)" "HEY-R-FILLER"
 }
 
+test_a_generic_offer_is_pointed_out() {
+  stop_with "✅ Team invites · Done\\n\\nSay the word and I will start the next one."
+  next_prompt
+  assert_contains "$(context)" "HEY-R-FILLER"
+}
+
 test_it_is_pointed_out_once() {
   stop_with "Hope this helps."
   next_prompt

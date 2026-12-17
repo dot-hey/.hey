@@ -3,6 +3,10 @@
 // harness's activity in, events out. An event is a fact: an envelope
 // ({ name, id, time, version, source }) and its payload.
 
+import { firstLine } from './format.js'
+
+const FENCE = /^\s*```/
+
 let sequence = 0
 
 // Compiles events:rules' answer: core first, then each plugin, whose rules
@@ -78,7 +82,10 @@ export function derive(compiled, on, data, source = {}) {
     return compiled.rules.filter((rule) => rule.on === on).map((rule) => make(compiled, rule, { ...data }, { ...source, kind: on }))
   }
   if (on === 'text') {
+    let isFenced = false
     for (const [line, text] of String(data.text || '').split('\n').entries()) {
+      if (FENCE.test(text)) isFenced = !isFenced
+      if (isFenced) continue
       for (const rule of compiled.rules) {
         if (rule.on !== 'text') continue
         const found = rule.regex.exec(text.trim())
@@ -104,7 +111,8 @@ export function derive(compiled, on, data, source = {}) {
   for (const rule of compiled.rules) {
     if (rule.on !== on || !rule.tools?.test(data.tool || '')) continue
     if (rule.only && rule.only !== outcome) continue
-    const value = rule.field === 'deny' ? result.deny : input[rule.field]
+    // A rule with no field is on every call of its tool
+    const value = rule.field === undefined ? '' : rule.field === 'deny' ? result.deny : input[rule.field]
     const found = typeof value === 'string' ? rule.regex.exec(value) : null
     if (!found) continue
     const output = data.output || ''
@@ -113,6 +121,7 @@ export function derive(compiled, on, data, source = {}) {
     if (on === 'result') {
       fields.outcome = rule.outcomes?.[outcome] || outcome
       fields.output = output
+      fields.said = firstLine(output)
     }
     events.push(make(compiled, rule, fields, { ...source, kind: on }))
   }
@@ -130,18 +139,27 @@ function make(compiled, rule, fields, source) {
 }
 
 // What the listeners declared for <event>: every matching key's reaction,
-// the more specific overriding the less, each value filled from the payload.
+// the more specific overriding the less (a row field by field), each value
+// filled from the payload.
 export function reactionTo(compiled, event) {
   const merged = {}
   for (const listener of compiled.listeners.filter((one) => catches(one.key, event.name)).sort((a, b) => a.rank - b.rank)) {
-    Object.assign(merged, listener.reaction)
+    const row = merged.row && listener.reaction.row ? { ...merged.row, ...listener.reaction.row } : listener.reaction.row
+    Object.assign(merged, listener.reaction, row === undefined ? {} : { row })
   }
   return fillDeep(merged, event.payload)
 }
 
+// Whether <fields> has every field <template> names.
+function isFilled(template, fields) {
+  return [...template.matchAll(/\{([a-zA-Z_]+)\}/g)].every((found) => fields[found[1]] != null && fields[found[1]] !== '')
+}
+
+// { oneOf: [...] } gives the first template whose fields are all there.
 function fillDeep(value, fields) {
   if (typeof value === 'string') return fill(value, fields)
   if (Array.isArray(value)) return value.map((item) => fillDeep(item, fields))
+  if (Array.isArray(value?.oneOf)) return fill(value.oneOf.find((template) => isFilled(template, fields)), fields)
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fillDeep(item, fields)]))
   return value
 }

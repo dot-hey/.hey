@@ -1,6 +1,6 @@
 {
   "name": "dothey",
   "version": "1.0.0",
-  "description": "dotHey's Claude Code interface: its session context in the system prompt, a status band, step labels, announcements, /hey, and report cards.",
+  "description": "dotHey's Claude Code interface: its session context in the system prompt, its work as one-line steps in four modes (/hey-mode), a status panel, /hey, and a results card.",
   "author": { "name": "dotHey" }
 }

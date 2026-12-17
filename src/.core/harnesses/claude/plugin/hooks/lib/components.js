@@ -4,7 +4,19 @@
 
 import { CARD, ICONS, PANEL, ROLES, SPINNER } from './theme.js'
 import { indexOf } from '../listeners/progress.js'
+import { linkPieces } from './report.js'
 import { clip } from './format.js'
+
+// The most characters of one line of a step, and the most items it lists
+// before it counts the rest.
+const LINE_LIMIT = 200
+const ITEM_LIMIT = 8
+// The results card: its widest, what its border and padding take, and the
+// column its labels fill.
+const CARD_WIDTH = 78
+const CARD_FRAME = 4
+const LABEL_WIDTH = 13
+const HEADS_UP = 'Heads-up:'
 
 // A piece of text in one of the theme's roles.
 export function span(el, role, text, extra = {}) {
@@ -21,37 +33,89 @@ export function nothing(el) {
   return el.Box({ height: 0, children: [] })
 }
 
-// A call's status: running (the spinner's frame), failed, or done.
-function statusIcon(el, call, frame) {
-  if (call.isRunning) return span(el, 'next', SPINNER[frame % SPINNER.length])
-  return call.isErrored ? span(el, 'error', ICONS.error) : span(el, 'success', ICONS.success)
+const spin = (frame) => SPINNER[frame % SPINNER.length]
+
+// A line under a step, its icon indented.
+function under(el, role, icon, text) {
+  return line(el, [span(el, role, icon), span(el, role === 'muted' ? 'muted' : 'text', clip(text, LINE_LIMIT))], { paddingLeft: 2 })
 }
 
-// An event shown as a card ({ label, title, detail, path, code }, from its
-// listener): what ran, its arguments, its path, how it went, and what it
-// reported.
-export function eventCard(el, card, call = {}, outcome = '', frame = 0) {
-  const rows = [line(el, [statusIcon(el, call, frame), span(el, 'brand', ICONS.brand + ' dotHey'), span(el, 'muted', card.label), span(el, 'command', card.title)])]
-  if (card.detail) rows.push(line(el, [span(el, 'muted', '  args'), span(el, card.code ? 'code' : 'value', clip(card.detail, 160))]))
-  if (card.path) rows.push(line(el, [span(el, 'muted', '  path'), span(el, 'path', card.path)]))
-  if (outcome) rows.push(line(el, [span(el, 'muted', '  ' + ICONS.next), span(el, call.isErrored ? 'error' : 'secondary', clip(outcome, 200))]))
-  return el.Box({ ...CARD, flexDirection: 'column', children: rows })
+// A step (lib/steps.js): its title, then what it ran, found and came to, one
+// line each. Paths under <root> are shown from it.
+export function stepBlock(el, step, { frame = 0, root = '' } = {}) {
+  // While it's asked, Claude Code's own dialog shows it
+  if (step.view === 'question') return step.isRunning ? nothing(el) : questionBlock(el, step.questions)
+  const short = (text) => (root ? text.split(root + '/').join('') : text)
+  const rows = []
+  if (step.title) {
+    const service = step.service ? span(el, 'title', '[' + step.service + ']') : null
+    const icon = span(el, 'next', step.isRunning ? spin(frame) : ICONS.step)
+    rows.push(line(el, [step.isRunning || !service ? icon : null, service, span(el, 'title', clip(short(step.title), LINE_LIMIT))]))
+  }
+  for (const text of [...step.details, ...step.items.slice(0, ITEM_LIMIT)]) rows.push(under(el, 'muted', ICONS.item, short(text)))
+  if (step.items.length > ITEM_LIMIT) rows.push(under(el, 'muted', ICONS.item, step.items.length - ITEM_LIMIT + ' more'))
+  if (step.outcome && !step.isRunning) {
+    const { isError, text } = step.outcome
+    rows.push(under(el, isError ? 'error' : 'success', isError ? ICONS.error : ICONS.success, short(text)))
+  }
+  return el.Box({ flexDirection: 'column', ...(step.title ? { marginTop: 1 } : {}), children: rows })
 }
 
-// An event shown as one line ({ icon, tone, title }, from its listener).
-export function eventLine(el, shown) {
-  const tone = shown.tone || 'next'
-  return line(el, [span(el, tone, shown.icon || ICONS.bullet), span(el, 'brand', 'dotHey'), span(el, tone === 'success' ? 'success' : 'title', shown.title)])
+// What Claude asked, and what the person answered.
+function questionBlock(el, questions) {
+  const rows = questions.flatMap(({ question, answer }) => [
+    line(el, [span(el, 'title', ICONS.question), span(el, 'title', question)]),
+    answer ? line(el, [span(el, 'title', ICONS.answer), span(el, 'value', answer)]) : null,
+  ])
+  return el.Box({ flexDirection: 'column', marginTop: 1, children: rows.filter(Boolean) })
 }
 
-// A reply's text: the lines its events took ({ line, shown }) drawn as
-// dotHey lines, the rest as Markdown, or a card when it's a report.
-export function reply(el, lines, text, { isReport = false, isHidden = false } = {}) {
-  const children = lines.map((one) => eventLine(el, one.shown))
-  const rest = String(text || '').split('\n').filter((_, index) => !lines.some((one) => one.line === index)).join('\n').trim()
-  if (rest && !isHidden) children.push(isReport ? el.Box({ ...CARD, children: [el.Markdown({ text: rest })] }) : el.Markdown({ text: rest }))
-  if (children.length === 1 && !lines.length) return children[0]
-  return children.length ? el.Box({ flexDirection: 'column', children }) : nothing(el)
+// Steps one under another.
+export function stepList(el, steps, options) {
+  if (!steps.length) return nothing(el)
+  if (steps.length === 1) return stepBlock(el, steps[0], options)
+  return el.Box({ flexDirection: 'column', children: steps.map((step) => stepBlock(el, step, options)) })
+}
+
+// What's under way, in place of Claude Code's spinner.
+export function currentStep(el, label, frame) {
+  return line(el, [span(el, 'next', spin(frame)), span(el, 'title', label)], { marginTop: 1 })
+}
+
+// A reply's text under the steps its lines became; dim when it's narration.
+export function reply(el, steps, text, { isDim = false, ...options } = {}) {
+  const children = steps.map((step) => stepBlock(el, step, options))
+  if (text) children.push(el.Markdown({ text, ...(isDim ? { dimColor: true } : {}) }))
+  if (!children.length) return nothing(el)
+  return children.length === 1 ? children[0] : el.Box({ flexDirection: 'column', children })
+}
+
+// A results card's value, its links underlined.
+function cardValue(el, role, value) {
+  const pieces = linkPieces(value).map((piece) => (piece.href ? el.Text({ underline: true, children: [el.Link({ href: piece.href, label: piece.text })] }) : piece.text))
+  return el.Box({ flexShrink: 1, children: [el.Text({ ...ROLES[role], wrap: 'wrap', children: pieces })] })
+}
+
+function cardRow(el, label, value, role = 'text') {
+  return el.Box({ flexDirection: 'row', children: [el.Box({ width: LABEL_WIDTH, flexShrink: 0, children: [span(el, 'title', label)] }), cardValue(el, role, value)] })
+}
+
+// The card that reports finished work (lib/report.js): the outcome and its
+// state, the rows that apply, and the heads-ups; the rest goes under it.
+export function reportCard(el, report, columns = 0) {
+  const width = Math.max(LABEL_WIDTH * 2, Math.min(CARD_WIDTH, (columns || CARD_WIDTH) - CARD_FRAME))
+  const rule = () => span(el, 'muted', '─'.repeat(width - CARD_FRAME), { wrap: 'truncate-end' })
+  const title = 'Report' + (report.title ? ' · ' + report.title : '')
+  const state = (report.hasFailed ? ICONS.error + ' ' : '') + report.state
+  const children = [el.Box({ flexDirection: 'row', justifyContent: 'space-between', columnGap: 2, children: [span(el, 'title', title), span(el, report.hasFailed ? 'error' : 'title', state)] })]
+  if (report.rows.length) children.push(rule(), ...report.rows.map((row) => cardRow(el, row.label, row.value)))
+  if (report.headsUp.length) {
+    const isList = report.headsUp.length > 1
+    children.push(rule(), ...report.headsUp.map((text, index) => cardRow(el, index ? '' : HEADS_UP, isList ? index + 1 + '. ' + text : text)))
+  }
+  const card = el.Box({ ...CARD, flexDirection: 'column', width, children })
+  const parts = report.outside ? [card, el.Markdown({ text: report.outside })] : [card]
+  return el.Box({ flexDirection: 'column', marginTop: 1, rowGap: 1, children: parts })
 }
 
 // The stages as a vertical stepper: done, current (spinning while Claude
@@ -62,7 +126,7 @@ export function stepper(el, stages, state, { isWorking = false, frame = 0 } = {}
     flexDirection: 'column',
     children: stages.map((stage, index) => {
       if (index === current) {
-        const bullet = isWorking && stage.id !== 'done' ? SPINNER[frame % SPINNER.length] : ICONS.current
+        const bullet = isWorking && stage.id !== 'done' ? spin(frame) : ICONS.current
         return line(el, [span(el, stage.id === 'done' ? 'success' : 'next', bullet), span(el, 'title', stage.label)])
       }
       if (state.reached.includes(stage.id) || (current >= 0 && index < current)) return line(el, [span(el, 'success', ICONS.done), span(el, 'secondary', stage.label)])
@@ -92,7 +156,7 @@ export function indicator(el, stages, state, status, { isWorking = false, frame 
   if (status?.status) parts.push(span(el, status.status === 'READY' ? 'success' : 'warning', status.status))
   if (state.current) {
     const current = indexOf(stages, state.current)
-    const bullet = isWorking && state.current !== 'done' ? SPINNER[frame % SPINNER.length] : ICONS.current
+    const bullet = isWorking && state.current !== 'done' ? spin(frame) : ICONS.current
     parts.push(span(el, 'muted', ICONS.separator), span(el, 'next', bullet), span(el, 'title', current + 1 + '/' + stages.length + ' ' + stages[current].label))
   }
   if (status?.feature) parts.push(span(el, 'muted', ICONS.separator), span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name))

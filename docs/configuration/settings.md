@@ -13,6 +13,7 @@ You can configure dotHey in `.hey/hey.json`. Include only the settings that you 
   "featureFlags": { "release": true },
   "general": { "timezone": "Europe/Madrid" },
   "guards":  { "gitDir": true, "remoteExec": true, "http": true },
+  "ui":      { "toasts": false, "promptLine": false },
   "tasks":   { "service": "file", "githubRepo": "" },
   "plugins": { "unprefixedCommandOwners": ["acme"], "acme/widgets": { "apiUrl": "https://…" } },
   "links":   { "@hey:AGENTS.md": ["AGENTS.md"], "append": {}, "skip": {}, "inactive": {} },
@@ -25,6 +26,8 @@ You can configure dotHey in `.hey/hey.json`. Include only the settings that you 
 | `featureFlags.*` | Enables optional features ([Feature flags](feature-flags.md)) |
 | `general.timezone` | The time zone for all dates, as an IANA name or a fixed offset, such as `UTC+2` |
 | `guards.gitDir`, `guards.remoteExec`, `guards.http` | Enable or disable the [guards](../concepts/guarantees.md#guards), which are enabled by default. Agents can't change them |
+| `ui.toasts` | Displays short notices, such as a new stage or a new record, in the [Claude Code interface](../concepts/guarantees.md#claude-code-interface). Disabled by default |
+| `ui.promptLine` | Displays a line above the prompt with the status, the current stage, and the feature. Disabled by default |
 | `tasks.service`, `tasks.githubRepo` | The location of your tasks. `bash hey tasks:initialize` sets these values for you |
 | `plugins.unprefixedCommandOwners` | The plugin owners whose commands don't require the `<owner>:` prefix |
 | `plugins.denyLinkOrigin`, `plugins.denyLinkDestination` | The files that plugins can't link from or to |
