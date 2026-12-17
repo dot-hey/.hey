@@ -125,6 +125,13 @@ Its commands support agents and interfaces, and are not listed in the general he
 - **Sensitive operations:** this module handles signing keys and access tokens. Tokens must never appear in messages, logs, or command arguments.
 - **Commands:** [`release`](../reference/release.md).
 
+## Metrics
+
+`modules/metrics/` stores the [activity log](../concepts/guarantees.md#activity-log): everything a harness reports, unfiltered, as the source of dotHey's metrics.
+
+- **Harness data:** the recorded events, and the location of the session and the transcripts in their input, are declared under `hooks.record` in the harness's `harness.json`.
+- **Commands:** `metrics:record` stores one event, and the harness's hooks run it. `metrics:append` stores the events that dotHey's mod receives. They are not listed in the general help.
+
 ## TUI
 
 `modules/tui/` provides the `tui:view` command, which displays all [UI components](framework.md#ui) for review during development. It is not listed in the general help.

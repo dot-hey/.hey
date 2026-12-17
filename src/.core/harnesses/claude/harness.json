@@ -65,6 +65,58 @@
     "styleSettings": [
       ".claude/settings.local.json",
       ".claude/settings.json"
-    ]
+    ],
+    "record": {
+      "command": "bash \"$CLAUDE_PROJECT_DIR\"/hey metrics:record {event} --harness claude",
+      "events": [
+        "SessionStart",
+        "SessionEnd",
+        "Setup",
+        "UserPromptSubmit",
+        "UserPromptExpansion",
+        "Stop",
+        "StopFailure",
+        "Interrupt",
+        "PreToolUse",
+        "PermissionRequest",
+        "PermissionDenied",
+        "PostToolUse",
+        "PostToolUseFailure",
+        "PostToolBatch",
+        "SubagentStart",
+        "SubagentStop",
+        "TaskCreated",
+        "TaskCompleted",
+        "TeammateIdle",
+        "PreSkillShellCommand",
+        "PreModelSwitch",
+        "PostModelSwitch",
+        "PreCompact",
+        "PostCompact",
+        "Elicitation",
+        "ElicitationResult",
+        "CwdChanged",
+        "DirectoryAdded",
+        "ConfigChange",
+        "InstructionsLoaded",
+        "Notification"
+      ],
+      "session": ".session_id",
+      "transcripts": [
+        ".transcript_path",
+        ".agent_transcript_path"
+      ],
+      "copyOn": [
+        "Stop",
+        "StopFailure",
+        "Interrupt",
+        "SubagentStop",
+        "PreCompact",
+        "SessionEnd"
+      ],
+      "waitFor": [
+        "SessionEnd"
+      ]
+    }
   }
 }

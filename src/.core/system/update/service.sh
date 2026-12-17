@@ -6,6 +6,9 @@ UPDATE_REPOSITORY_URL="https://github.com/dotHeydev/dotHey.git"
 UPDATE_BRANCH="main"
 UPDATE_SOURCE="src"
 UPDATE_TREES=("$(basename -- "$CORE_DIR")")
+# The activity log's default folder: the project's data, not a file dotHey
+# ships, so an upgrade leaves it out.
+UPDATE_ACTIVITY_LOG="$(basename -- "$CORE_DIR")/metrics"
 UPDATE_COMMIT_STATE="commit"
 UPDATE_RELEASE_STATE="version"
 UPDATE_COMMIT_PATTERN='^[0-9a-f]{40}([0-9a-f]{24})?$'
@@ -119,6 +122,7 @@ core.system.update.service::find_removed() {
 core.system.update.service::find_unknown() {
   local tree="$1" relative
   while IFS= read -r -d '' relative; do
+    [[ "$relative" != "$UPDATE_ACTIVITY_LOG"/* ]] || continue
     [ -e "$tree/$relative" ] || [ -L "$tree/$relative" ] || UPDATE_UNKNOWN+=("$relative")
   done < <(core.system.update.service::tree_files "$DOTHEY_ROOT")
 }

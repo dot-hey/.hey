@@ -99,6 +99,14 @@ guards::secrets_file() {
   git -C "$BASE" check-ignore -q -- "$HOST_ENV_FILE"
 }
 
+# Where the activity log may be stored, given the resolved path: any folder
+# the person chooses outside git's own files.
+guards::metrics_directory() {
+  case "$1/" in
+    */.git/*) return 1 ;;
+  esac
+}
+
 # What may be linked or appended out: anything inside dotHey.
 guards::link_origin() {
   guards::is_inside "$1" "$DOTHEY_ROOT" && [ "$1" != "$DOTHEY_ROOT" ]

@@ -4,7 +4,7 @@ BIN_DIR="$SYSTEM_DIR/bin"
 HEY_BIN="$BIN_DIR/hey"
 SYSTEM_PARTS=(plugins link update migrations hooks)
 MIGRATIONS_DIR="$SYSTEM_DIR/migrations"
-CORE_MODULES=(onboarding ready setup frontmatter housekeeping notes xrays features decisions tasks release tui)
+CORE_MODULES=(onboarding ready setup frontmatter housekeeping notes xrays features decisions tasks release tui metrics)
 MODULE_COMMANDS_DIR="commands"
 KEEP_FILE=".gitkeep"
 

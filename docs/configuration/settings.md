@@ -14,6 +14,7 @@ You can configure dotHey in `.hey/hey.json`. Include only the settings that you 
   "general": { "timezone": "Europe/Madrid" },
   "guards":  { "gitDir": true, "remoteExec": true, "http": true },
   "ui":      { "toasts": false, "promptLine": false },
+  "metrics": { "log": false, "path": ".core/metrics" },
   "tasks":   { "service": "file", "githubRepo": "" },
   "plugins": { "unprefixedCommandOwners": ["acme"], "acme/widgets": { "apiUrl": "https://…" } },
   "links":   { "@hey:AGENTS.md": ["AGENTS.md"], "append": {}, "skip": {}, "inactive": {} },
@@ -28,6 +29,8 @@ You can configure dotHey in `.hey/hey.json`. Include only the settings that you 
 | `guards.gitDir`, `guards.remoteExec`, `guards.http` | Enable or disable the [guards](../concepts/guarantees.md#guards), which are enabled by default. Agents can't change them |
 | `ui.toasts` | Displays short notices, such as a new stage or a new record, in the [Claude Code interface](../concepts/guarantees.md#claude-code-interface). Disabled by default |
 | `ui.promptLine` | Displays a line above the prompt with the status, the current stage, and the feature. Disabled by default |
+| `metrics.log` | Records all activity of Claude Code, unfiltered, in the [activity log](../concepts/guarantees.md#activity-log). Disabled by default. Run `bash hey link` after you change it |
+| `metrics.path` | The folder of the activity log, as an absolute path or relative to `.hey/`. The default is `.core/metrics` |
 | `tasks.service`, `tasks.githubRepo` | The location of your tasks. `bash hey tasks:initialize` sets these values for you |
 | `plugins.unprefixedCommandOwners` | The plugin owners whose commands don't require the `<owner>:` prefix |
 | `plugins.denyLinkOrigin`, `plugins.denyLinkDestination` | The files that plugins can't link from or to |

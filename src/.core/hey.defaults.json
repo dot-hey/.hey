@@ -11,6 +11,10 @@
     "toasts": false,
     "promptLine": false
   },
+  "metrics": {
+    "log": false,
+    "path": ".core/metrics"
+  },
   "tasks": {
     "service": "file",
     "githubRepo": ""

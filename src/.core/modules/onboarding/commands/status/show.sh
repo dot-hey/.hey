@@ -17,8 +17,9 @@ Usage:
 
 Options:
   --json       Print {"status", "message", "feature": {"id", "name", "stage"}
-               | null, "ui": {"toasts", "promptLine"}}; "message" is the status
-               with its meaning and next step, "ui" the interface's settings.
+               | null, "ui": {"toasts", "promptLine"}, "metrics": {"log"}};
+               "message" is the status with its meaning and next step, "ui" and
+               "metrics" the settings the interface follows.
   -h, --help   Show this help.
 EOF2
 }
@@ -45,9 +46,9 @@ stage_of() {
   ' "$1"
 }
 
-# Whether the interface setting ui.<name> is on: only true turns it on.
-ui_setting() {
-  if [ "$(hey::setting "ui.$1" false 2>/dev/null)" = true ]; then printf 'true'; else printf 'false'; fi
+# Whether the setting <path> is on: only true turns it on.
+switch() {
+  if [ "$(hey::setting "$1" false 2>/dev/null)" = true ]; then printf 'true'; else printf 'false'; fi
 }
 
 handle() {
@@ -61,8 +62,8 @@ handle() {
       "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(stage_of "$file")")")
   fi
   if $HEY_JSON; then
-    printf '{"status":%s,"message":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s}}\n' "$(framework.helpers.json::string "$status")" \
-      "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" "$feature" "$(ui_setting toasts)" "$(ui_setting promptLine)"
+    printf '{"status":%s,"message":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"metrics":{"log":%s}}\n' "$(framework.helpers.json::string "$status")" \
+      "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(switch metrics.log)"
   elif [ "$feature" = null ]; then
     printf '%s\n' "$status"
   else

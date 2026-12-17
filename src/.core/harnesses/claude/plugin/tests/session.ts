@@ -7,14 +7,15 @@ export const CONTEXT = '# dotHey session context\nstatus: READY'
 export const STATUS = { status: 'READY', message: 'READY: Work as usual.', feature: { id: 'f006', name: 'claude-mod', stage: 'planned' }, ui: { toasts: true, promptLine: true } }
 export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] }
 
-type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any }
+type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any }
 
-export function session(on, { surfaces = ['terminal'], fail = false, toasts = [], logs = [], runs = [], opens = [], statuses = [], status = () => STATUS, id = () => 'one', tool }: Options = {}) {
+export function session(on, { surfaces = ['terminal'], fail = false, toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool }: Options = {}) {
   const clock = mock.clock(on)
   on('session.start', () => ({ cwd: '/work' }))
   on('session.root', () => ({ value: '/work' }))
   on('session.surfaces', () => ({ value: surfaces }))
   on('session.id', () => ({ value: id() }))
+  on('session.end', () => ({ sessionId: id() }))
   on('session.compact', ($, e) => ({ messages: e.messages }))
   on('prompt.submit', ($, e) => ({ text: e.text, context: e.context }))
   on('command.register', () => ({ value: undefined }))
@@ -28,6 +29,10 @@ export function session(on, { surfaces = ['terminal'], fail = false, toasts = []
   on('turn.complete', () => ({ text: '' }))
   on('ui.render', ($, e) => ({ type: 'Text', props: {}, children: ['drawn by Claude Code' + (e.props?.suffix ?? '')] }))
   on('process.run', async ($, e) => {
+    if (e.argv.includes('metrics:append')) {
+      stored.push(e.init.stdin)
+      return { value: { exitCode: 0, stdout: '', stderr: '' } }
+    }
     runs.push([...e.argv])
     if (typeof fail === 'function' ? fail() : fail) return { value: { exitCode: 1, stdout: '', stderr: 'boom' } }
     const answer = e.argv.includes('events:rules') ? { core, plugins: [] }

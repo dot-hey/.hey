@@ -10,6 +10,7 @@ import { handle } from './listeners/index.js'
 import { initial, labelOf, summary } from './listeners/progress.js'
 import { currentStep, indicator, nothing, reply, reportCard, statusPanel, stepList } from './lib/components.js'
 import { outputText, sentence } from './lib/format.js'
+import { createLog, isStoring, STORE } from './lib/log.js'
 import { choose, DEFAULT_MODE, MODES, OFF, showsIn } from './lib/modes.js'
 import { drawn, followed, isUndecided, split, turnStarted } from './lib/replies.js'
 import { parseReport } from './lib/report.js'
@@ -20,6 +21,16 @@ const PANE = 'dothey-status'
 // The band's button presses on this digit, typed alone in an empty prompt.
 const HOTKEY = '0'
 const SOURCE = { harness: 'claude' }
+// The events whose result comes as a stream: a request to the model, with a
+// hook of its own for the activity log, and a process another mod runs, whose
+// output goes on unrecorded.
+const REQUEST = 'turn.step'
+const PROCESS_STREAM = 'process.spawn'
+// How often the activity log is stored, in milliseconds, and the events it's
+// always stored after; the session's end waits for it.
+const STORE_MS = 1000
+const STORE_AFTER = ['turn.complete', 'session.end']
+const SESSION_END = 'session.end'
 // How often the spinners turn, in milliseconds.
 const FRAME_MS = 100
 // What the current step says when nothing names it.
@@ -56,6 +67,12 @@ const calls = new Map()
 let steps = null
 // The latest reading of the context and the status under way.
 let refreshing = Promise.resolve()
+// The activity log (metrics.log), the conversation its lines are stored
+// under, and the run storing them now.
+const log = createLog()
+let conversation = ''
+let storing = null
+let storedAt = 0
 
 // The settings the interface follows (.hey/hey.json › ui).
 const hasToasts = () => mode !== OFF && status?.ui?.toasts === true
@@ -169,6 +186,42 @@ async function heyJson($, args, stdin) {
   }
 }
 
+// Takes <current> as dotHey's status, with the settings it carries.
+function setStatus(current) {
+  status = current
+  if (current) log.set(current.metrics?.log === true)
+}
+
+// Stores the log's lines, one run at a time and not more often than
+// STORE_MS, but for <isDue>, once the run under way is over; what doesn't
+// get through waits for the next event.
+async function store($, isDue = false) {
+  if (isDue) await storing
+  else if (Date.now() - storedAt < STORE_MS) return
+  if (storing || !root || !conversation || !log.isReady()) return
+  storing = storeLines($)
+  await storing
+  storing = null
+  storedAt = Date.now()
+}
+
+// The lines there are now, in as many runs as they take; never throws.
+async function storeLines($) {
+  let left = log.size()
+  while (left > 0) {
+    const batch = log.take()
+    left -= batch.length
+    try {
+      const run = await hey($, [STORE, '--harness', SOURCE.harness, '--session', conversation], batch.join('\n') + '\n')
+      if (run.exitCode === 0) continue
+    } catch {
+      // Given back below, as any run that fails
+    }
+    log.giveBack(batch)
+    return
+  }
+}
+
 // Reads dotHey's declarations. Without them there's nothing to show, so the
 // mode is off until they're read; the calls made meanwhile get their rows then.
 async function readDeclarations($) {
@@ -192,7 +245,7 @@ async function showStatusLine($) {
 async function refresh($) {
   const answer = await heyJson($, ['hooks:run', 'SessionStart', '--harness', 'claude'], '{"hook_event_name":"SessionStart","source":"startup"}')
   context = answer?.hookSpecificOutput?.additionalContext || ''
-  status = await heyJson($, ['status:show', '--json'])
+  setStatus(await heyJson($, ['status:show', '--json']))
   await showStatusLine($)
   $.ui.invalidate('ui.render')
 }
@@ -246,8 +299,67 @@ async function toggleStatus($) {
 }
 
 export function register(on) {
+  // Every event there is, named nowhere, for the activity log. First, so it
+  // sees each as it came and what all the other hooks made of it; it changes
+  // nothing. Its own run of bash hey is the one event left out
+  on('*', ($, e, next) => {
+    const passed = next(e)
+    if (!log.isWanted() || next.event === REQUEST || isStoring(e)) return passed
+    const started = log.begin(next.event, e, next.origin)
+    if (next.event === PROCESS_STREAM) {
+      store($)
+      return passed
+    }
+    const ended = async (outcome) => {
+      log.end(started, outcome)
+      const run = store($, STORE_AFTER.includes(next.event))
+      if (next.event === SESSION_END) await run
+    }
+    return Promise.resolve(passed).then(
+      async (result) => {
+        await ended(['result', result])
+        return result
+      },
+      async (error) => {
+        await ended(['error', String(error?.message || error)])
+        throw error
+      },
+    )
+  })
+
+  // Each request to the model, for the activity log: every piece of the
+  // answer (text, thinking, tool calls) goes on as it comes, and they're
+  // stored together with what the request came to
+  on('turn.step', async function* ($, e, next) {
+    if (!log.isWanted()) return yield* next(e)
+    const started = log.begin(REQUEST, e, next.origin)
+    const pieces = []
+    const cut = ['error', 'cut short']
+    let outcome = cut
+    const answer = next(e)
+    try {
+      let piece = await answer.next()
+      while (!piece.done) {
+        pieces.push(piece.value)
+        yield piece.value
+        piece = await answer.next()
+      }
+      outcome = ['result', piece.value]
+      return piece.value
+    } catch (error) {
+      outcome = ['error', String(error?.message || error)]
+      throw error
+    } finally {
+      log.end(started, outcome, pieces)
+      store($)
+      // Whoever reads the answer stopped before its end, so it stops too
+      if (outcome === cut) await answer.return?.()
+    }
+  })
+
   on('session.start', async ($, e, next) => {
     root = await $.session.root()
+    conversation = await $.session.id()
     await readDeclarations($)
     await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
     try {
@@ -276,11 +388,11 @@ export function register(on) {
     const current = await heyJson($, ['status:show', '--json'])
     const previous = status
     if (current) {
-      status = current
+      setStatus(current)
       await showStatusLine($)
       $.ui.invalidate('ui.render')
     }
-    const conversation = await $.session.id()
+    conversation = await $.session.id()
     if (!current?.message || told.get(conversation) === current.status) return next(e)
     if (current.status !== previous?.status) await refresh($)
     const sent = await next({ ...e, context: [...(e.context ?? []), "dotHey's status now: " + current.message] })
@@ -304,7 +416,9 @@ export function register(on) {
     return attached
   })
 
+  // A subagent's turn is none of the main conversation's
   on('turn.start', async ($, e, next) => {
+    if (e.agentId) return next(e)
     replies = turnStarted(replies)
     announcedSkills = 0
     entries.push({ breaksFrom: 'focus' })
@@ -419,15 +533,17 @@ export function register(on) {
   // A reply: its banners as steps, a report as the results card, narration
   // only in verbose; any other text as Claude Code draws it. Where narration is
   // hidden, a reply that may still be some waits until that's known, so nothing
-  // shows and then goes
+  // shows and then goes; a report never waits. The wait holds a blank row, as
+  // one with no height may stay hidden once there's something to draw
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     replies = drawn(replies, e.requestId, isWorking)
     if (mode === OFF) return next(e)
     const el = $.ui.resolve(e)
-    if (isWorking && isUndecided(replies, e.requestId) && !showsIn(mode, REPLIES_FROM.narration)) return nothing(el)
     const { events, rest } = split(compiled, e.props.text, SOURCE)
-    const shown = stepsOfReply(e.requestId, events)
     const isReport = derive(compiled, 'reply', { text: rest }, SOURCE).some((event) => reactionTo(compiled, event).card === 'report')
+    const isWaiting = !isReport && isWorking && isUndecided(replies, e.requestId)
+    if (isWaiting && !showsIn(mode, REPLIES_FROM.narration)) return el.Text({ children: [' '] })
+    const shown = stepsOfReply(e.requestId, events)
     if (isReport) {
       const card = reportCard(el, parseReport(rest), e.viewport?.columns)
       return shown.length ? el.Box({ flexDirection: 'column', children: [stepList(el, shown, { frame, root }), card] }) : card

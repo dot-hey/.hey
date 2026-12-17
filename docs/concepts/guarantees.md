@@ -67,6 +67,24 @@ To assign a custom shortcut to the status panel, add `"ctrl+x s": "command:hey-s
 
 The extension requires Claude Code 2.1.287 or later.
 
+## Activity log
+
+dotHey can record everything that Claude Code reports, as the source of future metrics: your messages, every tool call with its input and result, commands, skills, MCP calls, subagents, and the complete transcripts, which include Claude's thinking as far as Claude Code stores it.
+
+> **Warning:** the log is not filtered. It contains any password, token, or personal information that appears in a session, as plain text.
+
+The log is disabled by default. To enable it, set `metrics.log` to `true` in the [settings](../configuration/settings.md), and then run `bash hey link`. To disable it, set it to `false` and run the same command. The existing log is kept until you delete it.
+
+The log is stored in `.hey/.core/metrics/`, or in the folder that you set in `metrics.path`:
+
+| File | Content |
+|---|---|
+| `claude/<session>/events.jsonl` | One event per line: its time, harness, and name, and its complete input |
+| `claude/<session>/engine.jsonl` | Everything else that Claude Code reports to dotHey's extension, such as requests to the model, Claude's thinking, and what is displayed. Available only while mods are enabled |
+| `claude/<session>/transcripts/` | Copies of Claude Code's transcripts, updated at the end of every turn |
+
+Only your user account can read the log, and Git ignores it. dotHey doesn't send it anywhere, and doesn't limit its size.
+
 ## Changes to your settings
 
 For Claude Code, setup adds dotHey's hooks and output style to `.claude/settings.json`, and preserves the existing content of the file. The hooks are removed when you deselect Claude Code in [setup](../getting-started/setup.md).

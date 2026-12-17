@@ -68,6 +68,47 @@ test('a later reply never shows and then hides: it waits until it is known to be
   for (const id of ['m2', 'm3']) expect(await shows($, id, 'The answer is 42.')).toBe(true)
 })
 
+test('a report shows as its card from the first drawing, and stays after the turn in every mode but off', async ($, on) => {
+  session(on)
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  await shows($, 'm1', 'On it.')
+  await $.tool.call({ tool: 'Read', file_path: '/work/a' })
+  const text = '✅ Built it · Ready for review\n- Tests: 3 passed'
+  const hasCard = async () => {
+    const card = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }, 'm2'))
+    const isShown = (await card.find({ type: 'Text', text: 'Tests' })) !== undefined
+    await card.unmount()
+    return isShown
+  }
+  expect(await hasCard()).toBe(true)
+  await $.turn.complete({ turnId: 't', answer: text, durationMs: 1, isAborted: false, usage: null })
+  for (const mode of ['focus', 'default', 'verbose']) {
+    await $.command.run({ command: 'hey-mode', args: mode })
+    expect(await hasCard()).toBe(true)
+  }
+})
+
+test('a reply on hold keeps a row of its own', async ($, on) => {
+  session(on)
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  await shows($, 'm1', 'On it.')
+  await $.tool.call({ tool: 'Read', file_path: '/work/a' })
+  const held = await $.ui.mount(site('AssistantMessage', { text: 'The answer is 42.', isFirstOfReply: true }, 'm2'))
+  expect(await held.find({ type: 'Text', text: ' ' })).toBeDefined()
+})
+
+test("a subagent's turn doesn't start the main one over", async ($, on) => {
+  session(on)
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  await shows($, 'm1', 'On it.')
+  await $.tool.call({ tool: 'Read', file_path: '/work/a' })
+  await $.turn.start({ turnId: 's', agentId: 'sub' })
+  expect(await shows($, 'm2', 'Let me look.')).toBe(false)
+})
+
 test('a row drawn before its call starts draws the same after it', async ($, on) => {
   session(on)
   await start($)

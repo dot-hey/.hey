@@ -13,7 +13,7 @@ KERNEL_UNPREFIXED_READ=false
 # Old names that still run a command, never listed: "<old>=<new>".
 KERNEL_ALIASES=("scan:frontmatter=frontmatter:show")
 # The commands that set dotHey up, or run before it is: no reminder to.
-KERNEL_SETUP_COMMANDS=" setup setup:done adopt relocate migrate upgrade hooks:run "
+KERNEL_SETUP_COMMANDS=" setup setup:done adopt relocate migrate upgrade hooks:run metrics:record metrics:append "
 
 # Each command in <directory> as "<prefix><name>|<file>|<fallback><name>":
 # the fallback is the name it takes when the first one is already taken.
@@ -357,7 +357,7 @@ kernel::run() {
   file="$KERNEL_FILE"
   shift
   case "$name:${1-}" in
-    migrate:* | upgrade:* | hooks:run:* | *:-h | *:--help) ;;
+    migrate:* | upgrade:* | hooks:run:* | metrics:record:* | metrics:append:* | *:-h | *:--help) ;;
     *)
       [ -z "$(kernel::pending_migrations)" ] \
         || framework.console.output::fail_as "$EXIT_PRECONDITION" "dotHey's files need a quick upgrade first." "Please run: bash hey migrate"
