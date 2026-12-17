@@ -1,5 +1,5 @@
 export default {
-  "description": "dotHey's events, declared once. events: each fact dotHey knows, named hey.<domain>.<entity>[...].<pastTenseVerb>, with its payload fields. rules: how facts are derived from a harness's activity (on: tool, before a call; result, after it; text, each line of a reply; reply, a reply's first line; or a moment, which needs no pattern: session, turn-start, turn-end, opening, a turn's first reply once a tool call follows it, and narration, a later one); other facts are emitted where they happen (bash hey events:emit). listeners: what dotHey's interfaces do with each fact, keyed by name, prefix (hey.work catches hey.work.stage.started) or * for one segment. A listener's row is a one-line step: title, detail (the technical side, in verbose), item, outcome (with isError when it failed), lines (output lines shown as items: pattern, from, max), service (an integration's name), and from and itemFrom, the mode each shows from (focus, default or verbose; a failure always shows). Patterns are regular expressions; {name} fills in a payload field, and { oneOf: [...] } takes the first text whose fields are all there. Plugins add their own in an events.json at their root, after these and never replacing them.",
+  "description": "dotHey's events, declared once. events: each fact dotHey knows, named hey.<domain>.<entity>[...].<pastTenseVerb>, with its payload fields. rules: how facts are derived from a harness's activity (on: tool, before a call; result, after it; text, each line of a reply; reply, a reply's first line; or a moment, which needs no pattern: session, turn-start, turn-end, opening, a turn's first reply once a tool call follows it, and narration, a later one); other facts are emitted where they happen (bash hey events:emit). listeners: what dotHey's interfaces do with each fact, keyed by name, prefix (hey.work catches hey.work.stage.started) or * for one segment. A listener's row is a one-line step: title, detail (the technical side, in verbose), item, outcome (with isError when it failed), lines (output lines shown as items: pattern, from, max), service (an integration's name), and from and itemFrom, the mode each shows from (focus, default or verbose; a failure always shows), with fromWithoutStage in place of from while no stage is in progress. calls: the row of a call no listener declares one for, by its tool's name (the first match; its fields are the call's input, the tool, and the pattern's named groups); a failure shows from default on. Patterns are regular expressions; {name} fills in a payload field, and { oneOf: [...] } takes the first text whose fields are all there. Plugins add their own in an events.json at their root, after these and never replacing them.",
   "version": 1,
   "stages": [
     { "id": "specifying", "label": "Specifying" },
@@ -223,12 +223,21 @@ export default {
     "hey.tests.run.started": { "row": { "title": "Testing", "detail": "{runner}{args}" }, "step": "running tests", "stage": { "to": "running-tests", "after": "writing-tests" } },
     "hey.tests.run.passed": { "row": { "outcome": { "oneOf": ["{passed} passed · {failed} failed", "{passed} passed", "Passed"] } } },
     "hey.tests.run.failed": { "stage": { "to": "coding", "after": "running-tests" }, "row": { "outcome": { "oneOf": ["{passed} passed · {failed} failed", "{failed} failed", "Failed"] }, "isError": true, "lines": { "pattern": "^\\s*(?:✗|✘|×|FAIL\\b|not ok\\b|\\(fail\\))\\s*(.+)$", "from": "verbose", "max": 3 } } },
-    "hey.code.file.changed": { "row": { "title": "Changing code", "item": "{path}", "from": "verbose" }, "stage": { "to": "coding", "after": "writing-tests" } },
-    "hey.code.test-file.changed": { "row": { "title": "Changing tests", "item": "{path}", "from": "verbose" } },
+    "hey.code.file.changed": { "row": { "title": "Changing code", "item": "{path}", "from": "verbose", "fromWithoutStage": "focus" }, "stage": { "to": "coding", "after": "writing-tests" } },
+    "hey.code.test-file.changed": { "row": { "title": "Changing tests", "item": "{path}", "from": "verbose", "fromWithoutStage": "focus" } },
     "hey.guards.call.refused": { "row": { "title": "Checking rules", "outcome": { "oneOf": ["{meaning}", "{code}"] }, "isError": true, "detail": "{code} · {tool}" } },
     "hey.replies.report.sent": { "card": "report", "stage": { "to": "done", "via": "reporting", "after": "specifying" } },
     "hey.replies.banner.shown": { "row": { "title": "{name}", "view": "banner" } }
   },
+  "calls": [
+    { "tool": "Read|Grep|Glob|LS|NotebookRead", "row": { "title": "Exploring", "item": { "oneOf": ["{file_path}", "{pattern}", "{path}"] }, "from": "default" } },
+    { "tool": "Bash", "row": { "title": { "oneOf": ["{description}", "Running a command"] }, "detail": "{command}", "from": "default" } },
+    { "tool": "WebSearch|WebFetch", "row": { "title": "Researching", "item": { "oneOf": ["{query}", "{url}"] }, "from": "default" } },
+    { "tool": "Agent|Task", "row": { "title": { "oneOf": ["{description}", "Working with a subagent"] }, "detail": "{subagent_type}", "from": "default" } },
+    { "tool": "Skill", "row": { "title": { "oneOf": ["Running {skill}", "Running a skill"] }, "detail": "{skill} {args}", "from": "default" } },
+    { "tool": "mcp__(?<server>.+?)__(?<action>.+)", "row": { "title": "{action}", "service": "{server}", "from": "default" } },
+    { "tool": ".+", "row": { "title": "{tool}", "from": "verbose" } }
+  ],
   "steps": {
     "adopt": "scanning the project",
     "codes": "reading dotHey",

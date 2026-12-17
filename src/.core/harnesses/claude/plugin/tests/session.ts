@@ -7,7 +7,7 @@ export const CONTEXT = '# dotHey session context\nstatus: READY'
 export const STATUS = { status: 'READY', message: 'READY: Work as usual.', feature: { id: 'f006', name: 'claude-mod', stage: 'planned' }, ui: { toasts: true, promptLine: true } }
 export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] }
 
-type Options = { surfaces?: string[]; fail?: boolean; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any }
+type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any }
 
 export function session(on, { surfaces = ['terminal'], fail = false, toasts = [], logs = [], runs = [], opens = [], statuses = [], status = () => STATUS, id = () => 'one', tool }: Options = {}) {
   const clock = mock.clock(on)
@@ -27,12 +27,12 @@ export function session(on, { surfaces = ['terminal'], fail = false, toasts = []
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.render', ($, e) => ({ type: 'Text', props: {}, children: ['drawn by Claude Code' + (e.props?.suffix ?? '')] }))
-  on('process.run', ($, e) => {
+  on('process.run', async ($, e) => {
     runs.push([...e.argv])
-    if (fail) return { value: { exitCode: 1, stdout: '', stderr: 'boom' } }
+    if (typeof fail === 'function' ? fail() : fail) return { value: { exitCode: 1, stdout: '', stderr: 'boom' } }
     const answer = e.argv.includes('events:rules') ? { core, plugins: [] }
       : e.argv.includes('hooks:run') ? { hookSpecificOutput: { additionalContext: CONTEXT } }
-      : e.argv.includes('status:show') ? status() : null
+      : e.argv.includes('status:show') ? await status() : null
     return { value: { exitCode: 0, stdout: answer ? JSON.stringify(answer) : 'ran ' + e.argv.slice(2).join(' '), stderr: '' } }
   })
   return clock

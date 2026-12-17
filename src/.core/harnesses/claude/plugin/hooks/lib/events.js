@@ -13,8 +13,15 @@ let sequence = 0
 // and listeners come after core's and whose entries never replace core's.
 export function compile(answer) {
   const sources = [answer?.core, ...((answer?.plugins || []).map((plugin) => plugin.events))].filter(Boolean)
-  const compiled = { version: answer?.core?.version || 1, stages: [], events: {}, rules: [], listeners: [], steps: {} }
+  const compiled = { version: answer?.core?.version || 1, stages: [], events: {}, rules: [], listeners: [], calls: [], steps: {} }
   for (const source of sources) {
+    for (const call of source.calls || []) {
+      try {
+        compiled.calls.push({ row: call.row, tools: new RegExp('^(?:' + call.tool + ')$') })
+      } catch {
+        // A row whose pattern doesn't compile is left out
+      }
+    }
     if (!compiled.stages.length && Array.isArray(source.stages)) compiled.stages = source.stages
     for (const rule of source.rules || []) {
       try {
@@ -148,6 +155,16 @@ export function reactionTo(compiled, event) {
     Object.assign(merged, listener.reaction, row === undefined ? {} : { row })
   }
   return fillDeep(merged, event.payload)
+}
+
+// The row of a call of <tool> with <input> that no listener declares one for:
+// the first in calls that names its tool; null when none does.
+export function rowOfCall(compiled, tool, input) {
+  for (const call of compiled.calls) {
+    const found = call.tools.exec(tool || '')
+    if (found) return fillDeep(call.row, { ...input, ...(found.groups || {}), tool })
+  }
+  return null
 }
 
 // Whether <fields> has every field <template> names.

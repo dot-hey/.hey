@@ -119,6 +119,17 @@ test('a status with no ui settings shows neither, and the panel still opens', as
   expect(opens).toHaveLength(1)
 })
 
+test("declarations that couldn't be read at the start are read with a later message", async ($, on) => {
+  let isDown = true
+  session(on, { fail: () => isDown })
+  await start($)
+  await $.prompt.submit({ text: 'hi', wait: false })
+  expect(await setMode($, 'focus')).toContain('stays off')
+  isDown = false
+  await $.prompt.submit({ text: 'hi', wait: false })
+  expect(await setMode($, '')).toContain('The mode is default.')
+})
+
 test("Claude Code's full view (ctrl+o) is left as it is", async ($, on) => {
   session(on)
   await start($)

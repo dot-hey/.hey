@@ -2,17 +2,20 @@
 // Code draws one row per call, so the first call of a step holds the whole
 // step and the others draw nothing. Pure: calls in, steps out.
 
-import { derive, reactionTo } from './events.js'
+import { derive, reactionTo, rowOfCall } from './events.js'
+import { firstLine } from './format.js'
 import { showsIn } from './modes.js'
 
 const FIRST_MODE = 'focus'
 const ITEMS_FROM = 'default'
 const DETAILS_FROM = 'verbose'
 const QUESTION_VIEW = 'question'
+const FAILED = 'Failed'
 
 // What the listeners' rows say about <call> ({ tool, input, text, output,
-// deny, isRunning, isErrored, isInterrupted }), whatever the mode; null when
-// none declares a row.
+// deny, isRunning, isErrored, isInterrupted, hasStage: whether a stage was in
+// progress }), whatever the mode, or the plain row of a call that is no fact;
+// null when there's none.
 export function partsOf(compiled, call, source) {
   const before = derive(compiled, 'tool', { tool: call.tool, input: call.input }, source)
   const result = { isError: call.isErrored, deny: call.deny }
@@ -22,7 +25,8 @@ export function partsOf(compiled, call, source) {
   for (const row of before.map((event) => reactionTo(compiled, event).row)) {
     if (!row) continue
     isDeclared = true
-    if (!parts.title && row.title) Object.assign(parts, { title: row.title, service: row.service || '', from: row.from || FIRST_MODE, view: row.view || '' })
+    const from = (!call.hasStage && row.fromWithoutStage) || row.from || FIRST_MODE
+    if (!parts.title && row.title) Object.assign(parts, { title: row.title, service: row.service || '', from, view: row.view || '' })
     add(parts, row, '')
   }
   // What a result says wins: a refused call is about the rule, not the call
@@ -32,7 +36,16 @@ export function partsOf(compiled, call, source) {
     if (row.title) Object.assign(parts, { title: row.title, from: row.from || FIRST_MODE, details: [], items: [] })
     add(parts, row, call.text)
   }
-  if (!isDeclared) return null
+  if (!isDeclared) {
+    // A fact with no row is hidden on purpose; only other calls get a plain one
+    const isFact = before.length > 0 || after.length > 0
+    const row = isFact ? null : rowOfCall(compiled, call.tool, call.input)
+    if (!row) return null
+    Object.assign(parts, { title: row.title, service: row.service || '', from: row.from || FIRST_MODE, view: row.view || '' })
+    add(parts, row, call.text)
+  }
+  // A failure nothing else tells
+  if (call.isErrored && !parts.outcome) parts.outcome = { text: firstLine(call.text) || FAILED, isError: true, from: ITEMS_FROM }
   if (call.isInterrupted) parts.outcome = { text: 'Interrupted', isError: true, from: parts.from }
   if (parts.view === QUESTION_VIEW) parts.questions = questionsOf(call)
   return parts

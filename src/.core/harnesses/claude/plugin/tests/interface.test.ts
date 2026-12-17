@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { CARD, PANEL, ROLES } from '../hooks/lib/theme.js'
-import { emit, session, site, start, toolUse } from './session.ts'
+import { STATUS, emit, session, site, start, toolUse } from './session.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const BAND = { hasSurvey: false, isWorking: true, maxRows: 3, bodyColumns: 120 }
@@ -14,13 +14,29 @@ const shows = async ($, id, text) => {
 
 // Golden
 
-test("Claude Code's own activity is hidden", async ($, on) => {
+test("a step stands in for Claude Code's own rows; their results and progress are hidden", async ($, on) => {
   session(on)
   await start($)
   for (const component of ['ToolUse', 'ToolResult', 'ToolGroup', 'ToolProgress']) {
     const props = component === 'ToolUse' ? toolUse('Read', { file_path: '/work/src/a.js' }) : component === 'ToolGroup' ? { calls: [{ tool: 'Read' }], isActive: false, isExpanded: false } : { tool: 'Read', output: 'x', isErrored: false, kind: 'background_hint', hint: '', word: '', message: null }
+    const hasStep = component === 'ToolUse' || component === 'ToolGroup'
     const row = await $.ui.mount(site(component, props))
-    expect(await row.find({ type: 'Text' })).toBeUndefined()
+    expect(await row.find({ type: 'Text', text: NATIVE })).toBeUndefined()
+    expect((await row.find({ type: 'Text', text: 'Exploring' })) !== undefined).toBe(hasStep)
+    await row.unmount()
+  }
+})
+
+test('a stage in progress says its code changes, so they show only in verbose', async ($, on) => {
+  session(on)
+  await start($)
+  await emit($, 'hey.work.stage.started stage=coding')
+  const input = { file_path: '/work/src/a.js' }
+  await $.tool.call({ tool: 'Edit', ...input, tool_use_id: 'edit' })
+  for (const mode of ['focus', 'default', 'verbose']) {
+    await $.command.run({ command: 'hey-mode', args: mode })
+    const row = await $.ui.mount(site('ToolUse', toolUse('Edit', input), 'edit'))
+    expect((await row.find({ type: 'Text', text: 'Changing code' })) !== undefined).toBe(mode === 'verbose')
     await row.unmount()
   }
 })
@@ -35,9 +51,52 @@ test('the opening reply and the last one stay; the narration between is hidden',
     await message.unmount()
     if (id !== 'm3') await $.tool.call({ tool: 'Read', file_path: '/work/a' })
   }
+  await $.turn.complete({ turnId: 't', answer: texts.m3, durationMs: 1, isAborted: false, usage: null })
   expect(await shows($, 'm1', texts.m1)).toBe(true)
   expect(await shows($, 'm2', texts.m2)).toBe(false)
   expect(await shows($, 'm3', texts.m3)).toBe(true)
+})
+
+test('a later reply never shows and then hides: it waits until it is known to be the answer', async ($, on) => {
+  session(on)
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  expect(await shows($, 'm1', 'On it.')).toBe(true)
+  await $.tool.call({ tool: 'Read', file_path: '/work/a' })
+  for (const id of ['m2', 'm3']) expect(await shows($, id, 'The answer is 42.')).toBe(false)
+  await $.turn.complete({ turnId: 't', answer: 'The answer is 42.', durationMs: 1, isAborted: false, usage: null })
+  for (const id of ['m2', 'm3']) expect(await shows($, id, 'The answer is 42.')).toBe(true)
+})
+
+test('a row drawn before its call starts draws the same after it', async ($, on) => {
+  session(on)
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  const isDrawn = async (id) => {
+    const row = await $.ui.mount(site('ToolUse', toolUse('Read', { file_path: '/work/' + id }, { isRunning: true }), id))
+    const isShown = (await row.find({ type: 'Text', text: 'Exploring' })) !== undefined
+    await row.unmount()
+    return isShown
+  }
+  const before = [await isDrawn('a'), await isDrawn('b')]
+  expect(before).toEqual([true, false])
+  for (const id of ['a', 'b']) await $.tool.call({ tool: 'Read', file_path: '/work/' + id, tool_use_id: id })
+  expect([await isDrawn('a'), await isDrawn('b')]).toEqual(before)
+})
+
+test("a bash hey command's result never waits for the status to be read again", async ($, on) => {
+  let release = () => {}
+  let status: unknown = STATUS
+  session(on, { status: () => status })
+  await start($)
+  status = new Promise((resolve) => { release = () => resolve(STATUS) })
+  let isDone = false
+  const call = $.tool.call({ tool: 'Bash', command: 'bash hey link', tool_use_id: 'link' }).then(() => { isDone = true })
+  for (let tick = 0; tick < 50; tick += 1) await $.ui.mount(site('Pane', PANE, 'other')).then((pane) => pane.unmount())
+  const wasDone = isDone
+  release()
+  await call
+  expect(wasDone).toBe(true)
 })
 
 test('a report with lists and wrapped lines under its lines is still a card', async ($, on) => {

@@ -39,12 +39,35 @@ test('a test run ends with its counts, and its failures in verbose', () => {
   expect(stepOf(broken, 'verbose').items).toEqual(['adds a user'])
 })
 
-test('other commands and code changes show in verbose only', () => {
-  for (const one of [bash('a', 'bash hey link -y', 'Linked.'), entry('a', 'Edit', { file_path: '/p/src/a.js' })]) {
+test('other dotHey commands, and code changes a stage already says, show in verbose only', () => {
+  for (const one of [bash('a', 'bash hey link -y', 'Linked.'), entry('a', 'Edit', { file_path: '/p/src/a.js' }, '', { hasStage: true })]) {
     expect(stepOf(one, 'focus')).toBeNull()
     expect(stepOf(one, 'default')).toBeNull()
     expect(stepOf(one, 'verbose')).not.toBeNull()
   }
+})
+
+test('code and test changes show in every mode when no stage says them', () => {
+  for (const path of ['/p/src/a.js', '/p/tests/a.test.js']) {
+    const change = entry('a', 'Edit', { file_path: path })
+    expect(stepOf(change, 'focus')).toMatchObject({ items: [] })
+    expect(stepOf(change, 'default')).toMatchObject({ items: [path] })
+  }
+})
+
+test('ordinary work is hidden in focus, a plain step in default, with its command in verbose', () => {
+  const reading = entry('a', 'Read', { file_path: '/p/src/a.js' })
+  expect(stepOf(reading, 'focus')).toBeNull()
+  expect(stepOf(reading, 'default')).toMatchObject({ title: 'Exploring', items: ['/p/src/a.js'] })
+  const listing = entry('a', 'Bash', { command: 'ls', description: 'List the files' })
+  expect(stepOf(listing, 'default')).toMatchObject({ title: 'List the files', details: [] })
+  expect(stepOf(listing, 'verbose').details).toEqual(['ls'])
+})
+
+test('an ordinary call that fails says why, from default on', () => {
+  const broken = bash('a', 'ls nope', 'Exit code 2\nls: nope: No such file', failed)
+  expect(stepOf(broken, 'focus')).toBeNull()
+  expect(stepOf(broken, 'default').outcome).toMatchObject({ text: 'ls: nope: No such file', isError: true })
 })
 
 test("a refused call shows the rule's meaning, its code in verbose", () => {
@@ -92,6 +115,8 @@ test('a note is an item of the step it follows', () => {
   expect(steps.get('a').items).toEqual(['Wait for review'])
 })
 
-test('a call that is no dotHey work makes no step', () => {
-  expect(entry('a', 'Bash', { command: 'ls' }).parts).toBeNull()
+test('every call makes a step in verbose, whatever its tool', () => {
+  for (const tool of ['Read', 'Bash', 'WebSearch', 'Agent', 'TodoWrite', 'SomethingNew']) {
+    expect(stepOf(entry('a', tool, {}), 'verbose').title).toBeTruthy()
+  }
 })

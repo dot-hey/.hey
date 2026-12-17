@@ -11,7 +11,7 @@ import { initial, labelOf, summary } from './listeners/progress.js'
 import { currentStep, indicator, nothing, reply, reportCard, statusPanel, stepList } from './lib/components.js'
 import { outputText, sentence } from './lib/format.js'
 import { choose, DEFAULT_MODE, MODES, OFF, showsIn } from './lib/modes.js'
-import { drawn, followed, split, turnStarted } from './lib/replies.js'
+import { drawn, followed, isUndecided, split, turnStarted } from './lib/replies.js'
 import { parseReport } from './lib/report.js'
 import { layout, partsOf, stepIn } from './lib/steps.js'
 
@@ -54,6 +54,8 @@ let announcedSkills = 0
 let entries = []
 const calls = new Map()
 let steps = null
+// The latest reading of the context and the status under way.
+let refreshing = Promise.resolve()
 
 // The settings the interface follows (.hey/hey.json › ui).
 const hasToasts = () => mode !== OFF && status?.ui?.toasts === true
@@ -87,15 +89,41 @@ function callOf(props) {
   return { tool: props.tool, input: props.input || {}, output: props.output, text, deny: props.isErrored ? text : undefined, isRunning: props.isRunning, isErrored: props.isErrored, isInterrupted: props.isInterrupted }
 }
 
+// Records a call as it starts, after the replies it follows, and returns their
+// events. Its row may be drawn before its event comes, or after: the first of
+// the two gives it its place and its stage, so it's drawn the same from then on.
+function begin(id, call) {
+  const events = follow()
+  const hasStage = calls.get(id)?.call.hasStage ?? (Boolean(stages.current) && stages.current !== 'done')
+  track(id, { ...call, isRunning: true, hasStage })
+  return events
+}
+
+// The events of the replies a tool call follows.
+function follow() {
+  const before = followed(replies)
+  replies = before.replies
+  if (before.kind) entries.push({ breaksFrom: REPLIES_FROM[before.kind] })
+  return before.ids.flatMap((id) => derive(compiled, before.kind, { id }, SOURCE))
+}
+
+// Records the rows of <shown> drawn before their call's event.
+async function beginDrawn($, shown) {
+  for (const [id, props] of shown) {
+    if (props.isRunning && !calls.has(id)) await publish($, begin(id, callOf(props)))
+  }
+}
+
 // The steps that the rows of <shown> ([id, props] pairs) draw: a call seen
 // running is drawn from the session's record, any other (a resumed session's)
-// on its own.
+// on its own. A call the record has as finished never runs again, though its
+// row may still say so for a moment.
 function stepsOf(shown) {
   const unknown = []
   for (const [id, props] of shown) {
     const known = calls.get(id)
     if (!known) unknown.push({ id, parts: partsOf(compiled, callOf(props), SOURCE) })
-    else if (known.call.isRunning !== Boolean(props.isRunning) || Boolean(known.call.isInterrupted) !== Boolean(props.isInterrupted)) track(id, callOf(props))
+    else if (!props.isRunning && (known.call.isRunning || Boolean(known.call.isInterrupted) !== Boolean(props.isInterrupted))) track(id, { ...callOf(props), isRunning: false })
   }
   const alone = layout(unknown, mode)
   steps ??= layout(entries, mode)
@@ -141,6 +169,18 @@ async function heyJson($, args, stdin) {
   }
 }
 
+// Reads dotHey's declarations. Without them there's nothing to show, so the
+// mode is off until they're read; the calls made meanwhile get their rows then.
+async function readDeclarations($) {
+  const hadRules = compiled.rules.length > 0
+  compiled = compile(await heyJson($, ['events:rules', '--json']))
+  if (!compiled.rules.length) mode = OFF
+  else if (!hadRules) {
+    mode = DEFAULT_MODE
+    for (const id of calls.keys()) track(id, {})
+  }
+}
+
 // VS Code draws no band, so its status line stands in for it.
 async function showStatusLine($) {
   const surfaces = await $.session.surfaces()
@@ -169,9 +209,11 @@ function setWorking($, value) {
     : null
 }
 
-// Hands <events> to the listeners and applies their effects.
-async function publish($, events) {
+// Hands <events> to the listeners and applies their effects. What they read
+// again from bash hey comes last, and is waited for only with <isWaiting>.
+async function publish($, events, { isWaiting = false } = {}) {
   if (!events.length) return
+  let needsRefresh = false
   const effects = handle(compiled, events, { stages: compiled.stages, state: stages, steps: compiled.steps, isPanelOpen: isPaneOpen }, reactionTo)
   for (const effect of effects) {
     if (effect.type === 'stage') stages = effect.state
@@ -180,11 +222,15 @@ async function publish($, events) {
     } else if (effect.type === 'log') {
       if (mode !== OFF) $.ui.log(effect.text)
     } else if (effect.type === 'step') step = effect.text
-    else if (effect.type === 'refresh') await refresh($)
+    else if (effect.type === 'refresh') needsRefresh = true
     else if (effect.type === 'working') setWorking($, effect.isWorking)
     else if (effect.type === 'hide') hiddenReplies.add(effect.id)
   }
   $.ui.invalidate('ui.render')
+  if (!needsRefresh) return
+  // One at a time, so an older answer never replaces a newer one
+  refreshing = refreshing.then(() => refresh($)).catch(() => {})
+  if (isWaiting) await refreshing
 }
 
 // Opens or closes the status panel, a third of the window wide.
@@ -202,10 +248,8 @@ async function toggleStatus($) {
 export function register(on) {
   on('session.start', async ($, e, next) => {
     root = await $.session.root()
-    compiled = compile(await heyJson($, ['events:rules', '--json']))
-    // Without dotHey's declarations there's nothing to show
-    if (!compiled.rules.length) mode = OFF
-    await publish($, derive(compiled, 'session', {}, SOURCE))
+    await readDeclarations($)
+    await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
     try {
       await $.command.register({ name: 'hey', description: 'Run a dotHey command (bash hey …) without a turn', argumentHint: '<command> [args]', immediate: true })
       await $.command.register({ name: 'hey-status', description: "Show or hide dotHey's status panel", immediate: true })
@@ -228,6 +272,7 @@ export function register(on) {
   // keeps the system prompt it started with, which may hold an older status.
   // The interface's settings come with it, so a change shows from then on
   on('prompt.submit', async ($, e, next) => {
+    if (!compiled.rules.length) await readDeclarations($)
     const current = await heyJson($, ['status:show', '--json'])
     const previous = status
     if (current) {
@@ -280,16 +325,16 @@ export function register(on) {
   })
 
   // Every tool call: the reply it follows, and its events before the call and
-  // after it, go to the listeners; a subagent's calls have no row here
+  // after it, go to the listeners; a subagent's calls have no row here, and
+  // follow none of the replies
   on('tool.call', async ($, e, next) => {
     const hasRow = !e.agentId && Boolean(e.tool_use_id)
-    const before = followed(replies)
-    replies = before.replies
-    if (before.kind) entries.push({ breaksFrom: REPLIES_FROM[before.kind] })
     const events = derive(compiled, 'tool', { tool: e.tool, input: e }, SOURCE)
     if (!e.agentId && events.some((event) => event.name.startsWith('hey.skills.'))) announcedSkills += 1
-    if (hasRow) track(e.tool_use_id, { tool: e.tool, input: e, isRunning: true })
-    await publish($, [...derive(compiled, before.kind, { id: before.id }, SOURCE), ...events])
+    let before = []
+    if (hasRow) before = begin(e.tool_use_id, { tool: e.tool, input: e })
+    else if (!e.agentId) before = follow()
+    await publish($, [...before, ...events])
     const result = await next(e)
     const output = result.result ?? result.output
     const text = result.deny || outputText(output) || result.text || ''
@@ -356,12 +401,15 @@ export function register(on) {
   // view (ctrl+o) stays as it is
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (mode === OFF || e.props.isExpanded) return next(e)
-    return stepList($.ui.resolve(e), stepsOf([[e.requestId, e.props]]), { frame, root })
+    const shown = [[e.requestId, e.props]]
+    await beginDrawn($, shown)
+    return stepList($.ui.resolve(e), stepsOf(shown), { frame, root })
   })
 
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     if (mode === OFF || e.props.isExpanded) return next(e)
     const shown = e.props.calls.map((call, index) => [call.tool_use_id || e.requestId + '-' + index, call])
+    await beginDrawn($, shown)
     return stepList($.ui.resolve(e), stepsOf(shown), { frame, root })
   })
 
@@ -369,11 +417,14 @@ export function register(on) {
   on('ui.render', { component: 'ToolProgress' }, async ($, e, next) => (mode === OFF ? next(e) : nothing($.ui.resolve(e))))
 
   // A reply: its banners as steps, a report as the results card, narration
-  // only in verbose; any other text as Claude Code draws it
+  // only in verbose; any other text as Claude Code draws it. Where narration is
+  // hidden, a reply that may still be some waits until that's known, so nothing
+  // shows and then goes
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     replies = drawn(replies, e.requestId, isWorking)
     if (mode === OFF) return next(e)
     const el = $.ui.resolve(e)
+    if (isWorking && isUndecided(replies, e.requestId) && !showsIn(mode, REPLIES_FROM.narration)) return nothing(el)
     const { events, rest } = split(compiled, e.props.text, SOURCE)
     const shown = stepsOfReply(e.requestId, events)
     const isReport = derive(compiled, 'reply', { text: rest }, SOURCE).some((event) => reactionTo(compiled, event).card === 'report')
