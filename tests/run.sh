@@ -1,199 +1,39 @@
 #!/usr/bin/env bash
 
+# Runs the tests with bashunit (lib/bashunit), whose options it takes as they
+# are:
+#
+#   bash tests/run.sh                        every suite
+#   bash tests/run.sh --suite unit           one suite (see .bashunitrc)
+#   bash tests/run.sh tests/unit/fs.test.sh  one file
+#   bash tests/run.sh --filter <name>        the tests whose name matches
+#   bash tests/run.sh --tag f004             the tests of a feature
+#
+# bashunit alone would load the project's .env, secrets included, into every
+# test; and what a test leaves behind goes with the folder made here.
+
 set -uo pipefail
-# Agent mode (AI_AGENT, CLAUDECODE) changes the output; tests ask for it
-# themselves.
-unset AI_AGENT CLAUDECODE CI HEY_NO_INPUT FORCE_COLOR CLICOLOR_FORCE
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.." || exit 1
 
-. "$(dirname -- "$0")/lib.sh"
+# Agents, CI, and colors change dotHey's output: a test asks for them itself.
+unset AI_AGENT CLAUDECODE CI HEY_NO_INPUT HEY_INTERNAL_CALL FORCE_COLOR CLICOLOR_FORCE CDPATH
+# A git hook, for one, sets GIT_DIR, which git obeys over the folder it's in;
+# and no test's git reaches another machine.
+for variable in "${!GIT_@}"; do unset "$variable"; done
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ALLOW_PROTOCOL=file
 
-USAGE="Usage: bash tests/run.sh [--file <name>] [--case <test>] [--jobs <n>] [--no-lint] [-v|-vv]
+command -v jq >/dev/null || { echo "The tests need jq, to check dotHey's JSON with something other than dotHey." >&2; exit 1; }
 
-  --file <name>   only tests/core/<name>.test.sh (or a path to a test file)
-  --case <test>   only the tests whose name contains <test>
-  --jobs <n>      tests run in parallel, <n> at a time (default: the CPU count)
-  --no-lint       skip shellcheck (always skipped when filtering)
-  -v, -vv         a dot per test, or each test's name"
-GNU_ONLY_COMMANDS=(realpath)
-BASH4_ONLY_BUILTINS=(mapfile readarray)
-# Off for every file: SC1090 and SC1091, as hey::use loads modules by name,
-# not by a path shellcheck could follow; SC2034, as globals are set in one
-# module and read in another; SC2015 and SC2016, the A && B || C and
-# literal-'$' idioms dotHey writes on purpose. Everything else, notes
-# included, fails the suite.
-LINT_EXCLUSIONS="SC1090,SC1091,SC2034,SC2015,SC2016"
+TESTS_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/dothey-tests"
+TESTS_RUN_DIR=$(mktemp -d) && TESTS_RUN_DIR=$(cd -P -- "$TESTS_RUN_DIR" && pwd) || exit 1
+trap 'rm -rf -- "$TESTS_RUN_DIR"' EXIT
+export TESTS_CACHE_DIR TESTS_RUN_DIR TMPDIR="$TESTS_RUN_DIR"
 
-if [ "${1-}" != --run ]; then
-  GREEN=""
-  RED=""
-  YELLOW=""
-  BOLD=""
-  DIM=""
-  RESET=""
-  if [ -t 1 ] && [ -z "${NO_COLOR-}" ]; then
-    GREEN=$'\033[32m'
-    RED=$'\033[31m'
-    YELLOW=$'\033[33m'
-    BOLD=$'\033[1m'
-    DIM=$'\033[2m'
-    RESET=$'\033[0m'
-  fi
-fi
+export BASHUNIT_SKIP_ENV_FILE=true
+export BASHUNIT_BOOTSTRAP=tests/bootstrap.sh
+export BASHUNIT_DEFAULT_PATH=tests
+export BASHUNIT_RERUN_CACHE_DIR="$TESTS_CACHE_DIR"
+# A test that asserts nothing proves nothing.
+export BASHUNIT_FAIL_ON_RISKY=true
 
-cpu_count() {
-  getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || printf '2\n'
-}
-
-restrict_environment() {
-  local command
-  for command in "${GNU_ONLY_COMMANDS[@]}"; do
-    printf '#!/bin/sh\necho "%s is not portable" >&2\nexit 127\n' "$command" > "$WORK_DIR/$command"
-    chmod +x "$WORK_DIR/$command"
-  done
-  printf 'enable -n %s\n' "${BASH4_ONLY_BUILTINS[*]}" > "$WORK_DIR/bashenv"
-  export PATH="$WORK_DIR:$PATH"
-  export BASH_ENV="$WORK_DIR/bashenv"
-  export NO_COLOR=1
-  export LC_ALL=C
-}
-
-# Shellchecks the scripts whose content changed since they last passed (cksum
-# per file, cached outside the repo), so an unchanged tree lints in no time.
-lint() {
-  local cache="${XDG_CACHE_HOME:-$HOME/.cache}/dothey-tests/lint" sums="$WORK_DIR/sums" changed="$WORK_DIR/changed"
-  command -v shellcheck >/dev/null || { printf '%s✗%s shellcheck isn'"'"'t installed, so nothing was linted. Please install it, or run with --no-lint.\n' "$BOLD$RED" "$RESET" > "$WORK_DIR/lint"; return 1; }
-  mkdir -p "$(dirname -- "$cache")" && touch "$cache"
-  find "$SOURCE_DIR" "$REPOSITORY_DIR/install.sh" "$TESTS_DIR" -type f \( -name '*.sh' -o -path '*/bin/*' \) -print0 \
-    | xargs -0 cksum > "$sums"
-  grep -vxF -f "$cache" "$sums" | cut -d' ' -f3- > "$changed"
-  [ -s "$changed" ] || return 0
-  tr '\n' '\0' < "$changed" | xargs -0 -n 8 -P "$JOBS" shellcheck -x -s bash -S info -e "$LINT_EXCLUSIONS" > "$WORK_DIR/lint" 2>&1 || return 1
-  cp "$sums" "$cache"
-}
-
-# Runs one test in its own sandbox; its result lands in $WORK_DIR/results/.
-run_one() {
-  local file="$1" name="$2" result
-  result="$WORK_DIR/results/${file##*/}.$name"
-  export ASSERTIONS_FILE="$result.assertions"
-  if (
-    . "$file"
-    sandbox::create
-    trap sandbox::destroy EXIT
-    "$name"
-  ) 2>"$result.failure" >/dev/null; then
-    : > "$result.passed"
-  else
-    : > "$result.failed"
-  fi
-  case "$VERBOSITY" in
-    1) [ -e "$result.passed" ] && printf '%s.%s' "$GREEN" "$RESET" || printf '%s.%s' "$RED" "$RESET" ;;
-    2) [ -e "$result.passed" ] && printf '  %s✓%s %s %s(%s)%s\n' "$BOLD$GREEN" "$RESET" "$name" "$DIM" "${file##*/}" "$RESET" \
-      || printf '  %s✗%s %s %s(%s)%s\n' "$BOLD$RED" "$RESET" "$name" "$DIM" "${file##*/}" "$RESET" ;;
-  esac
-}
-
-test_files() {
-  local file
-  if [ -z "$FILE" ]; then
-    find "$TESTS_DIR" -name '*.test.sh' | sort
-    return
-  fi
-  for file in "$FILE" "$TESTS_DIR/core/$FILE.test.sh" "$TESTS_DIR/core/$FILE"; do
-    [ -f "$file" ] || continue
-    (cd -- "$(dirname -- "$file")" && printf '%s/%s\n' "$PWD" "${file##*/}")
-    return
-  done
-  echo "No test file $FILE." >&2
-  exit 2
-}
-
-# Every selected test as "<file> <name>".
-selected_tests() {
-  local file
-  while IFS= read -r file; do
-    grep -oE '^test_[a-z0-9_]+' "$file" | grep -F -- "$CASE" | sed "s|^|$file |"
-  done < <(test_files)
-}
-
-# The time since the run started (bash's SECONDS), as 2m27s or 9s.
-elapsed() {
-  local seconds="$SECONDS"
-  [ "$seconds" -lt 60 ] && printf '%ss' "$seconds" || printf '%sm%02ds' "$((seconds / 60))" "$((seconds % 60))"
-}
-
-report() {
-  local result passed=0 failed=0 assertions=0 name
-  [ "$VERBOSITY" -ne 1 ] || printf '\n'
-  for result in "$WORK_DIR"/results/*.passed; do
-    [ -e "$result" ] && passed=$((passed + 1))
-  done
-  for result in "$WORK_DIR"/results/*.failed; do
-    [ -e "$result" ] || continue
-    failed=$((failed + 1))
-    name="${result%.failed}"
-    name="${name##*/}"
-    printf '\n%s✗%s %s (%s)\n' "$BOLD$RED" "$RESET" "${name#*.test.sh.}" "${name%%.test.sh.*}.test.sh"
-    sed 's/^/   /' "${result%.failed}.failure"
-  done
-  assertions=$(cat "$WORK_DIR"/results/*.assertions 2>/dev/null | wc -c | tr -d ' ')
-  printf '\n%s passed, %s failed, %s assertions in %s\n' "$GREEN$passed$RESET" "$( [ "$failed" -eq 0 ] && printf '0' || printf '%s' "$RED$failed$RESET")" "$assertions" "$(elapsed)"
-  [ "$failed" -eq 0 ]
-}
-
-# A worker started by xargs below: runs one test with the settings exported.
-if [ "${1-}" = --run ]; then
-  run_one "$2" "$3"
-  exit 0
-fi
-
-FILE=""
-CASE=""
-JOBS=$(cpu_count)
-VERBOSITY=0
-LINT=true
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --file) [ $# -ge 2 ] || { echo "$USAGE" >&2; exit 2; }; FILE="$2"; LINT=false; shift ;;
-    --case) [ $# -ge 2 ] || { echo "$USAGE" >&2; exit 2; }; CASE="$2"; LINT=false; shift ;;
-    --jobs) [[ "${2-}" =~ ^[1-9][0-9]*$ ]] || { echo "$USAGE" >&2; exit 2; }; JOBS="$2"; shift ;;
-    --no-lint) LINT=false ;;
-    -v) VERBOSITY=1 ;;
-    -vv) VERBOSITY=2 ;;
-    -h | --help) echo "$USAGE"; exit 0 ;;
-    *) echo "$USAGE" >&2; exit 2 ;;
-  esac
-  shift
-done
-
-WORK_DIR=$(mktemp -d)
-trap 'rm -rf -- "$WORK_DIR"' EXIT
-mkdir -p "$WORK_DIR/results"
-export WORK_DIR VERBOSITY GREEN RED YELLOW BOLD DIM RESET
-restrict_environment
-
-lint_status=0
-lint_pid=""
-if $LINT; then
-  lint &
-  lint_pid=$!
-fi
-
-test_files > /dev/null || exit 2
-selected=$(selected_tests)
-if [ -z "$selected" ]; then
-  echo "No tests match." >&2
-  exit 2
-fi
-printf '%s\n' "$selected" | xargs -n 2 -P "$JOBS" bash "$0" --run
-tests_status=0
-report || tests_status=1
-
-if [ -n "$lint_pid" ]; then
-  wait "$lint_pid" || lint_status=1
-  if [ "$lint_status" -ne 0 ]; then
-    cat "$WORK_DIR/lint"
-    printf '%s✗%s shellcheck found problems.\n' "$BOLD$RED" "$RESET"
-  fi
-fi
-[ "$tests_status" -eq 0 ] && [ "$lint_status" -eq 0 ]
+bash lib/bashunit --jobs auto --simple "$@"

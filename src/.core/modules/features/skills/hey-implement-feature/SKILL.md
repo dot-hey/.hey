@@ -28,6 +28,7 @@ Then run `bash hey events:emit hey.work.stage.started stage=coding`, so dotHey's
    - Write the smallest code that makes that one test pass honestly. Not a stub keyed to the assertion, not the next three steps' worth of code.
    - Run that test alone. Green → move on. Red → fix the code.
    - Don't start the next test while this one fails, unless you're stuck.
+   - After a run of several tests (the feature's set, an area's, the suite), tell dotHey's interfaces what it came to, in a call of its own beside your next one: `bash hey events:emit hey.tests.run.passed passed=<n> failed=0`, or `hey.tests.run.failed passed=<n> failed=<n> text="<what failed, in a few words>"`. Only the numbers the run printed, never a guess; with none, skip it.
 
 4. **Never weaken a test to make it pass.** If a test looks wrong or blocks implementation, improve the test but never weaken it — RULES.md forbids weakening tests, and a test bent to fit the code is no longer driving anything. If the test is correct but you cannot implement the code, inform the user.
 

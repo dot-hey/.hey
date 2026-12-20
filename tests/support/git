@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+
+# git, as the tests and the dotHey they run find it. They run from this
+# repository, so a wrong or empty path would lead git to it: here it only works
+# on repositories inside the run's folder, where the tests' copies are. Of any
+# other it may ask one thing, what git ignores.
+
+set -uo pipefail
+
+refuse() {
+  printf 'refused, a test would reach a repository that is no copy: git %s (%s)\n' "$1" "$2" >&2
+  exit 128
+}
+
+is_a_copy() {
+  case "$1/" in "$TESTS_RUN_DIR"/*) return 0 ;; esac
+  return 1
+}
+
+# git's own options come before the command, and say where it works
+options=()
+here=$(pwd -P)
+index=1
+while [ "$index" -le $# ]; do
+  case "${!index}" in
+    -C | -c | --git-dir | --work-tree | --namespace | --exec-path)
+      options+=("${!index}")
+      index=$((index + 1))
+      options+=("${!index-}")
+      [ "${options[${#options[@]} - 2]}" != -C ] || here=$(cd -- "$here" && cd -P -- "${!index:-.}" 2>/dev/null && pwd) || here=/
+      ;;
+    -*) options+=("${!index}") ;;
+    *) break ;;
+  esac
+  index=$((index + 1))
+done
+command="${!index-}"
+
+case "$command" in
+  "" | check-ignore | version | help) ;;
+  init | clone)
+    # What it makes is in the folder named last, or where it runs
+    place="${!#}"
+    case "$place" in "$command" | -*) place="$here" ;; /*) ;; *) place="$here/$place" ;; esac
+    parent="$place"
+    while [ ! -d "$parent" ]; do parent=$(dirname -- "$parent"); done
+    is_a_copy "$(cd -P -- "$parent" && pwd)" || refuse "$command" "$place"
+    ;;
+  *)
+    repository=$("$TESTS_GIT" ${options[@]+"${options[@]}"} rev-parse --absolute-git-dir 2>/dev/null) || repository=""
+    [ -z "$repository" ] || is_a_copy "$repository" || refuse "$command" "$repository"
+    ;;
+esac
+
+exec "$TESTS_GIT" "$@"

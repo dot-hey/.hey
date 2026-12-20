@@ -13,6 +13,7 @@ The file `.core/events.json` declares all events and documents its own format. I
 | Section | Purpose |
 |---|---|
 | `events` | The available events and the data included in each one |
+| `runners` | The commands that run tests, the commands that run other commands, and the names of test scripts |
 | `rules` | The activity of an agent that corresponds to each event |
 | `listeners` | The response of the interfaces to each event |
 | `stages` | The stages of the work, in order |
@@ -28,10 +29,28 @@ Event names follow the format `hey.<domain>.<entity>.<verb>`, such as `hey.tests
 - **Precision:** the name alone must identify the fact, without reference to the data of the event.
 - **Independence:** an event must not depend on its listeners. Decisions about the response belong to the listener.
 
+## Shell commands
+
+Rules for shell commands apply to each command of a call separately. For example, `cat .hey/RULES.md && npm test` corresponds to two events. Text in quotes, heredocs, and comments is not a command.
+
+- **Start of the command:** a rule receives the command without the words that lead to it, such as `sudo` or `CI=1`. Anchor its pattern with `^`.
+- **Output:** the output of a call is available to a rule only when the call contains a single command. In other cases, a rule can read its own values with an `output` pattern.
+- **Changed files:** the files that a shell command changed correspond to the same events as files that were written directly.
+
+## Test runs
+
+A command is a test run when it matches the project's own commands (`tests.commands`) or the `runners` list. The displayed result has two sources:
+
+- **Exit status:** determines whether the tests passed or failed, but only when the status certainly belongs to the tests. For example, the status of `npm test | tail` belongs to `tail`.
+- **The agent:** reports the number of passed and failed tests with `bash hey events:emit hey.tests.run.passed` or `hey.tests.run.failed`. The [skills](../work/skills.md) include the instruction.
+
+dotHey doesn't extract results from the output, because every test runner has its own format. When neither source provides a result, none is displayed.
+
 ## Events from plugins
 
 A plugin can declare its own events, rules, listeners, and steps in an `events.json` file in its `dothey/` folder, with the same format.
 
+- **Test runners:** to recognize additional test runners, list them in `runners`. To recognize the commands of a single project, use the `tests.commands` [setting](../configuration/settings.md) instead.
 - **Precedence:** the declarations of a plugin are added to dotHey's and cannot replace them.
 - **Errors:** an invalid file is ignored, with a warning.
 

@@ -14,13 +14,26 @@ Thank you for helping to improve dotHey! Here's how to get started:
 
 ## Running the tests
 
-The tests require only Bash and standard Unix tools. While you work, run the tests that cover your change. Before you open a pull request, run the complete suite once:
+The tests run on [bashunit](https://bashunit.com), included in `lib/`. They also need `jq`, `git`, and `shellcheck`. While you work, run the tests that cover your change. Before you open a pull request, run the complete suite once:
 
 ```sh
-bash tests/run.sh --file kernel                # one test file
-bash tests/run.sh --case help                  # the tests whose name contains "help"
+bash tests/run.sh tests/unit/json.test.sh      # one test file
+bash tests/run.sh --filter help                # the tests whose name contains "help"
+bash tests/run.sh --tag f004                   # the tests of one feature
+bash tests/run.sh --suite unit                 # one suite
 bash tests/run.sh                              # all tests, with shellcheck
 ```
+
+`tests/run.sh` accepts every bashunit option. Always use it instead of calling bashunit directly, which would load the project's `.env` into the tests. Tests that change a project work on a temporary copy: they can't change your repository with Git, and their Git can't access the network.
+
+| Suite | What it tests |
+|---|---|
+| `static` | The source and the docs, without running them: the architecture rules, the links, and shellcheck |
+| `unit` | One module at a time. Anything outside dotHey, such as GitHub, is replaced by a double |
+| `integration` | One command at a time, on a real project |
+| `e2e` | Several commands in a row, as a person runs them: the installation, the relocation, and the life of a plugin |
+
+Add each test to the lowest suite that can prove the behavior. The helpers in `tests/support/` create a project for each test. When several tests check the result of the same slow command, define it once as a scenario: it runs once, and each test reads its result.
 
 ## Releasing
 

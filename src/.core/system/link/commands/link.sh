@@ -2,6 +2,7 @@
 
 DESCRIPTION="Link dotHey and its plugins where your agents read them."
 DOCS="configuration/linking"
+WRITES_CORE=true
 JSON=true
 
 hey::use framework.console.args framework.console.output framework.console.prompt framework.helpers.fs framework.helpers.json framework.helpers.text core.system.link.service core.system.link.console

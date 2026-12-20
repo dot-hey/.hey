@@ -1,0 +1,17 @@
+# The suites: bash tests/run.sh --suite <name>
+
+# The source and the docs, read and never run.
+[suite:static]
+paths = tests/static
+
+# One module at a time, in dotHey's runtime, what it reaches outside doubled.
+[suite:unit]
+paths = tests/unit
+
+# One command at a time, on a real project.
+[suite:integration]
+paths = tests/integration
+
+# What a person does, command after command, with dotHey as shipped.
+[suite:e2e]
+paths = tests/e2e

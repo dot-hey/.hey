@@ -125,3 +125,77 @@ test('/hey arguments never reach a shell', async ($, on) => {
   await $.command.run({ command: 'hey', args: 'link; rm -rf . $(curl x)' })
   expect(runs.at(-1)).toEqual(['bash', '/work/hey', 'link;', 'rm', '-rf', '.', '$(curl', 'x)'])
 })
+
+// Reading the status again (f008)
+
+const SPIN = { word: 'x', message: '', suffix: '', mode: 'thinking' }
+const band = async ($, text) => {
+  const row = await $.ui.mount({ plugin: 'dothey', component: 'AbovePrompt', requestId: 'b', surface: 'terminal', viewport: { columns: 120, rows: 40 }, props: { hasSurvey: false, isWorking: true, maxRows: 3, bodyColumns: 120 } })
+  const isShown = (await row.find({ type: 'Text', text })) !== undefined
+  await row.unmount()
+  return isShown
+}
+const idle = async ($) => { for (let tick = 0; tick < 20; tick += 1) await $.ui.mount({ plugin: 'dothey', component: 'Spinner', surface: 'terminal', props: SPIN }).then((one) => one.unmount()) }
+const link = ($) => $.tool.call({ tool: 'Bash', command: 'bash hey link', tool_use_id: 'l' })
+
+test('both readings start before the hook that asks for them ends', async ($, on) => {
+  const runs: string[][] = []
+  session(on, { runs })
+  await start($)
+  runs.length = 0
+  await link($)
+  expect(runs.map((run) => run[2]).sort()).toEqual(['hooks:run', 'status:show'])
+})
+
+test('a reading that fails keeps what was known', async ($, on) => {
+  let isFailing = false
+  session(on, { fail: () => isFailing })
+  await start($)
+  isFailing = true
+  await link($)
+  await idle($)
+  expect(await band($, 'READY')).toBe(true)
+})
+
+test('an older answer never replaces a newer one', async ($, on) => {
+  const answers: ((value: unknown) => void)[] = []
+  let isHeld = false
+  session(on, { status: () => (isHeld ? new Promise((resolve) => answers.push(resolve)) : STATUS) })
+  await start($)
+  isHeld = true
+  await link($)
+  await link($)
+  await idle($)
+  answers[1]({ ...STATUS, status: 'NEWER' })
+  await idle($)
+  answers[0]({ ...STATUS, status: 'OLDER' })
+  await idle($)
+  expect(await band($, 'NEWER')).toBe(true)
+})
+
+test('a command that only reads has nothing read again', async ($, on) => {
+  const runs: string[][] = []
+  session(on, { runs })
+  await start($)
+  runs.length = 0
+  for (const command of ['bash hey tasks:list', 'bash hey link --help']) await $.tool.call({ tool: 'Bash', command, tool_use_id: command })
+  expect(runs).toEqual([])
+})
+
+test("the project's test commands are known from the status, as soon as they're recorded", async ($, on) => {
+  let commands: string[] = []
+  session(on, { status: () => ({ ...STATUS, tests: { commands } }) })
+  await start($)
+  const isTesting = async (id) => {
+    await $.tool.call({ tool: 'Bash', command: './check.sh', tool_use_id: id })
+    const row = await $.ui.mount({ plugin: 'dothey', component: 'ToolUse', requestId: id, surface: 'terminal', viewport: { columns: 80, rows: 20 }, props: { tool: 'Bash', input: { command: './check.sh' }, output: 'ok', isRunning: false, isErrored: false, isInterrupted: false } })
+    const isShown = (await row.find({ type: 'Text', text: 'Testing' })) !== undefined
+    await row.unmount()
+    return isShown
+  }
+  expect(await isTesting('a')).toBe(false)
+  commands = ['./check.sh']
+  await $.tool.call({ tool: 'Bash', command: 'bash hey setup:tests "./check.sh"', tool_use_id: 's' })
+  await idle($)
+  expect(await isTesting('b')).toBe(true)
+})

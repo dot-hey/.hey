@@ -2,6 +2,7 @@
 
 DESCRIPTION="Emit a dotHey event, for dotHey's interfaces and listeners (e.g. a stage started)."
 HIDDEN=true
+FOR_AGENTS=true
 
 hey::use framework.console.output framework.helpers.json
 

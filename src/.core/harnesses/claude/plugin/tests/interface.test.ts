@@ -18,7 +18,7 @@ test("a step stands in for Claude Code's own rows; their results and progress ar
   session(on)
   await start($)
   for (const component of ['ToolUse', 'ToolResult', 'ToolGroup', 'ToolProgress']) {
-    const props = component === 'ToolUse' ? toolUse('Read', { file_path: '/work/src/a.js' }) : component === 'ToolGroup' ? { calls: [{ tool: 'Read' }], isActive: false, isExpanded: false } : { tool: 'Read', output: 'x', isErrored: false, kind: 'background_hint', hint: '', word: '', message: null }
+    const props = component === 'ToolUse' ? toolUse('Read', { file_path: '/work/src/a.js' }) : component === 'ToolGroup' ? { calls: [{ tool: 'Read', input: { file_path: '/work/src/a.js' }, output: 'x' }], isActive: false, isExpanded: false } : { tool: 'Read', output: 'x', isErrored: false, kind: 'background_hint', hint: '', word: '', message: null }
     const hasStep = component === 'ToolUse' || component === 'ToolGroup'
     const row = await $.ui.mount(site(component, props))
     expect(await row.find({ type: 'Text', text: NATIVE })).toBeUndefined()
@@ -96,7 +96,7 @@ test('a reply on hold keeps a row of its own', async ($, on) => {
   await shows($, 'm1', 'On it.')
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
   const held = await $.ui.mount(site('AssistantMessage', { text: 'The answer is 42.', isFirstOfReply: true }, 'm2'))
-  expect(await held.find({ type: 'Text', text: ' ' })).toBeDefined()
+  expect(await held.find({ type: 'Text', text: /^ $/ })).toBeDefined()
 })
 
 test("a subagent's turn doesn't start the main one over", async ($, on) => {
@@ -256,4 +256,108 @@ test("an earlier turn's answer drawn again while Claude works is never taken as 
   await shows($, 'old', 'The answer is 42.')
   await $.tool.call({ tool: 'Read', file_path: '/work/b' })
   expect(await shows($, 'old', 'The answer is 42.')).toBe(true)
+})
+
+// What the stream and the rows say (f008)
+
+const PIECES = { text: (index, text = 'x') => ({ kind: 'text', index, text }), tool: (index) => ({ kind: 'tool', index, id: 'c' + index, name: 'Bash' }), stop: (stopReason) => ({ kind: 'stop', stopReason, usage: null }) }
+// One request to the model whose answer is <pieces>; <between> runs before each.
+const request = async ($, on, between: (piece) => Promise<void> = async () => {}) => {
+  for await (const piece of $.turn.step({ turnId: 't', index: 0, model: 'claude-test', messageCount: 1 })) await between(piece)
+}
+const streams = (on, requests) => on('turn.step', async function* ($, e) {
+  yield* requests.shift()
+  return { turnId: e.turnId, index: 0, answer: '', toolUses: [], usage: null }
+})
+const append = ($, uuid, text) => $.session.append({ door: 'response', uuid, origin: { kind: 'model', model: 'm' }, message: { type: 'assistant', role: 'assistant', content: [{ type: 'text', text }] } })
+const isBlank = async ($, id, text) => {
+  const message = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }, id))
+  const isShown = (await message.find({ type: 'Text', text: /^ $/ })) !== undefined
+  await message.unmount()
+  return isShown
+}
+
+test("narration is hidden as its call begins to be written, and the answer shows before the turn's end", async ($, on) => {
+  session(on)
+  streams(on, [[PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0), PIECES.stop('end_turn')]])
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  for (const id of ['m1', 'm2', 'm3']) {
+    await request($, on, async (piece) => {
+      if (piece.kind === 'text') await append($, id, 'Reply ' + id)
+      if (piece.kind === 'text' && id !== 'm1') expect(await isBlank($, id, 'Reply ' + id)).toBe(true)
+    })
+  }
+  expect(await shows($, 'm1', 'Reply m1')).toBe(true)
+  expect(await shows($, 'm2', 'Reply m2')).toBe(false)
+  expect(await isBlank($, 'm2', 'Reply m2')).toBe(false)
+  expect(await shows($, 'm3', 'Reply m3')).toBe(true)
+})
+
+test('a reply left undecided by an interrupted turn shows as written', async ($, on) => {
+  session(on)
+  streams(on, [[PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0)]])
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  for (const id of ['m1', 'm2']) await request($, on, async (piece) => { if (piece.kind === 'text') await append($, id, 'Reply') })
+  expect(await shows($, 'm2', 'Reply')).toBe(false)
+  await $.turn.complete({ turnId: 't', answer: '', reason: 'aborted', durationMs: 1, isAborted: true, usage: null })
+  expect(await shows($, 'm2', 'Reply')).toBe(true)
+})
+
+test("a subagent's request settles none of the main conversation's replies", async ($, on) => {
+  session(on)
+  streams(on, [[PIECES.text(0), PIECES.tool(1)], [PIECES.text(0)], [PIECES.tool(0), PIECES.stop('end_turn')]])
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  for (const id of ['m1', 'm2']) await request($, on, async (piece) => { if (piece.kind === 'text') await append($, id, 'Reply') })
+  for await (const _ of $.turn.step({ turnId: 's', agentId: 'sub', index: 0, model: 'm', messageCount: 1 }));
+  expect(await isBlank($, 'm2', 'Reply')).toBe(true)
+})
+
+test('a row draws nothing while its call is written, then is under way until its output is there', async ($, on) => {
+  session(on)
+  await start($)
+  const row = async (extra, input = { command: 'ls', description: 'List the files' }) => {
+    const mounted = await $.ui.mount(site('ToolUse', { tool: 'Bash', input, isRunning: false, isErrored: false, isInterrupted: false, ...extra }, 'r'))
+    const found = { title: (await mounted.find({ type: 'Text', text: 'List the files' })) !== undefined, done: (await mounted.find({ type: 'Text', text: '⏺' })) !== undefined, any: (await mounted.find({ type: 'Text', text: 'Running a command' })) !== undefined }
+    await mounted.unmount()
+    return found
+  }
+  expect(await row({}, {} as any)).toEqual({ title: false, done: false, any: false })
+  expect(await row({})).toEqual({ title: true, done: false, any: false })
+  expect(await row({ isRunning: true })).toEqual({ title: true, done: false, any: false })
+  expect(await row({ output: { stdout: 'a' } })).toEqual({ title: true, done: true, any: false })
+})
+
+test('the current step names the stage, and a skill only where there is none', async ($, on) => {
+  session(on)
+  await start($)
+  const label = async (text) => {
+    const spinner = await $.ui.mount(site('Spinner', { word: 'x', message: '', suffix: '', mode: 'thinking' }))
+    const isShown = (await spinner.find({ type: 'Text', text })) !== undefined
+    await spinner.unmount()
+    return isShown
+  }
+  await $.tool.call({ tool: 'Skill', skill: 'hey-implement-feature', tool_use_id: 's' })
+  expect(await label('Implementing')).toBe(true)
+  await emit($, 'hey.work.stage.started stage=coding')
+  await $.tool.call({ tool: 'Skill', skill: 'hey-tools', tool_use_id: 's2' })
+  expect(await label('Coding')).toBe(true)
+  expect(await label(/hey-/)).toBe(false)
+})
+
+test('the spinner turns no more than four times a second', async ($, on) => {
+  const clock = session(on)
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  const frames = new Set()
+  for (let time = 0; time < 1000; time += 50) {
+    await clock.advance(50)
+    const spinner = await $.ui.mount(site('Spinner', { word: 'x', message: '', suffix: '', mode: 'thinking' }))
+    frames.add((await spinner.find({ type: 'Text', text: /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]$/ })).children[0])
+    await spinner.unmount()
+  }
+  expect(frames.size).toBeGreaterThan(1)
+  expect(frames.size).toBeLessThanOrEqual(5)
 })

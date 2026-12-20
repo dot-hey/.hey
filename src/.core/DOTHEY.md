@@ -41,6 +41,7 @@ dotHey covers the three fundamental layers of agentic work:
 
 <!-- session -->
 - `bash hey` lists every command; each answers `--help` (and `--help --json`) with what it does, what it changes, and when to use it. Use a command wherever one exists instead of doing its work by hand: it knows the paths, the numbering, the exclusions, and the rules.
+- Make one tool call for each shell command, independent ones in parallel, instead of joining them in one: each is then checked, and shown, on its own.
 <!-- /session -->
 - When a command needs a person at a terminal, it says so with the exact command: hand that to the user rather than working around it.
 - Invoke a skill whenever the task is the one it covers.

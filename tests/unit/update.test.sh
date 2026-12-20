@@ -1,0 +1,95 @@
+# shellcheck shell=bash
+
+# @tags f003 f007
+
+set_up() {
+  project::new
+  UPSTREAM="$SCRATCH/upstream"
+  DEMO="$UPSTREAM/$SOURCE_NAME/.core/demo"
+}
+
+# Runs <code> with the update service pointed at the upstream repository.
+update() {
+  local code="$1"
+  shift
+  core "hey::use core.system.update.service; UPDATE_REPOSITORY='$UPSTREAM'; $code" "$@"
+}
+
+# An upstream whose commit ships <hey.json>; prints the commit.
+upstream_with() {
+  mkdir -p "$UPSTREAM/$SOURCE_NAME"
+  printf '%s\n' "$1" > "$UPSTREAM/$SOURCE_NAME/hey.json"
+  commit_all "$UPSTREAM"
+}
+
+test_the_release_and_commit_it_brings_are_recorded() {
+  local commit
+  commit=$(upstream_with '{"state": {"version": "9.8.7", "commit": ""}}')
+  update 'core.system.update.service::record_version "$1"; core.system.update.service::installed_commit' "$commit"
+  assert_same "$commit" "$OUTPUT"
+  assert_same "9.8.7 $commit" "$(setting '.state | .version + " " + .commit')"
+}
+
+test_a_commit_shipping_no_release_records_none() {
+  local commit
+  commit=$(upstream_with '{"state": {"version": "next"}}')
+  update 'core.system.update.service::record_version "$1"' "$commit"
+  assert_succeeded
+  assert_same " $commit" "$(setting '.state | .version + " " + .commit')"
+}
+
+test_it_downloads_the_folder_this_repository_ships() {
+  update 'echo "$UPDATE_SOURCE"'
+  assert_same "$SOURCE_NAME" "$OUTPUT"
+}
+
+# From one upstream commit to the next, over a project that edited a file.
+upgrade_the_demo() {
+  local installed="$DOTHEY/.core/demo"
+  mkdir -p "$DEMO" "$installed"
+  echo old | tee "$DEMO/kept.sh" "$DEMO/gone.sh" "$DEMO/edited.sh" > /dev/null
+  OLD=$(commit_all "$UPSTREAM" old)
+  cp "$DEMO"/* "$installed/"
+  echo mine > "$installed/edited.sh"
+  echo new | tee "$DEMO/kept.sh" "$DEMO/added.sh" > /dev/null
+  rm "$DEMO/gone.sh" "$DEMO/edited.sh"
+  NEW=$(commit_all "$UPSTREAM" new)
+  git -C "$UPSTREAM" update-ref refs/dothey/new "$NEW"
+  git -C "$UPSTREAM" update-ref refs/dothey/old "$OLD"
+  given core 'hey::save_state commit "\"$1\""' "$OLD"
+  cp "$DOTHEY/hey.json" "$SCRATCH/before"
+  update 'core.system.update.service::extract "$2" "$3" "$4"
+    core.system.update.service::compare "$4/$3"
+    core.system.update.service::find_removed "$1" "$2" "$3"
+    core.system.update.service::find_unknown "$4/$3"
+    core.system.update.service::copy "$4/$3"
+    echo "edited: ${UPDATE_EDITED[*]}"
+    echo "unknown: ${UPDATE_UNKNOWN[*]}"' "$OLD" "$NEW" "$SOURCE_NAME" "$SCRATCH/tree"
+}
+
+test_files_are_replaced_added_and_removed_as_upstream_did() {
+  upgrade_the_demo
+  assert_succeeded
+  assert_same new "$(cat "$DOTHEY/.core/demo/kept.sh")"
+  assert_same new "$(cat "$DOTHEY/.core/demo/added.sh")"
+  assert_absent "$DOTHEY/.core/demo/gone.sh"
+}
+
+test_what_the_project_changed_or_added_is_kept_and_named() {
+  upgrade_the_demo
+  assert_same mine "$(cat "$DOTHEY/.core/demo/edited.sh")"
+  assert_contains "edited: .core/demo/edited.sh" "$OUTPUT"
+  assert_contains .core/system/boot.sh "$(sed -n 's/^unknown: //p' <<< "$OUTPUT")"
+  assert_file_exists "$DOTHEY/.core/system/boot.sh"
+  assert_not_contains hey.json "$OUTPUT"
+  assert_unchanged "$SCRATCH/before" "$DOTHEY/hey.json"
+}
+
+test_the_activity_log_is_not_listed_as_unknown() {
+  mkdir -p "$DOTHEY/.core/metrics/claude/s1" "$SCRATCH/empty"
+  : > "$DOTHEY/.core/metrics/claude/s1/events.jsonl"
+  : > "$DOTHEY/.core/mine.txt"
+  update 'core.system.update.service::find_unknown "$1"; printf "%s\n" "${UPDATE_UNKNOWN[@]}"' "$SCRATCH/empty"
+  assert_contains .core/mine.txt "$OUTPUT"
+  assert_not_contains .core/metrics "$OUTPUT"
+}

@@ -43,6 +43,7 @@ Sorting is your job, not theirs: place each piece of what they shared into the s
 
 - `COMPANY.md`, `PRODUCT.md`, `DESIGN.md`: one to three short declarative sentences per section, no bullets, no marketing language.
 - Every other file: short bullets, one fact or rule each. `TECHSTACK.md` → Commands lists the exact commands, read from the manifests and scripts.
+- **Tests:** find out every command that runs this project's tests, from the manifests' scripts, the CI config, the build files, and what the user says: the whole suite, and each suite of its own (unit, end-to-end, another package's). Judge by what a command does, not by its name. They go in `TECHSTACK.md` → Commands like the rest, and are recorded for dotHey's interfaces too, all at once, each as it's typed up to where files or filters would start: `bash hey setup:tests "<command>" "<command>"`. Do it again whenever they change. With none, or none you're sure of, leave it out: the common runners are known anyway.
 - Never invent. A section nothing fits keeps its placeholder; a topic no section fits gets a new section.
 - A fact drawn from the project's files rather than the user's words is marked *(inferred)* until the user confirms it.
 - The project's own instruction files (`CLAUDE.md`, `.cursor/rules/`, `.github/copilot-instructions.md`, ...): follow `setup.type` from the scan. With `parallel`, take in only what the user confirms, as a summary or a reference. With `centralize`, splitting them is `hey-setup`'s `split:` item: don't do it here.

@@ -15,7 +15,15 @@
     "imports": {
       "CLAUDE.md": "imports/CLAUDE.md",
       ".claude/CLAUDE.md": "imports/claude-CLAUDE.md"
-    }
+    },
+    "overlapping": [
+      "communication",
+      "focus_mode",
+      "finishing_work"
+    ]
+  },
+  "permissions": {
+    "rule": "Bash(bash hey {command} *)"
   },
   "skills": ".claude/skills/",
   "agents": {
@@ -52,8 +60,21 @@
       "SessionStart",
       "UserPromptSubmit",
       "PreToolUse",
+      "PostToolUse",
+      "PostToolUseFailure",
       "SubagentStart",
+      "ConfigChange",
       "Stop"
+    ],
+    "commands": {
+      "PostToolUse": "bash \"${XDG_CACHE_HOME:-$HOME/.cache}/dothey/guard$(cd \"$CLAUDE_PROJECT_DIR\" && pwd -P)/.state/check\" hooks:run {event} --harness claude",
+      "PostToolUseFailure": "bash \"${XDG_CACHE_HOME:-$HOME/.cache}/dothey/guard$(cd \"$CLAUDE_PROJECT_DIR\" && pwd -P)/.state/check\" hooks:run {event} --harness claude"
+    },
+    "unwatched": [
+      "Read", "Glob", "Grep", "LS", "Write", "Edit", "MultiEdit", "NotebookEdit", "NotebookRead",
+      "WebFetch", "WebSearch", "Agent", "Task", "Skill", "ToolSearch", "AskUserQuestion", "TodoWrite",
+      "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "TaskOutput", "TaskStop", "SendMessage",
+      "EnterPlanMode", "ExitPlanMode", "ScheduleWakeup"
     ],
     "blocking": [
       "PreToolUse"

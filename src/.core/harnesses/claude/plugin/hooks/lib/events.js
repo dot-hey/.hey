@@ -4,16 +4,26 @@
 // ({ name, id, time, version, source }) and its payload.
 
 import { firstLine } from './format.js'
+import { testRunners } from './runners.js'
+import { commandsOf, ownsStatus } from './shell.js'
 
 const FENCE = /^\s*```/
+// The field of a tool's input that holds a shell call: a rule on it runs on
+// each of the call's commands.
+const COMMAND = 'command'
+// A command of dotHey's own, and the tool the files it didn't write come from.
+const OWN_COMMAND = /^(?:bash\s+)?(?:\S*\/)?hey(?:\s|$)/
+const WRITE = 'Write'
+const CLOSING_ICON = '✅'
 
 let sequence = 0
 
 // Compiles events:rules' answer: core first, then each plugin, whose rules
-// and listeners come after core's and whose entries never replace core's.
-export function compile(answer) {
+// and listeners come after core's and whose entries never replace core's. <own>
+// are the project's test commands (tests.commands).
+export function compile(answer, own = []) {
   const sources = [answer?.core, ...((answer?.plugins || []).map((plugin) => plugin.events))].filter(Boolean)
-  const compiled = { version: answer?.core?.version || 1, stages: [], events: {}, rules: [], listeners: [], calls: [], steps: {} }
+  const compiled = { version: answer?.core?.version || 1, stages: [], events: {}, rules: [], listeners: [], calls: [], steps: {}, testRun: testRunners(sources.map((source) => source.runners), own) }
   for (const source of sources) {
     for (const call of source.calls || []) {
       try {
@@ -25,7 +35,7 @@ export function compile(answer) {
     if (!compiled.stages.length && Array.isArray(source.stages)) compiled.stages = source.stages
     for (const rule of source.rules || []) {
       try {
-        compiled.rules.push({ ...rule, tools: rule.tool ? new RegExp('^(?:' + rule.tool + ')$') : null, regex: new RegExp(rule.pattern ?? ''), outputRegex: rule.output ? new RegExp(rule.output) : null })
+        compiled.rules.push({ ...rule, tools: rule.tool ? new RegExp('^(?:' + rule.tool + ')$') : null, regex: new RegExp(rule.pattern ?? '', rule.each ? 'g' : ''), whenRegex: rule.when ? new RegExp(rule.when) : null, unlessRegex: rule.unless ? new RegExp(rule.unless) : null, outputRegex: rule.output ? new RegExp(rule.output) : null })
       } catch {
         // A rule whose pattern doesn't compile is left out
       }
@@ -82,7 +92,8 @@ export const MOMENTS = ['session', 'turn-start', 'turn-end', 'opening', 'narrati
 
 // The events a harness's activity is, in rule order: <on> is tool (before
 // a call), result (after it), text (each line of a reply), reply (its first
-// line), or one of MOMENTS. <data> holds { tool, input, result } or { text }.
+// line), or one of MOMENTS. <data> holds { tool, input, result, output } or
+// { text }. An event of a shell call has the place of its command in <at>.
 export function derive(compiled, on, data, source = {}) {
   const events = []
   if (MOMENTS.includes(on)) {
@@ -112,28 +123,82 @@ export function derive(compiled, on, data, source = {}) {
     }
     return events
   }
+  return deriveCall(compiled, on, data, source)
+}
+
+// The events of a tool call, before it or after it.
+function deriveCall(compiled, on, data, source) {
   const input = data.input || {}
   const result = data.result || {}
-  const outcome = result.deny || result.isError ? 'error' : 'ok'
-  for (const rule of compiled.rules) {
-    if (rule.on !== on || !rule.tools?.test(data.tool || '')) continue
-    if (rule.only && rule.only !== outcome) continue
+  const rules = compiled.rules.filter((rule) => rule.on === on && rule.tools?.test(data.tool || ''))
+  const commands = typeof input[COMMAND] === 'string' ? commandsOf(input[COMMAND]) : []
+  const call = { ...data, on, input, result, source, commands, isSole: new Set(commands.map((one) => one.pipeline)).size < 2, hasFailed: Boolean(result.deny || result.isError) }
+  const events = []
+  // A refused call ran none of its commands
+  if (on !== 'result' || !result.deny || call.isSole) {
+    commands.forEach((command, at) => {
+      for (const rule of rules.filter((one) => one.field === COMMAND)) {
+        const isOnly = Boolean(rule.outputRegex) && commands.filter((one) => matchesOf(compiled, rule, one.text).length).length === 1
+        for (const found of matchesOf(compiled, rule, command.text)) events.push(...eventOf(compiled, rule, found, call, { isOnly, at }).map((event) => ({ ...event, at })))
+      }
+    })
+  }
+  for (const rule of rules.filter((one) => one.field !== COMMAND)) {
     // A rule with no field is on every call of its tool
     const value = rule.field === undefined ? '' : rule.field === 'deny' ? result.deny : input[rule.field]
-    const found = typeof value === 'string' ? rule.regex.exec(value) : null
-    if (!found) continue
-    const output = data.output || ''
-    const extra = rule.outputRegex ? rule.outputRegex.exec(output)?.groups : {}
-    const fields = { tool: data.tool, path: input.file_path || input.path || '', ...(found.groups || {}), ...(extra || {}) }
-    if (on === 'result') {
-      fields.outcome = rule.outcomes?.[outcome] || outcome
-      fields.output = output
-      fields.said = firstLine(output)
-    }
-    events.push(make(compiled, rule, fields, { ...source, kind: on }))
+    for (const found of typeof value === 'string' ? matchesOf(compiled, rule, value) : []) events.push(...eventOf(compiled, rule, found, call, { isOnly: true }))
   }
+  if (on === 'result') events.push(...changesOf(compiled, commands, events, result, source))
   return events
 }
+
+// What <rule> finds in <text>: one match, or each one when it asks for them.
+function matchesOf(compiled, rule, text) {
+  if (rule.unlessRegex?.test(text) || (rule.whenRegex && !rule.whenRegex.test(text))) return []
+  if (rule.isTestRun) {
+    const run = compiled.testRun(text)
+    return run ? [{ groups: run }] : []
+  }
+  if (rule.each) return [...text.matchAll(rule.regex)]
+  const found = rule.regex.exec(text)
+  return found ? [found] : []
+}
+
+// The event of <rule> for what it <found> in a call, or none. What a call
+// printed and came to is told for a command only when it's surely that
+// command's: it ran alone, or the rule reads a pattern of its own, that no
+// other command of the call has.
+function eventOf(compiled, rule, found, call, { isOnly, at }) {
+  const { input, on } = call
+  const fields = { tool: call.tool, path: input.file_path || input.path || '', ...(found.groups || {}) }
+  if (on !== 'result') return [make(compiled, rule, fields, { ...call.source, kind: on })]
+  const output = call.isSole ? call.output || '' : ''
+  const read = rule.outputRegex?.exec(call.isSole || isOnly ? call.output || '' : '')
+  if (rule.outputRegex && !read && !call.isSole) return []
+  Object.assign(fields, read?.groups || {})
+  if (rule.needsStatus && !(isOver(call) && ownsStatus(call.commands, at, call.hasFailed))) return []
+  const outcome = call.hasFailed && (call.isSole || rule.needsStatus) ? 'error' : 'ok'
+  if (rule.only && rule.only !== outcome) return []
+  Object.assign(fields, { outcome: rule.outcomes?.[outcome] || outcome, output, said: firstLine(output) })
+  return [make(compiled, rule, fields, { ...call.source, kind: on })]
+}
+
+// Whether a call ran to its end: one left in the background returns before it.
+const isOver = ({ input, result }) => !input.run_in_background && !result.result?.backgroundTaskId && !result.deny && !result.result?.interrupted
+
+// The files a shell call changed, as the harness reports them, each as if it
+// had been written: but those dotHey wrote itself, which its commands tell.
+function changesOf(compiled, commands, events, result, source) {
+  const files = result.result?.bashEditDiff?.changedFiles
+  if (!Array.isArray(files) || (commands.length && commands.every((one) => OWN_COMMAND.test(one.text)))) return []
+  const created = events.map((event) => event.payload.path).filter(Boolean)
+  return files
+    .filter((file) => typeof file === 'string' && !created.some((path) => file === path || file.endsWith('/' + path)))
+    .flatMap((file, index) => derive(compiled, 'tool', { tool: WRITE, input: { file_path: file } }, source).map((event) => ({ ...event, at: commands.length + index })))
+}
+
+// Whether a banner's event says its skill is over.
+export const isClosing = ({ payload }) => payload.phase === 'DONE' || (!payload.phase && payload.icon === CLOSING_ICON)
 
 // An event of <rule> from the fields its match gave.
 function make(compiled, rule, fields, source) {

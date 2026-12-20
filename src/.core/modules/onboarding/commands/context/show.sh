@@ -2,6 +2,7 @@
 
 DESCRIPTION="Show a section of dotHey's full instructions (DOTHEY.md) by its topic."
 HIDDEN=true
+FOR_AGENTS=true
 
 hey::use framework.console.output
 

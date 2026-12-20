@@ -8,6 +8,6 @@
     { "title": "Extending", "dir": "extending", "pages": ["plugins", "creating", "plugin-json", "commands", "context-and-skills", "settings-and-secrets", "public-api", "output-conventions", "ui-components", "security-model", "publishing", "harness-plugins", "stack-plugins"] },
     { "title": "The core", "dir": "core", "pages": ["architecture", "system", "guarantees", "harnesses", "modules", "framework", "events"] },
     { "title": "Maintenance", "dir": "maintenance", "pages": ["updating", "migrations", "relocating", "releases"] },
-    { "title": "Reference", "dir": "reference", "pages": ["hey", "setup", "alias", "decisions", "features", "frontmatter", "notes", "plugins", "release", "tasks", "xrays"] }
+    { "title": "Reference", "dir": "reference", "pages": ["hey", "setup", "alias", "decisions", "features", "frontmatter", "metrics", "notes", "plugins", "release", "tasks", "xrays"] }
   ]
 }

@@ -1,5 +1,5 @@
 // The declared reactions (events.json listeners) that aren't drawings:
-// toast, log, step (empty clears it), refresh, working (the spinners turn),
+// toast, log, step (empty clears it), stepOfRow (the row's title), refresh, working (the spinners turn),
 // hide (the event's reply, in focus). Pure: effects out.
 
 export const declared = {
@@ -9,6 +9,8 @@ export const declared = {
     if (reaction.toast) effects.push({ type: 'toast', text: reaction.toast })
     if (reaction.log) effects.push({ type: 'log', text: reaction.log })
     if (reaction.step != null) effects.push({ type: 'step', text: context.steps[reaction.step] || reaction.step })
+    // A skill's: what it does, which gives way to the stage in progress
+    if (reaction.stepOfRow && reaction.row?.title) effects.push({ type: 'step', text: reaction.row.title, givesWay: true })
     if (reaction.refresh) effects.push({ type: 'refresh' })
     if (reaction.working != null) effects.push({ type: 'working', isWorking: reaction.working })
     if (reaction.hide && event.payload.id) effects.push({ type: 'hide', id: event.payload.id })

@@ -4,7 +4,7 @@ DESCRIPTION="Run dotHey's guarantees for one harness event (the harness's hooks 
 DOCS="concepts/guarantees"
 HIDDEN=true
 
-hey::use framework.console.args core.harnesses.harness
+hey::use framework.console.args
 
 usage() {
   cat <<EOF2
@@ -54,6 +54,8 @@ handle() {
     shift
   done
   [[ "$event" =~ ^[A-Za-z]+$ ]] || framework.console.args::invalid "hooks:run needs the event's name (got ${event:-nothing})."
+  HARNESS_ONLY="$harness"
+  hey::use core.harnesses.harness
   core.harnesses.harness::exists "$harness" && [ -f "$CORE_DIR/harnesses/$harness/hooks.sh" ] \
     || framework.console.args::invalid "hooks:run needs a harness with hooks (got ${harness:-nothing})."
   hey::use "core.harnesses.$harness.hooks"

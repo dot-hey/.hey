@@ -402,7 +402,17 @@ kernel::run() {
       ;;
   esac
   kernel::suggest_setup "$name"
+  kernel::watch_over "$file"
   handle "$@"
+}
+
+# A command of dotHey's own that changes its core or its entries in a
+# harness's settings (WRITES_CORE=true) has the right to: what it leaves is
+# taken as it should be, when it found everything so.
+kernel::watch_over() {
+  [ -z "$HEY_PLUGIN" ] && grep -q '^WRITES_CORE=true$' "$1" || return 0
+  hey::use core.guarantees.protection
+  ! core.guarantees.protection::is_whole || hey::on_exit core.guarantees.protection::renew
 }
 
 # Until setup has run (state.setup.harnesses is empty), anyone running any other

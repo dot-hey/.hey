@@ -89,8 +89,8 @@ Examples of each component are in [UI components](../extending/ui-components.md)
 
 ## Tests
 
-The framework is covered by the `helpers`, `ui`, and `github` test files. The `architecture` file verifies its independence from the rest of dotHey.
+The framework is covered by the unit tests of each helper (such as `fs` and `json`), `output`, `ui`, and `github`. The `architecture` file verifies its independence from the rest of dotHey.
 
 ```sh
-bash tests/run.sh --file helpers
+bash tests/run.sh tests/unit/json.test.sh
 ```

@@ -20,3 +20,5 @@ Prefer a command over doing its work by hand: it knows the paths, the exclusions
 ## Events
 
 dotHey's interfaces follow events: facts named `hey.<domain>.<entity>….<pastTenseVerb>`, declared in `.hey/.core/events.json` (`bash hey events:rules` lists them). Most come from the activity itself: `bash hey` commands, test runs, writes to dotHey's records, report replies. A fact only the work knows is emitted where it happens: `bash hey events:emit <name> [<key>=<value>...]`, such as `bash hey events:emit hey.work.stage.started stage=coding`. The skills that own a stage already do this.
+
+They can't read what a test run printed, only whether it passed, and not always that. When a run's results matter to the user, tell them: `bash hey events:emit hey.tests.run.passed passed=<n> failed=0`, or `hey.tests.run.failed passed=<n> failed=<n> text="<what failed>"`, with the numbers the run printed, never a guess.

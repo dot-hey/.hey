@@ -18,6 +18,32 @@ framework.helpers.json::values() {
   fi
 }
 
+# The single value at each <path> of <document>, as values prints it, into the
+# array named <target>, in one run: an empty one for null, false, or a missing
+# path. Fails, the array empty, on bad JSON. A null character in a value is left
+# out, so no value can pass for two.
+framework.helpers.json::values_to() {
+  local json_target="$1" json_document="$2" json_path json_value json_filter="" json_values=()
+  shift 2
+  if command -v jq >/dev/null 2>&1; then
+    for json_path in "$@"; do
+      json_filter="$json_filter${json_filter:+, }(($json_path)? // \"\" | tostring | split(\"\\u0000\") | join(\"\")), \"\\u0000\""
+    done
+    while IFS= read -r -d '' json_value; do
+      json_values+=("$json_value")
+    done < <(printf '%s' "$json_document" | jq -j "$json_filter" 2>/dev/null)
+  elif [ -n "$(framework.helpers.json::read "$json_document" . encoded)" ]; then
+    for json_path in "$@"; do
+      json_values+=("$(framework.helpers.json::read_values "$json_document" "$json_path")")
+    done
+  fi
+  if [ "${#json_values[@]}" -ne $# ]; then
+    eval "$json_target=()"
+    return 1
+  fi
+  eval "$json_target=(\"\${json_values[@]}\")"
+}
+
 # What <path> selects in <document> as JSON, exactly as jq -c '<path>' prints
 # it, one result per line: strings quoted, null for null or a missing path;
 # nothing for bad JSON.

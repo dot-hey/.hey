@@ -2,6 +2,7 @@
 
 DESCRIPTION="Save the token a release remote pushes with."
 DOCS="maintenance/releases"
+NEEDS_PERMISSION=true
 
 hey::use framework.console.args core.modules.release.console core.modules.release.service framework.console.output framework.console.prompt
 

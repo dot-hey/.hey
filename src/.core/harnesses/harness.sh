@@ -38,10 +38,12 @@ core.harnesses.harness::store() {
 }
 
 # Reads every harness's data once, as the module loads, so lookups run in
-# the shell (and the subshells after it) without parsing JSON again.
+# the shell (and the subshells after it) without parsing JSON again. A run that
+# is one harness's only, as its hooks' are, names it in HARNESS_ONLY first.
 core.harnesses.harness::load() {
   local id leaves
   while IFS= read -r id; do
+    [ -z "${HARNESS_ONLY-}" ] || [ "$id" = "$HARNESS_ONLY" ] || continue
     leaves=$(framework.helpers.json::leaves "$(cat -- "$HARNESS_DIR/$id/$HARNESS_FILE")" 2>/dev/null) || leaves=""
     printf -v "$(core.harnesses.harness::store "$id")" '%s' "$leaves"
   done < <(core.harnesses.harness::ids)
@@ -64,7 +66,7 @@ core.harnesses.harness::valid() {
 # What <path> selects in <id>'s data, one value per line: a chain of .key,
 # ."key", and [] (each element), as json::values reads it, for scalars only.
 core.harnesses.harness::data() {
-  local path="$2" steps=() step row value i match
+  local path="$2" steps=() step row value i match prefix="" fields
   core.harnesses.harness::valid "$1" || return 1
   while [ -n "$path" ]; do
     case "$path" in
@@ -83,8 +85,13 @@ core.harnesses.harness::data() {
       *) return 1 ;;
     esac
   done
+  # Only the rows under the path's first keys are taken apart
+  for step in "${steps[@]}"; do
+    [ "$step" != "[]" ] || break
+    prefix="$prefix$step"$'\t'
+  done
   while IFS= read -r row; do
-    [ -n "$row" ] || continue
+    [[ -n "$row" && "$row" == "$prefix"* ]] || continue
     IFS=$'\t' read -r -a fields <<< "$row"
     [ "${#fields[@]}" -eq $((${#steps[@]} + 1)) ] || continue
     match=true
@@ -122,7 +129,7 @@ core.harnesses.harness::project_path() {
   local path="${1%/}"
   [ -n "$path" ] && [[ "$path" != /* ]] && guards::stays_inside "$path" || return 1
   case "/$path/" in
-    */.git/* | "/${HOST_ENV_FILE##*/}/" | "/$DOTHEY_NAME/"*) return 1 ;;
+    */.git/* | "/${HOST_ENV_FILE##*/}/"* | "/$DOTHEY_NAME/"*) return 1 ;;
   esac
   printf '%s\n' "$BASE/$path"
 }

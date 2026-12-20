@@ -2,6 +2,7 @@
 
 DESCRIPTION="Update dotHey's core to its latest version."
 DOCS="maintenance/updating"
+WRITES_CORE=true
 
 hey::use framework.console.args framework.helpers.fs framework.helpers.json framework.console.output framework.console.prompt framework.ui.spinner core.system.update.service
 

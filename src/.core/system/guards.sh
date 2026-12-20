@@ -133,7 +133,7 @@ guards::link_destination() {
   case "/${1#"$BASE"/}/" in
     */.git/*) return 1 ;;
   esac
-  [ "$1" != "$ENTRY_LINK" ] && [ "$1" != "$HOST_ENV_FILE" ] && ! guards::is_inside "$1" "$DOTHEY_ROOT"
+  [ "$1" != "$ENTRY_LINK" ] && ! guards::is_inside "$1" "$HOST_ENV_FILE" && ! guards::is_inside "$1" "$DOTHEY_ROOT"
 }
 
 # Where <owner>/<name> (or dotHey) may append, given the file's resolved path:
@@ -145,7 +145,7 @@ guards::append_destination() {
   case "/${path#"$BASE"/}/" in
     */.git/*) return 1 ;;
   esac
-  [ "$path" != "$ENTRY_LINK" ] && [ "$path" != "$HOST_ENV_FILE" ] && [ ! -d "$path" ] || return 1
+  [ "$path" != "$ENTRY_LINK" ] && ! guards::is_inside "$path" "$HOST_ENV_FILE" && [ ! -d "$path" ] || return 1
   guards::is_inside "$path" "$DOTHEY_ROOT" || return 0
   [ "${path%/*}" = "$DOTHEY_ROOT" ] && guards::document "${path##*/}"
 }
@@ -172,7 +172,7 @@ guards::plugin_path() {
 # out, never inside dotHey or .git, never the hey entry point or the .env.
 guards::plugin_destination() {
   case "/$1/" in
-    //* | */../* | */./* | */.git/* | "/$DOTHEY_NAME/"* | "/${ENTRY_LINK##*/}/" | "/${HOST_ENV_FILE##*/}/") return 1 ;;
+    //* | */../* | */./* | */.git/* | "/$DOTHEY_NAME/"* | "/${ENTRY_LINK##*/}/" | "/${HOST_ENV_FILE##*/}/"*) return 1 ;;
   esac
 }
 

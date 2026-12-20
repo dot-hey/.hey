@@ -7,10 +7,21 @@ export const CONTEXT = '# dotHey session context\nstatus: READY'
 export const STATUS = { status: 'READY', message: 'READY: Work as usual.', feature: { id: 'f006', name: 'claude-mod', stage: 'planned' }, ui: { toasts: true, promptLine: true } }
 export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] }
 
-type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any }
+// What Claude Code measures of a session with no answer yet.
+export const USAGE = { startedAt: 0, context: { window: 200000 }, rateLimits: [] }
 
-export function session(on, { surfaces = ['terminal'], fail = false, toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool }: Options = {}) {
+// <answers> are what bash hey <arguments> prints as JSON, and <hooks> what the
+// person's own hooks answer an event.
+type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[] }
+
+export function session(on, { surfaces = ['terminal'], fail = false, toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [] }: Options = {}) {
   const clock = mock.clock(on)
+  on('session.usage', () => ({ value: usage() }))
+  on('session.measure', ($, e) => ({ changed: e.changed }))
+  on('prompt.autocomplete', () => ({ suggestions }))
+  on('classic.Stop', () => hooks.Stop ?? {})
+  on('classic.PostToolUse', () => hooks.PostToolUse ?? {})
+  on('classic.InstructionsLoaded', () => ({}))
   on('session.start', () => ({ cwd: '/work' }))
   on('session.root', () => ({ value: '/work' }))
   on('session.surfaces', () => ({ value: surfaces }))
@@ -35,6 +46,8 @@ export function session(on, { surfaces = ['terminal'], fail = false, toasts = []
     }
     runs.push([...e.argv])
     if (typeof fail === 'function' ? fail() : fail) return { value: { exitCode: 1, stdout: '', stderr: 'boom' } }
+    const named = answers[e.argv.slice(2).join(' ')]
+    if (named) return { value: { exitCode: 0, stdout: JSON.stringify(named), stderr: '' } }
     const answer = e.argv.includes('events:rules') ? { core, plugins: [] }
       : e.argv.includes('hooks:run') ? { hookSpecificOutput: { additionalContext: CONTEXT } }
       : e.argv.includes('status:show') ? await status() : null
@@ -49,4 +62,4 @@ export const site = (component: string, props: Record<string, unknown>, requestI
 
 export const emit = ($, args: string) => $.tool.call({ tool: 'Bash', command: 'bash hey events:emit ' + args })
 
-export const toolUse = (tool: string, input: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ tool, input, isRunning: false, isErrored: false, isInterrupted: false, ...extra })
+export const toolUse = (tool: string, input: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ tool, input, output: 'ok', isRunning: false, isErrored: false, isInterrupted: false, ...extra })

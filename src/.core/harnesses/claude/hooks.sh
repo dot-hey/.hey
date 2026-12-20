@@ -8,52 +8,89 @@
 # are counted here, which is stricter, with room for its own wrapping. A long
 # answer comes in parts, one per hook (harness.json .hooks.parts).
 CLAUDE_HOOK_CAP=9600
+# What's read of an event, in the order run takes them.
+CLAUDE_HOOK_FIELDS=(.session_id .prompt .last_assistant_message .stop_hook_active .tool_name
+  .tool_input.command .tool_input.file_path .tool_input.notebook_path .tool_input.path .tool_input.url .tool_input.content
+  .tool_use_id .cwd .tool_input.run_in_background .background_tasks)
 
-hey::use framework.helpers.json framework.helpers.frontmatter core.harnesses.harness core.guarantees.dispatch
+hey::use framework.helpers.json framework.helpers.text framework.helpers.frontmatter core.harnesses.harness core.guarantees.dispatch
 
 core.harnesses.claude.hooks::run() {
-  local event="$1" input="$2" part="${3:-1}" neutral settings parts
+  local event="$1" input="$2" part="${3:-1}" neutral parts fields=()
   case "$event" in
     SessionStart) neutral=session ;;
     UserPromptSubmit) neutral=prompt ;;
     PreToolUse) neutral=tool ;;
+    PostToolUse | PostToolUseFailure) neutral=after ;;
     SubagentStart) neutral=agent ;;
+    ConfigChange) neutral=settings ;;
     Stop) neutral=stop ;;
     *) return 0 ;;
   esac
   core.guarantees.dispatch::reset
-  settings=$(core.harnesses.harness::data claude .hooks.file)
-  GUARANTEE_SETTINGS_FILE="$BASE/$settings"
+  GUARANTEE_SETTINGS_FILES=$(core.harnesses.harness::data claude '.hooks.styleSettings[]' | sed "s|^|$(framework.helpers.text::escape_replacement "$BASE/")|")
   parts=$(core.harnesses.harness::data claude ".hooks.parts.$event")
   [[ "$parts" =~ ^[1-9][0-9]*$ ]] || parts=1
   [ "$part" -le "$parts" ] || return 0
   GUARANTEE_CAPACITY=$((CLAUDE_HOOK_CAP * parts * 9 / 10))
-  if [ -z "$(framework.helpers.json::encoded "$input" .)" ]; then
+  if ! framework.helpers.json::values_to fields "$input" "${CLAUDE_HOOK_FIELDS[@]}"; then
     GUARANTEE_UNREADABLE=true
   else
-    GUARANTEE_SESSION=$(framework.helpers.json::values "$input" .session_id)
-    GUARANTEE_PROMPT=$(framework.helpers.json::values "$input" .prompt)
-    GUARANTEE_REPLY=$(framework.helpers.json::values "$input" .last_assistant_message)
-    [ "$(framework.helpers.json::values "$input" .stop_hook_active)" != true ] || GUARANTEE_CONTINUED=true
-    GUARANTEE_TOOL=$(framework.helpers.json::values "$input" .tool_name)
-    GUARANTEE_COMMAND=$(framework.helpers.json::values "$input" .tool_input.command)
-    GUARANTEE_PATHS=$(
-      framework.helpers.json::values "$input" .tool_input.file_path
-      framework.helpers.json::values "$input" .tool_input.notebook_path
-      framework.helpers.json::values "$input" .tool_input.path
-    )
-    GUARANTEE_URL=$(framework.helpers.json::values "$input" .tool_input.url)
-    GUARANTEE_CONTENT=$(framework.helpers.json::values "$input" .tool_input.content)
-    GUARANTEE_OLD=$(framework.helpers.json::values "$input" .tool_input.old_string)
-    GUARANTEE_NEW=$(framework.helpers.json::values "$input" .tool_input.new_string)
+    GUARANTEE_SESSION="${fields[0]}"
+    GUARANTEE_PROMPT="${fields[1]}"
+    GUARANTEE_REPLY="${fields[2]}"
+    [ "${fields[3]}" != true ] || GUARANTEE_CONTINUED=true
+    GUARANTEE_TOOL="${fields[4]}"
+    GUARANTEE_COMMAND="${fields[5]}"
+    GUARANTEE_PATHS=$(printf '%s\n' "${fields[@]:6:3}")
+    GUARANTEE_URL="${fields[9]}"
+    GUARANTEE_CONTENT="${fields[10]}"
+    GUARANTEE_CALL="${fields[11]}"
+    GUARANTEE_DIRECTORY="${fields[12]}"
+    [ "${fields[13]}" != true ] && [ "$GUARANTEE_TOOL" != Monitor ] || GUARANTEE_BACKGROUND=true
+    # Only a turn's end says what still runs in the background
+    case "$neutral:${fields[14]}" in stop: | "stop:[]") GUARANTEE_RUNNING=false ;; esac
+    [ "$neutral" != tool ] || core.harnesses.claude.hooks::call "$input"
   fi
-  core.harnesses.claude.hooks::style
+  # Only these answer by the reply format
+  case "$neutral" in session | agent | prompt | stop) core.harnesses.claude.hooks::style ;; esac
   core.guarantees.dispatch::run "$neutral"
+  [ "$neutral" != session ] || core.harnesses.claude.hooks::check_log
   if [ "$parts" -gt 1 ]; then
     GUARANTEE_CONTEXT=$(core.harnesses.claude.hooks::part "$GUARANTEE_CONTEXT" "$part")
     [ "$part" -eq 1 ] || GUARANTEE_WARNINGS=()
   fi
   core.harnesses.claude.hooks::answer "$event"
+}
+
+# Warns the person when the activity log is on and nothing records: link
+# registers its hooks, and didn't run since.
+core.harnesses.claude.hooks::check_log() {
+  local path
+  hey::use core.harnesses.capabilities.hooks
+  core.harnesses.capabilities.hooks::is_recording || return 0
+  path=$(core.harnesses.capabilities.hooks::file claude) || return 0
+  ! grep -qF -- "$HOOKS_RECORD_MARK" "$path" 2>/dev/null || return 0
+  GUARANTEE_WARNINGS+=("dotHey's activity log is on, but its hooks aren't registered, so part of the session isn't stored. Please run: bash hey link")
+}
+
+# What the guards and the watch need to know of a call about to run: its edits,
+# and whether its effects can be told beforehand (the tools in
+# .hooks.unwatched[] do only what their fields say).
+core.harnesses.claude.hooks::call() {
+  local input="$1" edits edit
+  core.harnesses.harness::data claude '.hooks.unwatched[]' | grep -xF -- "$GUARANTEE_TOOL" >/dev/null || GUARANTEE_WATCHED=true
+  case "$GUARANTEE_TOOL" in
+    Edit) edits=$(framework.helpers.json::encoded "$input" .tool_input) ;;
+    MultiEdit) edits=$(framework.helpers.json::encoded "$input" '.tool_input.edits[]') ;;
+    *) return 0 ;;
+  esac
+  while IFS= read -r edit; do
+    [ -n "$edit" ] || continue
+    GUARANTEE_OLD+=("$(framework.helpers.json::values "$edit" .old_string)")
+    GUARANTEE_NEW+=("$(framework.helpers.json::values "$edit" .new_string)")
+    GUARANTEE_ALL+=("$(framework.helpers.json::values "$edit" .replace_all)")
+  done <<< "$edits"
 }
 
 # The output style the project's settings select, into GUARANTEE_REPLIES_STYLE:
@@ -97,6 +134,11 @@ core.harnesses.claude.hooks::answer() {
     specific="\"permissionDecision\":\"deny\",\"permissionDecisionReason\":$(framework.helpers.json::string "$GUARANTEE_DENY")"
   elif [ -n "$GUARANTEE_CONTEXT" ]; then
     specific="\"additionalContext\":$(framework.helpers.json::string "$GUARANTEE_CONTEXT")"
+  fi
+  # Settings put back: the change that was wrong isn't applied
+  if [ "$event" = ConfigChange ]; then
+    [ -z "$GUARANTEE_NOTICE" ] || printf '{"decision":"block","reason":%s}\n' "$(framework.helpers.json::string "$GUARANTEE_NOTICE")"
+    return 0
   fi
   [ ${#GUARANTEE_WARNINGS[@]} -eq 0 ] || message=$(printf '%s\n' "${GUARANTEE_WARNINGS[@]}")
   [ -n "$specific$message" ] || return 0

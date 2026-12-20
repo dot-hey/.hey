@@ -1,22 +1,23 @@
 import { expect, test } from 'claude-code/testing'
 import core from './events.fixture.js'
 import { compile } from '../hooks/lib/events.js'
-import { layout, partsOf } from '../hooks/lib/steps.js'
+import { layout, partsOf, stateOf } from '../hooks/lib/steps.js'
 import { session, site, start, toolUse } from './session.ts'
 
 const compiled = compile({ core, plugins: [] })
 const entry = (id, tool, input, text = '', extra = {}) => ({ id, parts: partsOf(compiled, { tool, input, text, isRunning: false, isErrored: false, ...extra }, {}) })
 const bash = (id, command, text = '', extra = {}) => entry(id, 'Bash', { command }, text, extra)
 const read = (id, file) => entry(id, 'Read', { file_path: '/p/.hey/' + file })
-const stepOf = (one, mode) => layout([one], mode).get(one.id)
+const stepsOf = (one, mode) => layout([one], mode).get(one.id)
+const stepOf = (one, mode) => stepsOf(one, mode)[0] ?? null
 const failed = { isErrored: true }
 
 // Golden
 
 test('several calls of one step are a single step, on the first call', () => {
   const steps = layout([read('a', 'RULES.md'), read('b', 'SECURITY.md')], 'default')
-  expect(steps.get('a')).toMatchObject({ title: 'Grounding in project facts', items: ['RULES.md', 'SECURITY.md'] })
-  expect(steps.get('b')).toBeNull()
+  expect(steps.get('a')).toMatchObject([{ title: 'Grounding in project facts', items: ['RULES.md', 'SECURITY.md'] }])
+  expect(steps.get('b')).toEqual([])
 })
 
 test('each mode adds to the one before: the step, its items, its command', () => {
@@ -32,11 +33,21 @@ test('a record created is named in every mode, its path only in verbose', () => 
   expect(stepOf(created, 'verbose').details).toContain('.hey/Decisions/d004--single-use.md')
 })
 
-test('a test run ends with its counts, and its failures in verbose', () => {
-  expect(stepOf(bash('a', 'npm test', '42 passed, 0 failed'), 'focus')).toMatchObject({ title: 'Testing', outcome: { text: '42 passed · 0 failed', isError: false } })
-  const broken = bash('a', 'npm test', '✗ adds a user\n41 passed, 1 failed', failed)
-  expect(stepOf(broken, 'focus')).toMatchObject({ items: [], outcome: { text: '41 passed · 1 failed', isError: true } })
-  expect(stepOf(broken, 'verbose').items).toEqual(['adds a user'])
+test('a test run says whether it passed, and the results the agent tells join it', () => {
+  expect(stepOf(bash('a', 'npm test', '42 passed'), 'focus')).toMatchObject({ title: 'Testing', outcome: { text: 'Passed', isError: false } })
+  expect(stepOf(bash('a', 'npm test', 'x', failed), 'focus')).toMatchObject({ outcome: { text: 'Failed', isError: true } })
+  const steps = layout([bash('a', 'npm test | tail', 'x'), bash('b', 'bash hey events:emit hey.tests.run.failed passed=41 failed=1 text="adds a user"')], 'default')
+  expect(steps.get('a')).toMatchObject([{ title: 'Testing', outcome: { text: '41 passed · 1 failed', isError: true }, items: ['adds a user'] }])
+  expect(steps.get('b')).toEqual([])
+})
+
+test('a test run whose result nobody knows tells none', () => {
+  expect(stepOf(bash('a', 'npm test | tail', '42 passed'), 'focus')).toMatchObject({ title: 'Testing', outcome: null })
+})
+
+test('results told after other steps make a step of their own', () => {
+  const steps = layout([bash('a', 'npm test | tail', 'x'), read('b', 'RULES.md'), bash('c', 'bash hey events:emit hey.tests.run.passed passed=5 failed=0')], 'focus')
+  expect(steps.get('c')).toMatchObject([{ title: 'Testing', outcome: { text: '5 passed · 0 failed' } }])
 })
 
 test('other dotHey commands, and code changes a stage already says, show in verbose only', () => {
@@ -73,17 +84,17 @@ test('an ordinary call that fails says why, from default on', () => {
 test("a refused call shows the rule's meaning, its code in verbose", () => {
   const refused = entry('a', 'Read', { file_path: '/p/.git/HEAD' }, '', { ...failed, deny: 'HEY-G-GITDIR: Nothing reads or changes .git/.' })
   expect(stepOf(refused, 'focus')).toMatchObject({ title: 'Checking rules', outcome: { text: 'Nothing reads or changes .git/.', isError: true } })
-  expect(stepOf(refused, 'verbose').details).toEqual(['HEY-G-GITDIR · Read'])
+  expect(stepsOf(refused, 'verbose').at(-1).details).toEqual(['HEY-G-GITDIR · Read'])
 })
 
 test('a step draws as one line with its items and outcome under it, on every surface', async ($, on) => {
   session(on)
   await start($)
   for (const surface of ['terminal', 'vscode', 'desktop']) {
-    const row = await $.ui.mount(site('ToolUse', toolUse('Bash', { command: 'npm test' }, { output: { stdout: '3 passed, 0 failed' } }), surface, surface))
+    const row = await $.ui.mount(site('ToolUse', toolUse('Bash', { command: 'npm test' }, { output: { stdout: 'x' } }), surface, surface))
     expect(await row.find({ type: 'Text', text: '⏺' })).toBeDefined()
     expect(await row.find({ type: 'Text', text: 'Testing' })).toMatchObject({ props: { weight: 'semibold' } })
-    expect(await row.find({ type: 'Text', text: '3 passed · 0 failed' })).toBeDefined()
+    expect(await row.find({ type: 'Text', text: 'Passed' })).toBeDefined()
     expect((await row.find({ type: 'Box' })).props.borderStyle).toBeUndefined()
     await row.unmount()
   }
@@ -106,17 +117,68 @@ test('a failure shows its step where the step itself would not', () => {
 
 test('another step, or a reply that shows, starts a new step; hidden ones do not', () => {
   const reads = [read('a', 'RULES.md'), bash('b', 'bash hey link'), { breaksFrom: 'verbose' }, read('c', 'DESIGN.md')]
-  expect(layout(reads, 'default').get('c')).toBeNull()
-  expect(layout(reads, 'verbose').get('c')).toMatchObject({ items: ['DESIGN.md'] })
+  expect(layout(reads, 'default').get('c')).toEqual([])
+  expect(layout(reads, 'verbose').get('c')).toMatchObject([{ items: ['DESIGN.md'] }])
 })
 
 test('a note is an item of the step it follows', () => {
   const steps = layout([bash('a', 'npm test', 'ok'), bash('b', 'bash hey events:emit hey.work.note.added text="Wait for review"')], 'focus')
-  expect(steps.get('a').items).toEqual(['Wait for review'])
+  expect(steps.get('a')[0].items).toEqual(['Wait for review'])
 })
 
 test('every call makes a step in verbose, whatever its tool', () => {
   for (const tool of ['Read', 'Bash', 'WebSearch', 'Agent', 'TodoWrite', 'SomethingNew']) {
     expect(stepOf(entry('a', tool, {}), 'verbose').title).toBeTruthy()
   }
+})
+
+// Several commands in one call
+
+test('each command of a call shows its own step, in order', () => {
+  const call = bash('a', 'cat .hey/RULES.md; bash hey features:create "X"\nphp artisan test', '✓ Documented\n.hey/Features/f002--x.md\n{"tests":5,"passed":5}')
+  expect(stepsOf(call, 'focus').map((step) => step.title)).toEqual(['Grounding in project facts', 'Recording feature', 'Testing'])
+  expect(stepsOf(call, 'focus')[1].items).toEqual(['f002 x'])
+  expect(stepsOf(call, 'focus')[2].outcome).toMatchObject({ text: 'Passed', isError: false })
+})
+
+test("a step goes on over calls, from one's last to the next one's first", () => {
+  const steps = layout([bash('a', 'npm test; cat .hey/RULES.md'), bash('b', 'cat .hey/DESIGN.md')], 'default')
+  expect(steps.get('a')[1].items).toEqual(['RULES.md', 'DESIGN.md'])
+  expect(steps.get('b')).toEqual([])
+})
+
+test('what a call is for shows when none of its commands has a step', () => {
+  const call = entry('a', 'Bash', { command: 'ls; bash hey tasks:list', description: 'Look around' }, 'x')
+  expect(stepsOf(call, 'default').map((step) => step.title)).toEqual(['Look around'])
+  expect(stepsOf(entry('a', 'Bash', { command: 'ls; npm test', description: 'Look around' }), 'default').map((step) => step.title)).toEqual(['Testing'])
+})
+
+test('a failure nobody can place is told under what the call was for', () => {
+  const call = entry('a', 'Bash', { command: 'cat .hey/RULES.md; ls nope', description: 'Look around' }, 'ls: nope: No such file', failed)
+  const steps = stepsOf(call, 'default')
+  expect(steps.map((step) => step.title)).toEqual(['Grounding in project facts', 'Look around'])
+  expect(steps[0].outcome).toBeNull()
+  expect(steps[1].outcome).toMatchObject({ isError: true })
+})
+
+test('files changed through the shell show as the code they change', () => {
+  const output = { bashEditDiff: { changedFiles: ['/p/src/a.js'] } }
+  // What showed while it ran stays, so the change comes under it
+  expect(stepsOf(bash('a', 'python3 -', '', { output }), 'default')).toMatchObject([{ title: 'Running a command' }, { title: 'Changing code', items: ['/p/src/a.js'] }])
+  expect(stepsOf(bash('a', 'python3 -', '', { output }), 'focus').map((step) => step.title)).toEqual(['Changing code'])
+  expect(stepsOf(bash('a', 'python3 -', '', { output, hasStage: true }), 'focus')).toEqual([])
+})
+
+// A call's state
+
+test('a call is finished only once its output is there', () => {
+  const input = { command: 'ls' }
+  expect(stateOf({ input: {}, isRunning: false })).toBe('writing')
+  expect(stateOf({ input: [], isRunning: false })).toBe('writing')
+  expect(stateOf({ input, isRunning: false })).toBe('waiting')
+  expect(stateOf({ input, isRunning: true })).toBe('running')
+  expect(stateOf({ input: {}, isRunning: true })).toBe('running')
+  expect(stateOf({ input, isRunning: false, output: '' })).toBe('finished')
+  expect(stateOf({ input, isRunning: false, isErrored: true })).toBe('finished')
+  expect(stateOf({ input: {}, isRunning: false, isInterrupted: true })).toBe('finished')
 })

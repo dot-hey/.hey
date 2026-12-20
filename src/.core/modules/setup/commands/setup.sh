@@ -2,6 +2,7 @@
 
 DESCRIPTION="Set dotHey up for the project's harnesses."
 DOCS="getting-started/setup"
+WRITES_CORE=true
 
 hey::use framework.console.args framework.console.output framework.console.prompt framework.helpers.fs framework.helpers.json \
   framework.ui.checkbox framework.ui.select framework.ui.confirm framework.ui.spinner framework.ui.steps framework.ui.message \

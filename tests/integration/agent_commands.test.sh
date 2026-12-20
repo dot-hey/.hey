@@ -1,0 +1,142 @@
+# shellcheck shell=bash
+# The commands agents and dotHey's own interface run: never listed, so nobody
+# else has to know them (cli.test.sh checks the listing).
+
+# @tags f004 f006 f007
+
+set_up() {
+  project::new
+}
+
+# --- context:show, codes:explain
+
+test_context_show_prints_a_section_as_it_reads() {
+  hey context:show reporting
+  assert_succeeded
+  assert_contains "## Reporting" "$OUTPUT"
+  assert_not_contains "## Voice" "$OUTPUT"
+  assert_not_contains "<!-- session -->" "$OUTPUT"
+}
+
+test_context_show_lists_its_topics_and_refuses_others() {
+  hey context:show
+  assert_contains how-work-flows "$OUTPUT"
+  hey context:show nope
+  assert_status 4
+}
+
+test_codes_explain_reads_the_codes_table() {
+  hey codes:explain HEY-SETUP --json
+  assert_same HEY-SETUP "$(json .code "$OUTPUT")"
+  assert_contains hey-setup "$(json .next "$OUTPUT")"
+  hey codes:explain HEY-NOPE
+  assert_status 4
+}
+
+# --- status:show
+
+# @tag f008
+test_the_status_gives_the_projects_test_commands_as_a_list_whatever_they_are() {
+  project::new
+  hey status:show --json
+  assert_same '[]' "$(json .tests.commands "$OUTPUT")"
+  settings '"tests": {"commands": ["./check.sh"]}'
+  hey status:show --json
+  assert_same '["./check.sh"]' "$(json .tests.commands "$OUTPUT")"
+  settings '"tests": {"commands": "./check.sh"}'
+  hey status:show --json
+  assert_same '[]' "$(json .tests.commands "$OUTPUT")"
+}
+
+# The feature record <name>, with <plan> and <map> as its sections.
+feature_record() {
+  {
+    printf -- '---\nname: x\ndescription: x\n---\n\n## Description\n\nx\n\n## File Map\n\n%s\n' "${3:-None}"
+    [ -z "$2" ] || printf '\n## Implementation Plan\n\n%s\n' "$2"
+  } > "$DOTHEY/Features/$1.md"
+}
+
+test_the_status_comes_with_its_meaning() {
+  local explained
+  hey codes:explain HEY-SETUP --json
+  explained=$(json '"HEY-SETUP: " + .meaning + " " + .next' "$OUTPUT")
+  hey status:show --json
+  assert_same HEY-SETUP "$(json .status "$OUTPUT")"
+  assert_same "$explained" "$(json .message "$OUTPUT")"
+}
+
+test_the_feature_changed_last_is_shown_with_its_stage() {
+  hey status:show --json
+  assert_same '{"feature":null}' "$(json '{feature}' "$OUTPUT")"
+  printf 'x\n' > "$DOTHEY/Features/notes.md"
+  feature_record f001--documented "" ""
+  touch -t 202601010001 "$DOTHEY/Features/f001--documented.md"
+  hey status:show --json
+  assert_same '{"id":"f001","name":"documented","stage":"documented"}' "$(json .feature "$OUTPUT")"
+  feature_record f002--built "" "- **Owns:** src/"
+  touch -t 202601010002 "$DOTHEY/Features/f002--built.md"
+  hey status:show --json
+  assert_same '{"id":"f002","name":"built","stage":"built"}' "$(json .feature "$OUTPUT")"
+  feature_record f003--planned "1. Do it." ""
+  touch -t 202601010003 "$DOTHEY/Features/f003--planned.md"
+  hey status:show --json
+  assert_same '{"id":"f003","name":"planned","stage":"planned"}' "$(json .feature "$OUTPUT")"
+}
+
+test_a_record_name_is_escaped() {
+  feature_record 'f001--a"b' "" ""
+  hey status:show --json
+  assert_same 'a"b' "$(json .feature.name "$OUTPUT")"
+}
+
+test_the_interface_settings_are_off_until_turned_on_one_by_one() {
+  hey status:show --json
+  assert_same '[{"toasts":false,"promptLine":false},{"log":false}]' "$(json '[.ui, .metrics]' "$OUTPUT")"
+  settings '"ui": {"toasts": true}, "metrics": {"log": true}'
+  hey status:show --json
+  assert_same '[{"toasts":true,"promptLine":false},true]' "$(json '[.ui, .metrics.log]' "$OUTPUT")"
+}
+
+# --- events:rules, events:emit
+
+test_events_rules_gives_cores_and_each_plugins() {
+  local rules='{"rules": [{"id": "deploy", "on": "tool", "tool": "Bash", "field": "command", "pattern": "^deploy", "event": "deploy"}], "events": {"deploy": {"view": "line"}}}'
+  bare_plugin widgets '{"description": "d"}'
+  printf '%s\n' "$rules" > "$PROJECT/widgets/dothey/events.json"
+  add_plugin acme/widgets widgets
+  bare_plugin broken '{"description": "d"}'
+  printf '{ nope\n' > "$PROJECT/broken/dothey/events.json"
+  add_plugin acme/broken broken
+  hey events:rules --json
+  assert_succeeded
+  assert_same "$(jq -S . "$SOURCE_DIR/.core/events.json")" "$(json .core "$OUTPUT" | jq -S .)"
+  assert_same "[[\"acme/widgets\",$(jq -c . <<< "$rules")]]" "$(json '[.plugins[] | [.plugin, .events]]' "$OUTPUT")"
+}
+
+test_events_emit_prints_the_event_whole() {
+  hey events:emit hey.work.note.added "text=Waiting for review" stage=coding
+  assert_succeeded
+  assert_same '["hey.work.note.added","emit",{"text":"Waiting for review","stage":"coding"}]' "$(json '[.name, .source.kind, .payload]' "$OUTPUT")"
+  assert_same "$(jq -r .version "$SOURCE_DIR/.core/events.json")" "$(json .version "$OUTPUT")"
+  assert_matches '^hey-' "$(json .id "$OUTPUT")"
+}
+
+test_a_name_declared_with_a_wildcard_may_be_emitted() {
+  hey events:emit hey.skills.hey-xray.started skill=hey-xray
+  assert_same hey.skills.hey-xray.started "$(json .name "$OUTPUT")"
+}
+
+test_events_emit_refuses_what_is_not_declared_or_not_well_formed() {
+  local expected name payload
+  while IFS='|' read -r expected name payload; do
+    hey events:emit ${name:+"$name"} ${payload:+"$payload"}
+    assert_status "$expected" "$name $payload"
+    assert_empty "$OUTPUT"
+  done <<'CASES'
+4|hey.nothing.happened|
+2||
+2|hey.work;rm|
+2|evil.thing.done|
+2|hey.work.stage.started|coding
+CASES
+}

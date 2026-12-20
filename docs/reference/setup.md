@@ -67,3 +67,29 @@ Examples:
   bash hey setup:done context
   bash hey setup:done unsure:IDEAS.md split:CLAUDE.md
 ```
+
+## `setup:tests`
+
+Record the commands that run the project's tests.
+
+```text
+Records the commands that run this project's tests (tests.commands in
+.hey/hey.json), in place of those recorded before, so
+dotHey's interfaces know a test run when they see one. Without a command, it
+shows those recorded. The common test runners are known without it.
+
+Usage:
+  bash hey setup:tests [<command>...] [--json]
+
+Arguments:
+  <command>    What runs the tests, as it's typed, in quotes: only the part
+               that's the same each time, without files or filters.
+
+Options:
+  --json       Optional. Print {"commands": [...]}.
+  -h, --help   Show this help.
+
+Examples:
+  bash hey setup:tests "./check.sh" "docker compose exec app bin/verify"
+  bash hey setup:tests
+```

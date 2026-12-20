@@ -1,7 +1,7 @@
 ---
 title: bash hey plugins:*
 description: Every plugins command, with its usage, options, and examples.
-order: 8
+order: 9
 ---
 
 # bash hey plugins:*

@@ -4,18 +4,25 @@
 # harness adapter (harnesses/<id>/hooks.sh) turns into a neutral one. In,
 # the GUARANTEE_* fields the adapter fills (GUARANTEE_SESSION, the session's
 # id, when the harness gives one); out, GUARANTEE_CONTEXT (for the
-# model), GUARANTEE_DENY (a refusal's reason), and GUARANTEE_WARNINGS (for
-# the person). See d003.
+# model), GUARANTEE_DENY (a refusal's reason), GUARANTEE_NOTICE (what was put
+# back), and GUARANTEE_WARNINGS (for the person). See d003.
 
 # The guards on tool calls, in order, each "<file>:<setting>": coreIntegrity
 # is a guarantee and can't be switched off; the rest are default guards.
 GUARANTEE_GUARDS=(core-integrity:coreIntegrity git-dir:gitDir remote-exec:remoteExec http:http)
 GUARANTEE_FIXED_GUARDS=" coreIntegrity "
+GUARANTEE_SETTINGS=""
 
 core.guarantees.dispatch::reset() {
+  GUARANTEE_SETTINGS=""
   GUARANTEE_UNREADABLE=false
-  GUARANTEE_SETTINGS_FILE=""
+  GUARANTEE_SETTINGS_FILES=""
   GUARANTEE_SESSION=""
+  GUARANTEE_CALL=""
+  GUARANTEE_DIRECTORY=""
+  GUARANTEE_WATCHED=false
+  GUARANTEE_BACKGROUND=false
+  GUARANTEE_RUNNING=true
   GUARANTEE_REPLY=""
   GUARANTEE_CONTINUED=false
   GUARANTEE_REPLIES_STYLE=""
@@ -25,15 +32,18 @@ core.guarantees.dispatch::reset() {
   GUARANTEE_PATHS=""
   GUARANTEE_URL=""
   GUARANTEE_CONTENT=""
-  GUARANTEE_OLD=""
-  GUARANTEE_NEW=""
+  GUARANTEE_OLD=()
+  GUARANTEE_NEW=()
+  GUARANTEE_ALL=()
+  GUARANTEE_NOTICE=""
   GUARANTEE_CONTEXT=""
   GUARANTEE_DENY=""
   GUARANTEE_WARNINGS=()
 }
 
-# Runs the guarantees of the neutral <event>: session, agent, prompt, tool, or
-# stop.
+# Runs the guarantees of the neutral <event>: session, agent, prompt, tool
+# (about to run), after (it ran, or failed), settings (the harness's changed,
+# and aren't applied yet), or stop.
 core.guarantees.dispatch::run() {
   case "$1" in
     session | agent)
@@ -41,15 +51,34 @@ core.guarantees.dispatch::run() {
       core.guarantees.session::block "$1"
       ;;
     prompt)
-      hey::use core.guarantees.flags core.guarantees.replies
-      GUARANTEE_CONTEXT=$(core.guarantees.replies::pending; core.guarantees.flags::directives "$GUARANTEE_PROMPT")
+      hey::use core.guarantees.flags core.guarantees.replies core.guarantees.watch
+      core.guarantees.watch::settle session
+      GUARANTEE_CONTEXT=$(
+        [ -z "$GUARANTEE_NOTICE" ] || printf '%s\n' "$GUARANTEE_NOTICE"
+        core.guarantees.replies::pending
+        core.guarantees.flags::directives "$GUARANTEE_PROMPT"
+      )
       ;;
     stop)
-      hey::use core.guarantees.replies
+      hey::use core.guarantees.replies core.guarantees.watch
       core.guarantees.replies::check
+      core.guarantees.watch::settle session
+      ;;
+    after)
+      hey::use core.guarantees.watch
+      core.guarantees.watch::settle call
+      GUARANTEE_CONTEXT="$GUARANTEE_NOTICE"
+      ;;
+    settings)
+      hey::use core.guarantees.watch
+      core.guarantees.watch::settle none
       ;;
     tool)
       core.guarantees.dispatch::guard
+      if [ -z "$GUARANTEE_DENY" ] && $GUARANTEE_WATCHED; then
+        hey::use core.guarantees.watch
+        core.guarantees.watch::start || core.guarantees.dispatch::deny HEY-G-UNWATCHED || true
+      fi
       if [ -z "$GUARANTEE_DENY" ] && core.guarantees.dispatch::writes; then
         hey::use core.guarantees.session
         core.guarantees.session::first_change
@@ -66,14 +95,15 @@ core.guarantees.dispatch::run() {
 # call that can't be read is refused: guards fail closed.
 core.guarantees.dispatch::guard() {
   local entry file setting
-  if $GUARANTEE_UNREADABLE; then
+  hey::use core.guarantees.calls
+  if $GUARANTEE_UNREADABLE || ! core.guarantees.calls::read; then
     core.guarantees.dispatch::deny HEY-G-UNREADABLE || true
     return 0
   fi
   for entry in "${GUARANTEE_GUARDS[@]}"; do
     file="${entry%%:*}"
     setting="${entry#*:}"
-    if [[ "$GUARANTEE_FIXED_GUARDS" != *" $setting "* ]] && [ "$(hey::setting "guards.$setting" true 2>/dev/null)" = false ]; then
+    if [[ "$GUARANTEE_FIXED_GUARDS" != *" $setting "* ]] && core.guarantees.dispatch::is_off "$setting"; then
       continue
     fi
     hey::use "core.guarantees.guards.$file"
@@ -81,21 +111,41 @@ core.guarantees.dispatch::guard() {
   done
 }
 
-# <command> without quotes and backslashes, as a shell would mostly read it.
-core.guarantees.dispatch::unquoted() {
-  printf '%s' "$1" | tr -d "\"'\\\\"
+# Whether the person turned guard <setting> off in hey.json. The guards' part of
+# it is read once; a value kept in .env is asked the settings for.
+core.guarantees.dispatch::is_off() {
+  if [ -z "$GUARANTEE_SETTINGS" ]; then
+    hey::use framework.helpers.json
+    GUARANTEE_SETTINGS=$(framework.helpers.json::encoded "$(cat -- "$SETTINGS_FILE" 2>/dev/null)" .guards)
+    GUARANTEE_SETTINGS="${GUARANTEE_SETTINGS:-null}"
+  fi
+  case "$GUARANTEE_SETTINGS" in
+    *'"@env:'*) [ "$(hey::setting "guards.$1" true 2>/dev/null)" = false ] ;;
+    *) [[ "$GUARANTEE_SETTINGS" == *"\"$1\":false"* ]] ;;
+  esac
 }
 
-# Each path the call names, absolute (relative ones from the project).
-core.guarantees.dispatch::paths() {
-  local path
-  while IFS= read -r path; do
-    [ -n "$path" ] || continue
-    case "$path" in
-      /*) printf '%s\n' "$path" ;;
-      *) printf '%s\n' "$BASE/${path#./}" ;;
-    esac
-  done <<< "$GUARANTEE_PATHS"
+# <text>, a file's content, as the call would leave it: a Write's content, or
+# every edit in turn, in its first place or in all of them.
+core.guarantees.dispatch::after() {
+  local text="$1" index old rest
+  if [ "$GUARANTEE_TOOL" = Write ]; then
+    printf '%s' "$GUARANTEE_CONTENT"
+    return 0
+  fi
+  for ((index = 0; index < ${#GUARANTEE_OLD[@]}; index++)); do
+    old="${GUARANTEE_OLD[index]}"
+    [ -n "$old" ] || { text="${GUARANTEE_NEW[index]}$text"; continue; }
+    rest="$text"
+    text=""
+    while [[ "$rest" == *"$old"* ]]; do
+      text="$text${rest%%"$old"*}${GUARANTEE_NEW[index]}"
+      rest="${rest#*"$old"}"
+      [ "${GUARANTEE_ALL[index]}" = true ] || break
+    done
+    text="$text$rest"
+  done
+  printf '%s' "$text"
 }
 
 # The path of this session's <kind> mark in the system's temp directory,

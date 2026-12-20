@@ -39,8 +39,8 @@ test('tests, failures, docs and the report follow coding', () => {
 
 test('the declared listener gives steps, toasts and refreshes', () => {
   expect(tool(initial(), 'Bash', { command: 'bash hey decisions:impact x' }).effects).toContainEqual({ type: 'step', text: 'checking decisions' })
-  const created = after(initial(), 'Bash', { command: 'bash hey decisions:create X' }, {}, '{"path":".hey/Decisions/d004--x.md"}').effects
-  expect(created).toContainEqual({ type: 'toast', text: 'dotHey: decision created' })
+  const created = after(initial(), 'Bash', { command: 'bash hey features:create X' }, {}, '{"path":".hey/Features/f004--x.md"}').effects
+  expect(created).toContainEqual({ type: 'toast', text: 'dotHey: feature created' })
   expect(created).toContainEqual({ type: 'refresh' })
 })
 

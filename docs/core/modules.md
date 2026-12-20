@@ -130,7 +130,9 @@ Its commands support agents and interfaces, and are not listed in the general he
 `modules/metrics/` stores the [activity log](../concepts/guarantees.md#activity-log): everything a harness reports, unfiltered, as the source of dotHey's metrics.
 
 - **Harness data:** the recorded events, and the location of the session and the transcripts in their input, are declared under `hooks.record` in the harness's `harness.json`.
-- **Commands:** `metrics:record` stores one event, and the harness's hooks run it. `metrics:append` stores the events that dotHey's mod receives. They are not listed in the general help.
+- **Commands:** `metrics:record` stores one event, and the harness's hooks run it. `metrics:append` stores the events that dotHey's mod receives. They are not listed in the general help. [`metrics:show`](../reference/metrics.md) presents the numbers of a stored session.
+- **Requests to the model:** each one repeats the whole conversation, so `engine.jsonl` stores only what is new. A `body` with the fields `continues`, `start`, `end`, and `text` consists of the first `start` characters of the body of call `continues`, followed by `text`, and then its last `end` characters.
+- **Reading the log:** `report.sh` treats the log as untrusted data. A value that the log doesn't contain is reported as missing, never as zero.
 
 ## TUI
 

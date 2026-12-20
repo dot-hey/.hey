@@ -1,30 +1,75 @@
-// What a reply is made of, and which reply a tool call follows: a turn's
-// first one (its opening) or a later one (narration). Pure: state in, state
-// out. Replies are drawn again and again, so each counts only the first time
-// it's seen.
+// What a reply is made of, and what follows it: a tool call makes it the turn's
+// opening (its first one) or narration, the end of the model's answer makes it
+// the answer. Pure: state in, state out.
+//
+// The stream of a request says it first, as the piece after a reply's text: the
+// n-th text of a turn's requests is the n-th reply that arrives, whichever of
+// the two comes first. Where there's no stream to follow, the first tool call
+// after a reply was drawn says it.
 
 import { derive } from './events.js'
 
-// The state as a turn starts, the replies already seen kept.
-export const turnStarted = (replies) => ({ seen: replies?.seen || new Set(), pending: [], hasOpening: false })
+const ANSWER = 'answer'
+const CALLS_A_TOOL = 'tool_use'
 
-// The state after reply <id> is drawn; it's one to follow only when it's new
-// and drawn while Claude works.
+// The state as a turn starts, the replies already seen kept. <blocks> is what
+// each text of the stream turned out to be, empty until it's known, and
+// <arrivals> the replies in order.
+export const turnStarted = (replies) => ({ seen: replies?.seen || new Set(), pending: [], hasOpening: false, isStreamed: false, blocks: [], arrivals: [], request: 0, text: '' })
+
+const told = (replies, ids = [], isFollowed = false) => ({ replies, ids, isFollowed, kind: ids.length ? replies.blocks[replies.arrivals.indexOf(ids[0])] : '' })
+
+// The state after a <piece> of the stream, as { replies, kind, ids,
+// isFollowed }: the replies a tool call now follows, if they have arrived, and
+// whether one follows any.
+export function streamed(replies, piece) {
+  const next = { ...replies, isStreamed: true }
+  if (piece.kind === 'text') {
+    const text = next.request + ':' + piece.index
+    if (!String(piece.text ?? '').trim() || text === next.text) return told(next)
+    return told({ ...next, text, blocks: [...next.blocks, ''] })
+  }
+  if (piece.kind === 'stop') {
+    const isOver = piece.stopReason !== CALLS_A_TOOL
+    return told({ ...next, request: next.request + 1, blocks: isOver ? next.blocks.map((block) => block || ANSWER) : next.blocks })
+  }
+  if (piece.kind !== 'tool' || next.blocks.every(Boolean)) return told(next)
+  const kind = next.hasOpening ? 'narration' : 'opening'
+  const ids = next.arrivals.filter((_, index) => next.blocks[index] === '')
+  return told({ ...next, hasOpening: true, blocks: next.blocks.map((block) => block || kind) }, ids, true)
+}
+
+// The state after reply <id> joins the conversation, as streamed gives it.
+export function arrived(replies, id) {
+  if (!id || replies.arrivals.includes(id)) return told(replies)
+  const next = { ...replies, isStreamed: true, seen: new Set([...replies.seen, id]), arrivals: [...replies.arrivals, id] }
+  const kind = next.blocks[next.arrivals.length - 1]
+  return told(next, kind && kind !== ANSWER ? [id] : [])
+}
+
+// The state after reply <id> is drawn. With no stream, it's one to follow only
+// when it's new and drawn while Claude works: replies are drawn again and
+// again, so each counts only the first time it's seen.
 export function drawn(replies, id, isWorking) {
-  if (!id || replies.seen.has(id)) return replies
+  if (!id || replies.isStreamed || replies.seen.has(id)) return replies
   return { ...replies, seen: new Set([...replies.seen, id]), pending: isWorking ? [...replies.pending, id] : replies.pending }
 }
 
-// The replies a tool call follows, as { replies, kind, ids }: kind is opening,
-// narration, or empty when no new reply came before the call.
+// The replies a tool call follows with no stream, as { replies, kind, ids }:
+// kind is opening, narration, or empty when no new reply came before the call.
 export function followed(replies) {
-  if (!replies.pending.length) return { replies, kind: '', ids: [] }
+  if (replies.isStreamed || !replies.pending.length) return { replies, kind: '', ids: [] }
   return { replies: { ...replies, pending: [], hasOpening: true }, kind: replies.hasOpening ? 'narration' : 'opening', ids: replies.pending }
 }
 
 // Whether reply <id> may still turn out to be narration: it comes after the
-// turn's opening, and neither a tool call nor the turn's end has followed it.
-export const isUndecided = (replies, id) => replies.hasOpening && replies.pending.includes(id)
+// turn's opening, and nothing has said yet what follows it.
+export function isUndecided(replies, id) {
+  if (!replies.hasOpening) return false
+  if (!replies.isStreamed) return replies.pending.includes(id)
+  const index = replies.arrivals.indexOf(id)
+  return index >= 0 && !replies.blocks[index]
+}
 
 // A reply's text as { events, rest }: the events its lines are (a skill's
 // banner), and the text without those lines.

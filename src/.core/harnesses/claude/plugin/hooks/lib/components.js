@@ -6,6 +6,7 @@ import { CARD, ICONS, PANEL, ROLES, SPINNER } from './theme.js'
 import { indexOf } from '../listeners/progress.js'
 import { linkPieces } from './report.js'
 import { clip } from './format.js'
+import { spentText } from './usage.js'
 
 // The most characters of one line of a step, and the most items it lists
 // before it counts the rest.
@@ -101,14 +102,16 @@ function cardRow(el, label, value, role = 'text') {
 }
 
 // The card that reports finished work (lib/report.js): the outcome and its
-// state, the rows that apply, and the heads-ups; the rest goes under it.
-export function reportCard(el, report, columns = 0) {
+// state, the rows that apply, with the mod's own after them (<facts>, { label,
+// value } too), and the heads-ups; the rest goes under it.
+export function reportCard(el, report, columns = 0, facts = []) {
   const width = Math.max(LABEL_WIDTH * 2, Math.min(CARD_WIDTH, (columns || CARD_WIDTH) - CARD_FRAME))
   const rule = () => span(el, 'muted', '─'.repeat(width - CARD_FRAME), { wrap: 'truncate-end' })
   const title = 'Report' + (report.title ? ' · ' + report.title : '')
   const state = (report.hasFailed ? ICONS.error + ' ' : '') + report.state
   const children = [el.Box({ flexDirection: 'row', justifyContent: 'space-between', columnGap: 2, children: [span(el, 'title', title), span(el, report.hasFailed ? 'error' : 'title', state)] })]
-  if (report.rows.length) children.push(rule(), ...report.rows.map((row) => cardRow(el, row.label, row.value)))
+  const rows = [...report.rows, ...facts]
+  if (rows.length) children.push(rule(), ...rows.map((row) => cardRow(el, row.label, row.value)))
   if (report.headsUp.length) {
     const isList = report.headsUp.length > 1
     children.push(rule(), ...report.headsUp.map((text, index) => cardRow(el, index ? '' : HEADS_UP, isList ? index + 1 + '. ' + text : text)))
@@ -119,20 +122,19 @@ export function reportCard(el, report, columns = 0) {
 }
 
 // The stages as a vertical stepper: done, current (spinning while Claude
-// works), and still to come.
-export function stepper(el, stages, state, { isWorking = false, frame = 0 } = {}) {
+// works), and still to come; under each, what it <spent> (lib/usage.js).
+export function stepper(el, stages, state, { isWorking = false, frame = 0, spent = new Map() } = {}) {
   const current = indexOf(stages, state.current)
-  return el.Box({
-    flexDirection: 'column',
-    children: stages.map((stage, index) => {
-      if (index === current) {
-        const bullet = isWorking && stage.id !== 'done' ? spin(frame) : ICONS.current
-        return line(el, [span(el, stage.id === 'done' ? 'success' : 'next', bullet), span(el, 'title', stage.label)])
-      }
-      if (state.reached.includes(stage.id) || (current >= 0 && index < current)) return line(el, [span(el, 'success', ICONS.done), span(el, 'secondary', stage.label)])
-      return line(el, [span(el, 'muted', ICONS.pending), span(el, 'muted', stage.label)])
-    }),
-  })
+  const row = (stage, index) => {
+    if (index === current) {
+      const bullet = isWorking && stage.id !== 'done' ? spin(frame) : ICONS.current
+      return line(el, [span(el, stage.id === 'done' ? 'success' : 'next', bullet), span(el, 'title', stage.label)])
+    }
+    if (state.reached.includes(stage.id) || (current >= 0 && index < current)) return line(el, [span(el, 'success', ICONS.done), span(el, 'secondary', stage.label)])
+    return line(el, [span(el, 'muted', ICONS.pending), span(el, 'muted', stage.label)])
+  }
+  const numbers = (stage) => (spent.has(stage.id) ? [line(el, [span(el, 'muted', spentText(spent.get(stage.id)))], { paddingLeft: 2 })] : [])
+  return el.Box({ flexDirection: 'column', children: stages.flatMap((stage, index) => [row(stage, index), ...numbers(stage)]) })
 }
 
 // A progress bar of <width> cells for <done> of <total>.
@@ -141,12 +143,18 @@ export function bar(el, done, total, width = 16) {
   return line(el, [span(el, 'next', '━'.repeat(filled)), span(el, 'muted', '─'.repeat(width - filled))], { columnGap: 0 })
 }
 
-// The status panel: the feature, the bar, and the stepper.
+// The status panel: the feature, the bar, the stepper with what each stage
+// <spent> and their <total>, the session's <measures> ([label, value] lines),
+// and its <notices> ({ role, icon, text }).
 export function statusPanel(el, stages, state, status, options = {}) {
   const children = [line(el, [span(el, 'brand', ICONS.brand + ' dotHey'), span(el, 'heading', 'Status'), status?.status ? span(el, status.status === 'READY' ? 'success' : 'warning', status.status) : null])]
   if (status?.feature) children.push(line(el, [span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name)]))
   children.push(bar(el, indexOf(stages, state.current) + 1, stages.length))
   children.push(state.current ? stepper(el, stages, state, options) : span(el, 'muted', 'Nothing in progress yet.'))
+  const { spent, total, measures = [], notices = [] } = options
+  if (spent?.size) children.push(line(el, [span(el, 'title', 'Total'), span(el, 'text', spentText(total))]))
+  if (measures.length) children.push(el.Box({ flexDirection: 'column', children: measures.map(([label, value]) => line(el, [span(el, 'title', label), span(el, 'text', value)])) }))
+  if (notices.length) children.push(el.Box({ flexDirection: 'column', children: notices.map(({ role, icon, text }) => line(el, [span(el, role, icon), span(el, 'text', text)])) }))
   return el.Box({ ...PANEL, flexDirection: 'column', rowGap: 1, children })
 }
 

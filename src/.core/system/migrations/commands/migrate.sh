@@ -2,6 +2,7 @@
 
 DESCRIPTION="Upgrade dotHey's own files to this version's format."
 DOCS="maintenance/migrations"
+WRITES_CORE=true
 
 hey::use framework.console.args framework.console.output framework.console.prompt framework.helpers.json framework.helpers.text
 

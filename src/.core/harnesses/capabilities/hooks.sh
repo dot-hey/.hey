@@ -4,7 +4,9 @@
 # event, each running bash hey hooks:run (d003). Merged with what the file
 # holds, never replacing it; dotHey's entries are the groups whose command
 # runs hooks:run, so nothing records them. Data: .hooks {file, command (with
-# {event}), events[], blocking[] (the events whose hook fails closed), parts
+# {event}), commands {<event>: <command>} (an event that runs another),
+# events[], unwatched[] (the tools that do only what their fields say),
+# blocking[] (the events whose hook fails closed), parts
 # {<event>: <n>} (an event whose answer comes in <n> hooks, each run with
 # --part, for a harness that caps one hook's answer), record {command,
 # events[], session, transcripts[], copyOn[], waitFor[]} (the activity log's
@@ -27,7 +29,8 @@ core.harnesses.capabilities.hooks::file() {
 # dotHey's matcher group for <id>'s <event>, compact JSON.
 core.harnesses.capabilities.hooks::entry() {
   local id="$1" event="$2" command failure="" parts part=1 hooks="" suffix=""
-  command=$(core.harnesses.harness::data "$id" .hooks.command)
+  command=$(core.harnesses.harness::data "$id" ".hooks.commands.$event")
+  [ -n "$command" ] || command=$(core.harnesses.harness::data "$id" .hooks.command)
   command="${command//\{event\}/$event}"
   core.harnesses.harness::data "$id" '.hooks.blocking[]' | grep -qxF -- "$event" && failure=',"onFailure":"block"'
   parts=$(core.harnesses.harness::data "$id" ".hooks.parts.$event")

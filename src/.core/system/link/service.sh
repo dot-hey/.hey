@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-hey::use framework.helpers.date framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.harnesses.transform core.harnesses.harness core.harnesses.capabilities.hooks
+hey::use framework.helpers.date framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.harnesses.transform core.harnesses.harness core.harnesses.capabilities.hooks core.harnesses.capabilities.permissions
 
 LINK_SEPARATOR="->"
 LINK_TREE_SUFFIX="/*"
@@ -67,7 +67,8 @@ LINK_HELD=" "
 LINK_EDITS=()
 # Set to plan one plugin's links only (plugins:link, plugins:unlink): its
 # waiting links as if active (LINK_ONLY_MODE=link), or its active links taken
-# back (unlink); nothing else is planned or pruned.
+# back (unlink); nothing else is changed or pruned. The other active links
+# only keep the destinations they have (is_claim).
 LINK_ONLY_GROUP=""
 LINK_ONLY_MODE=""
 
@@ -300,7 +301,9 @@ core.system.link.service::prepare_map() {
         link:"$LINK_ONLY_GROUP") group="+$LINK_ONLY_GROUP" ;;
         unlink:"+$LINK_ONLY_GROUP") kind=skip ;;
         # The user's skips hold for a plugin's links too.
-        link:.) [ "$kind" = skip ] || continue ;;
+        link:.) [ "$kind" != append ] || continue ;;
+        # What another plugin links already stays its own.
+        link:+*) [ "$kind" = link ] && [ "$group" != "+$LINK_ONLY_GROUP" ] || continue ;;
         *) continue ;;
       esac
       kept="$kept$group$LINK_TAB$kind$LINK_TAB$origin$LINK_TAB$destination"$'\n'
@@ -587,7 +590,10 @@ core.system.link.service::load_denied() {
 core.system.link.service::mappings() {
   local group origin destination entry
   while IFS="$LINK_TAB" read -r group _ origin destination; do
-    ! core.system.link.service::is_denied "$group" link "$origin" "$destination" || { printf '?\t%s\n' "$LINK_DENIAL"; continue; }
+    if core.system.link.service::is_denied "$group" link "$origin" "$destination"; then
+      core.system.link.service::is_claim "$group" || printf '?\t%s\n' "$LINK_DENIAL"
+      continue
+    fi
     while IFS= read -r entry; do
       printf '%s\t%s\n' "$group" "$entry"
     done < <(core.system.link.service::map_link "$origin" "$destination")
@@ -857,13 +863,15 @@ core.system.link.service::append_destination() {
   printf -v "$target" '%s' "$physical"
 }
 
-# The file an append origin names, into the variable named $2.
+# The file an append origin names, into the variable named $2. Its content is
+# copied, so where its links lead must be inside dotHey too.
 core.system.link.service::append_origin() {
-  local origin="$1" target="$2" link_origin
+  local origin="$1" target="$2" link_origin physical
   core.system.link.service::shortcut_path "$origin" && ! framework.helpers.fs::is_contents_pattern "$LINK_SHORTCUT" \
     && guards::stays_inside "$LINK_SHORTCUT" \
     && core.system.link.service::resolve_under "$LINK_SHORTCUT" "$DOTHEY_ROOT" link_origin \
-    && guards::link_origin "$link_origin" && [ -f "$link_origin" ] || return 1
+    && framework.helpers.fs::resolve_to physical "$link_origin" \
+    && guards::link_origin "$physical" && [ -f "$physical" ] || return 1
   printf -v "$target" '%s' "$link_origin"
 }
 
@@ -937,12 +945,42 @@ core.system.link.service::plan_append() {
   core.system.link.service::add_append "$absolute" "$path" "$destination" "$label" "$action"
 }
 
+# Whether another row still appends to <destination> under the label of
+# <skipped>, an origin skipped there: the region is then that row's.
+core.system.link.service::is_append_wanted() {
+  local skipped="$1" destination label group origin place
+  destination=$(core.system.link.service::destination_path "$2")
+  label=$(core.system.link.service::append_label "$skipped")
+  while IFS="$LINK_TAB" read -r group _ origin place; do
+    [ "$(core.system.link.service::destination_path "$place")" = "$destination" ] \
+      && [ "$(core.system.link.service::append_label "$origin")" = "$label" ] \
+      && ! core.system.link.service::is_append_skipped "$origin" "$destination" \
+      && ! core.system.link.service::is_denied "$group" append "$origin" "$place" && return 0
+  done < <(core.system.link.service::rows append)
+  return 1
+}
+
+# Whether a skip row covers <origin> at <destination> (a project path): its
+# own origin, or a folder holding it.
+core.system.link.service::is_append_skipped() {
+  local path="$1" destination="$2" origin place skipped
+  ! core.system.link.service::shortcut_path "$path" || path="$LINK_SHORTCUT"
+  while IFS="$LINK_TAB" read -r _ _ origin place; do
+    [ "$(core.system.link.service::destination_path "$place")" = "$destination" ] || continue
+    skipped="$origin"
+    ! core.system.link.service::shortcut_path "$origin" || skipped="$LINK_SHORTCUT"
+    ! framework.helpers.fs::is_inside "$path" "${skipped%"$LINK_TREE_SUFFIX"}" || return 0
+  done < <(core.system.link.service::rows skip)
+  return 1
+}
+
 # Every append, removals first so they win, then what removed plugins
 # appended, then dotHey's sections no row wants in the files harnesses read.
 core.system.link.service::plan_appends() {
   local group origin destination
   while IFS="$LINK_TAB" read -r _ _ origin destination; do
-    core.system.link.service::plan_append "$origin" "$destination" true
+    core.system.link.service::is_append_wanted "$origin" "$destination" \
+      || core.system.link.service::plan_append "$origin" "$destination" true
   done < <(core.system.link.service::rows skip)
   while IFS="$LINK_TAB" read -r group _ origin destination; do
     ! core.system.link.service::is_denied "$group" append "$origin" "$destination" || { LINK_NOTICES+=("$LINK_DENIAL"); continue; }
@@ -1028,6 +1066,45 @@ core.system.link.service::plan_pruning() {
   done < <(core.system.link.service::swept_directories "$scope")
 }
 
+# Whether <group>'s links are only there to keep their destinations, while
+# one plugin's are linked.
+core.system.link.service::is_claim() {
+  [ "$LINK_ONLY_MODE" = link ] && [ "$1" != "+$LINK_ONLY_GROUP" ]
+}
+
+# Plans <entry> for its destinations alone: nothing is built, and what's wrong
+# with it is for bash hey link to say.
+core.system.link.service::plan_claim() {
+  local errors=(${LINK_ERRORS[@]+"${LINK_ERRORS[@]}"}) notices=(${LINK_NOTICES[@]+"${LINK_NOTICES[@]}"})
+  local failures="$LINK_FAILURES" overridable="$LINK_OVERRIDABLE" preview="$LINK_PREVIEW"
+  LINK_PREVIEW=true
+  core.system.link.service::plan_transformed "$1" false
+  LINK_PREVIEW="$preview"
+  LINK_ERRORS=(${errors[@]+"${errors[@]}"})
+  LINK_NOTICES=(${notices[@]+"${notices[@]}"})
+  LINK_FAILURES="$failures"
+  LINK_OVERRIDABLE="$overridable"
+}
+
+# Drops the claims from the plan, once the plugin's links are planned.
+core.system.link.service::drop_claims() {
+  local index groups=() origins=() destinations=() labels=() actions=()
+  [ "$LINK_ONLY_MODE" = link ] || return 0
+  for index in ${LINK_GROUPS[@]+"${!LINK_GROUPS[@]}"}; do
+    ! core.system.link.service::is_claim "${LINK_GROUPS[$index]}" || continue
+    groups+=("${LINK_GROUPS[$index]}")
+    origins+=("${LINK_ORIGINS[$index]}")
+    destinations+=("${LINK_DESTINATIONS[$index]}")
+    labels+=("${LINK_LABELS[$index]}")
+    actions+=("${LINK_ACTIONS[$index]}")
+  done
+  LINK_GROUPS=(${groups[@]+"${groups[@]}"})
+  LINK_ORIGINS=(${origins[@]+"${origins[@]}"})
+  LINK_DESTINATIONS=(${destinations[@]+"${destinations[@]}"})
+  LINK_LABELS=(${labels[@]+"${labels[@]}"})
+  LINK_ACTIONS=(${actions[@]+"${actions[@]}"})
+}
+
 core.system.link.service::plan() {
   local override="$1" refresh="${2-}" entry
   core.system.link.service::prepare_map "$refresh"
@@ -1040,11 +1117,18 @@ core.system.link.service::plan() {
   while IFS="$LINK_TAB" read -r LINK_GROUP entry; do
     [ "$LINK_GROUP" != "?" ] || { LINK_NOTICES+=("$entry"); continue; }
     case "$entry" in
-      '!'*) core.system.link.service::fail "${entry#!}" ;;
-      *) core.system.link.service::plan_transformed "$entry" "$override" ;;
+      '!'*) core.system.link.service::is_claim "$LINK_GROUP" || core.system.link.service::fail "${entry#!}" ;;
+      *)
+        if core.system.link.service::is_claim "$LINK_GROUP"; then
+          core.system.link.service::plan_claim "$entry"
+        else
+          core.system.link.service::plan_transformed "$entry" "$override"
+        fi
+        ;;
     esac
   done < <(core.system.link.service::mappings)
   LINK_GROUP=""
+  core.system.link.service::drop_claims
   if [ -z "$LINK_ONLY_GROUP" ]; then
     $LINK_PREVIEW || core.harnesses.transform::clean || core.system.link.service::fail "Couldn't remove the agents no link uses any more from $DOTHEY_NAME/$TRANSFORM_BUILD_DIR/."
     core.system.link.service::plan_pruning all
@@ -1053,11 +1137,12 @@ core.system.link.service::plan() {
   [ -n "$LINK_ONLY_GROUP" ] || core.system.link.service::plan_hooks
 }
 
-# dotHey's hook entries in the settings of every harness that declares hooks:
-# in for the harnesses setup chose, out for the rest. A settings file that
-# isn't JSON is left as it is, with a notice.
+# dotHey's hook entries, and the allow rules for its own commands, in the
+# settings of every harness that declares hooks: in for the harnesses setup
+# chose, out for the rest. A settings file that isn't JSON is left as it is,
+# and so are permissions of another shape, with a notice.
 core.system.link.service::plan_hooks() {
-  local chosen id path document merged mode
+  local chosen id path document merged allowed mode
   chosen=$(hey::state setup.harnesses "[]" 2>/dev/null) || chosen="[]"
   chosen=" $(framework.helpers.json::values "$chosen" '.[]' | tr '\n' ' ')"
   while IFS= read -r id; do
@@ -1073,6 +1158,11 @@ core.system.link.service::plan_hooks() {
     if ! merged=$(core.harnesses.capabilities.hooks::merge "$id" "$document" "$mode"); then
       LINK_NOTICES+=("Left $(hey::relative "$path") as it is: it isn't valid JSON, so dotHey's hooks couldn't be $([ "$mode" = on ] && printf added || printf 'taken out'). Please fix it and run bash hey link.")
       continue
+    fi
+    if allowed=$(core.harnesses.capabilities.permissions::merge "$id" "$merged" "$mode"); then
+      merged="$allowed"
+    else
+      LINK_NOTICES+=("Left the permissions in $(hey::relative "$path") as they are: they aren't written as the harness reads them, so dotHey's own commands will ask before they run.")
     fi
     [ "$(framework.helpers.json::encoded "$merged" .)" != "$(framework.helpers.json::encoded "$document" .)" ] || continue
     LINK_HOOK_PATHS+=("$path")

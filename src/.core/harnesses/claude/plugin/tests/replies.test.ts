@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { drawn, followed, isUndecided, turnStarted } from '../hooks/lib/replies.js'
+import { arrived, drawn, followed, isUndecided, streamed, turnStarted } from '../hooks/lib/replies.js'
 
 // Golden
 
@@ -30,4 +30,48 @@ test('a tool call with no new reply before it follows nothing', () => {
 test('a reply drawn outside a turn, then again in one, is never the one followed', () => {
   const idle = drawn(turnStarted(), 'old', false)
   expect(followed(drawn(turnStarted(idle), 'old', true)).kind).toBe('')
+})
+
+// The stream
+
+const text = (index: number, of = 'x') => ({ kind: 'text', index, text: of })
+const tool = { kind: 'tool', index: 9, name: 'Bash' }
+const stop = (stopReason: string) => ({ kind: 'stop', stopReason })
+// What a turn's pieces and replies (their ids) come to: each verdict as it's given.
+const play = (...events) => {
+  const told: string[] = []
+  let replies = turnStarted()
+  for (const one of events) {
+    const next = typeof one === 'string' ? arrived(replies, one) : streamed(replies, one)
+    replies = next.replies
+    if (next.kind) told.push(next.kind + ' ' + next.ids.join(','))
+  }
+  return { replies, told }
+}
+
+test('the piece after a reply settles it, whichever of the two comes first', () => {
+  expect(play(text(0), 'm1', tool, text(1), 'm2', tool).told).toEqual(['opening m1', 'narration m2'])
+  expect(play(text(0), tool, 'm1', text(1), tool, 'm2').told).toEqual(['opening m1', 'narration m2'])
+})
+
+test('the answer is settled by its end, before the turn is over', () => {
+  const before = play(text(0), 'm1', tool, stop('tool_use'), text(0), 'm2')
+  expect(isUndecided(before.replies, 'm2')).toBe(true)
+  expect(isUndecided(streamed(before.replies, stop('end_turn')).replies, 'm2')).toBe(false)
+  expect(isUndecided(play(text(0), tool, stop('tool_use'), text(0), stop('end_turn'), 'm1', 'm2').replies, 'm2')).toBe(false)
+})
+
+test('many pieces of one text are one reply; a blank text is none', () => {
+  expect(play(text(0, 'a'), text(0, 'b'), text(1, '\n'), 'm1', tool, text(2), 'm2', tool).told).toEqual(['opening m1', 'narration m2'])
+})
+
+test('a request that stops for a tool settles nothing as the answer', () => {
+  expect(isUndecided(play(text(0), 'm1', tool, stop('tool_use'), text(0), 'm2', stop('tool_use')).replies, 'm2')).toBe(true)
+})
+
+test('while the stream speaks, a tool call or a drawing settles nothing again', () => {
+  const { replies } = play(text(0), 'm1', tool)
+  expect(followed(replies).kind).toBe('')
+  expect(followed(drawn(replies, 'old', true)).kind).toBe('')
+  expect(isUndecided(drawn(replies, 'old', true), 'old')).toBe(false)
 })

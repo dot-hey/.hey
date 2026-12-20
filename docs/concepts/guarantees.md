@@ -18,6 +18,7 @@ Guarantees are the parts of dotHey that run automatically through your harness's
 | You send a message | Your [reply flags](../work/reply-flags.md) are applied |
 | An agent finishes a reply | Unnecessary phrases are reported to the agent with your next message |
 | An agent uses a tool | Unsafe operations are refused by the [guards](#guards) |
+| A tool finishes | Changes to dotHey's core, its hooks, or the guards' settings are [put back](#what-is-put-back) |
 
 ## Session context
 
@@ -32,11 +33,32 @@ To define a context file as a rule, add `type: rule` to its frontmatter. Agents 
 | Protection | Refuses | Setting |
 |---|---|---|
 | dotHey's core | Direct changes to `.hey/.core/`, to dotHey's entries in the harness's settings, and to the guards themselves | Always enabled |
-| Git directory | Access to the contents of `.git/` | `guards.gitDir` |
-| Remote scripts | Direct execution of remote scripts, such as `curl … \| sh` | `guards.remoteExec` |
-| Unencrypted requests | Requests to `http://` addresses | `guards.http` |
+| Git directory | Commands and file tools that are given a path in `.git/` | `guards.gitDir` |
+| Remote scripts | Running what the same command downloads or decodes, such as `curl … \| sh`, also through a file or another program | `guards.remoteExec` |
+| Unencrypted requests | Commands and fetches that are given an `http://` address. `curl` and `wget` need the address, or its `https://`, written in the command | `guards.http` |
 
-Only you can change these [settings](../configuration/settings.md). Guards reduce risk, but they are not a sandbox and cannot detect every unsafe command.
+Only you can change these [settings](../configuration/settings.md).
+
+Guards decide on what a command does, and read it as the shell does, including variables, substitutions, and scripts inside it. Text that only mentions something, such as a commit message or a search, is never refused.
+
+Commands can run programs, and a command doesn't show what a program does. For this reason, the protections differ:
+
+- **dotHey's core, its hooks, and the guards' settings** are also checked after every command, so changes made by a program are put back.
+- **The Git directory, remote scripts, and unencrypted requests** are checked only in the command itself. A program can still read `.git/`, or connect to an `http://` address, without being detected.
+
+Guards are not a sandbox: a program that runs with your account can also change what dotHey keeps. To limit what programs can do, use your harness's sandbox or a container.
+
+### What is put back
+
+While a command runs, dotHey keeps a copy of its core and of the protected settings in `~/.cache/dothey/guard/`, or in `$XDG_CACHE_HOME/dothey/guard/`. When the command changes them, dotHey restores the copy, informs you and the agent, and saves the changed files in the `changed/` folder next to the copy. Other changes to the same settings files are preserved.
+
+The following changes are never put back:
+
+- Changes that you make while no command is running. A change that you make during a command can be put back with it.
+- Changes made by dotHey's own commands, such as `bash hey upgrade`.
+- Changes from a Git commit that already existed or that comes from a remote, such as when switching branches.
+
+If the copy can't be created, or is deleted during a session, dotHey refuses the commands that it can't check.
 
 ## Reply format
 
@@ -71,7 +93,7 @@ The extension requires Claude Code 2.1.287 or later.
 
 dotHey can record everything that Claude Code reports, as the source of future metrics: your messages, every tool call with its input and result, commands, skills, MCP calls, subagents, and the complete transcripts, which include Claude's thinking as far as Claude Code stores it.
 
-> **Warning:** the log is not filtered. It contains any password, token, or personal information that appears in a session, as plain text.
+> **Warning:** the log is not filtered. It contains any password, token, or personal information that appears in a session, as plain text. Only text that you type and don't send is left out.
 
 The log is disabled by default. To enable it, set `metrics.log` to `true` in the [settings](../configuration/settings.md), and then run `bash hey link`. To disable it, set it to `false` and run the same command. The existing log is kept until you delete it.
 
@@ -85,9 +107,17 @@ The log is stored in `.hey/.core/metrics/`, or in the folder that you set in `me
 
 Only your user account can read the log, and Git ignores it. dotHey doesn't send it anywhere, and doesn't limit its size.
 
+To see the numbers of a session, such as its cost, its tools, and the work on each feature, run the following command:
+
+```sh
+bash hey metrics:show
+```
+
 ## Changes to your settings
 
 For Claude Code, setup adds dotHey's hooks and output style to `.claude/settings.json`, and preserves the existing content of the file. The hooks are removed when you deselect Claude Code in [setup](../getting-started/setup.md).
+
+Setup also adds permission rules that allow dotHey's own commands to run without asking you. The `release` commands and the commands of plugins are not included. Your own rules are preserved, and take priority when they deny a command or require confirmation.
 
 ## Without hooks
 

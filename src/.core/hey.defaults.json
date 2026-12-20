@@ -15,6 +15,9 @@
     "log": false,
     "path": ".core/metrics"
   },
+  "tests": {
+    "commands": []
+  },
   "tasks": {
     "service": "file",
     "githubRepo": ""

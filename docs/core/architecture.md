@@ -55,7 +55,7 @@ order: 1
 The `architecture` test file verifies these boundaries:
 
 ```sh
-bash tests/run.sh --file architecture
+bash tests/run.sh tests/static/architecture.test.sh
 ```
 
 ## Compatibility

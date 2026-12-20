@@ -53,11 +53,11 @@ core.system.link.console::print_seeds() {
   for index in ${LINK_HOOK_PATHS[@]+"${!LINK_HOOK_PATHS[@]}"}; do
     if [ "${LINK_HOOK_MODES[$index]}" = on ]; then
       # Written over a link, the settings become a file of the project's own.
-      change="dotHey's hooks"
-      [ ! -L "${LINK_HOOK_PATHS[$index]}" ] || change="dotHey's hooks, in a file with the linked one's content"
+      change="dotHey's hooks and allow rules"
+      [ ! -L "${LINK_HOOK_PATHS[$index]}" ] || change="dotHey's hooks and allow rules, in a file with the linked one's content"
       framework.console.output::entry green "$UI_MARK_ADDED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "$change"
     else
-      framework.console.output::entry red "$UI_MARK_REMOVED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "dotHey's hooks"
+      framework.console.output::entry red "$UI_MARK_REMOVED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "dotHey's hooks and allow rules"
     fi
   done
   case "$(core.system.link.service::user_state)" in

@@ -2,6 +2,7 @@
 
 DESCRIPTION="Show where the work stands: dotHey's status code and the latest feature's stage."
 HIDDEN=true
+FOR_AGENTS=true
 JSON=true
 
 hey::use framework.console.output framework.helpers.json core.guarantees.codes core.guarantees.session
@@ -17,9 +18,10 @@ Usage:
 
 Options:
   --json       Print {"status", "message", "feature": {"id", "name", "stage"}
-               | null, "ui": {"toasts", "promptLine"}, "metrics": {"log"}};
-               "message" is the status with its meaning and next step, "ui" and
-               "metrics" the settings the interface follows.
+               | null, "ui": {"toasts", "promptLine"}, "metrics": {"log"},
+               "tests": {"commands"}}; "message" is the status with its
+               meaning and next step, the last three the settings the
+               interface follows.
   -h, --help   Show this help.
 EOF2
 }
@@ -51,6 +53,13 @@ switch() {
   if [ "$(hey::setting "$1" false 2>/dev/null)" = true ]; then printf 'true'; else printf 'false'; fi
 }
 
+# The project's test commands, as a JSON list.
+test_commands() {
+  local list
+  list=$(hey::setting tests.commands "[]" 2>/dev/null) || list="[]"
+  case "$list" in "["*) printf '%s' "$list" ;; *) printf '[]' ;; esac
+}
+
 handle() {
   local status file name feature=null
   [ $# -eq 0 ] || framework.console.output::fail_as "$EXIT_USAGE" "status:show takes no arguments."
@@ -62,8 +71,8 @@ handle() {
       "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(stage_of "$file")")")
   fi
   if $HEY_JSON; then
-    printf '{"status":%s,"message":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"metrics":{"log":%s}}\n' "$(framework.helpers.json::string "$status")" \
-      "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(switch metrics.log)"
+    printf '{"status":%s,"message":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"metrics":{"log":%s},"tests":{"commands":%s}}\n' "$(framework.helpers.json::string "$status")" \
+      "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(switch metrics.log)" "$(test_commands)"
   elif [ "$feature" = null ]; then
     printf '%s\n' "$status"
   else

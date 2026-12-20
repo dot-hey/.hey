@@ -26,6 +26,31 @@ export function clip(text, max) {
   return flat.length > max ? flat.slice(0, max - 1) + '…' : flat
 }
 
+// A number with its thousands apart: 108,882.
+export function amount(value) {
+  return String(Math.round(value)).replace(/\B(?=(\d{3})+$)/g, ',')
+}
+
+export function cost(usd) {
+  return (usd > 0 && usd < 0.01 ? '<0.01' : usd.toFixed(2)) + ' USD'
+}
+
+// <ms> in its two largest units: "1 min 52 s", "2 h 10 min"; with <isLong>,
+// days too and no seconds.
+export function duration(ms, { isLong = false } = {}) {
+  if (ms < 1000) return '<1 s'
+  const seconds = Math.round(ms / 1000)
+  const units = [['d', 86400], ['h', 3600], ['min', 60], ['s', 1]].filter(([unit]) => (isLong ? unit !== 's' : unit !== 'd'))
+  const parts = []
+  let left = seconds
+  for (const [unit, size] of units) {
+    const count = Math.floor(left / size)
+    left -= count * size
+    if (count || parts.length) parts.push([count, unit])
+  }
+  return parts.slice(0, 2).filter(([count]) => count).map(([count, unit]) => count + ' ' + unit).join(' ') || '<1 min'
+}
+
 // <text> with only its first letter in uppercase.
 export function sentence(text) {
   const lower = String(text ?? '').toLowerCase()

@@ -15,6 +15,7 @@ You can configure dotHey in `.hey/hey.json`. Include only the settings that you 
   "guards":  { "gitDir": true, "remoteExec": true, "http": true },
   "ui":      { "toasts": false, "promptLine": false },
   "metrics": { "log": false, "path": ".core/metrics" },
+  "tests":   { "commands": ["./check.sh"] },
   "tasks":   { "service": "file", "githubRepo": "" },
   "plugins": { "unprefixedCommandOwners": ["acme"], "acme/widgets": { "apiUrl": "https://…" } },
   "links":   { "@hey:AGENTS.md": ["AGENTS.md"], "append": {}, "skip": {}, "inactive": {} },
@@ -31,6 +32,7 @@ You can configure dotHey in `.hey/hey.json`. Include only the settings that you 
 | `ui.promptLine` | Displays a line above the prompt with the status, the current stage, and the feature. Disabled by default |
 | `metrics.log` | Records all activity of Claude Code, unfiltered, in the [activity log](../concepts/guarantees.md#activity-log). Disabled by default. Run `bash hey link` after you change it |
 | `metrics.path` | The folder of the activity log, as an absolute path or relative to `.hey/`. The default is `.core/metrics` |
+| `tests.commands` | The commands that run the tests of your project, without files or filters. The interfaces use them to recognize a test run. `bash hey setup:tests` sets them, and agents fill them in when they prepare the context of the project. Common test runners are recognized without this setting |
 | `tasks.service`, `tasks.githubRepo` | The location of your tasks. `bash hey tasks:initialize` sets these values for you |
 | `plugins.unprefixedCommandOwners` | The plugin owners whose commands don't require the `<owner>:` prefix |
 | `plugins.denyLinkOrigin`, `plugins.denyLinkDestination` | The files that plugins can't link from or to |

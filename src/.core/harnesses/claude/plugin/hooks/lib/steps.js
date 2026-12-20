@@ -1,9 +1,10 @@
 // The steps the transcript shows, from the tool calls behind them. Claude
-// Code draws one row per call, so the first call of a step holds the whole
-// step and the others draw nothing. Pure: calls in, steps out.
+// Code draws one row per call, and a call may make several steps, so the row
+// where a step starts holds the whole of it. Pure: calls in, steps out.
 
 import { derive, reactionTo, rowOfCall } from './events.js'
 import { firstLine } from './format.js'
+import { commandsOf } from './shell.js'
 import { showsIn } from './modes.js'
 
 const FIRST_MODE = 'focus'
@@ -12,43 +13,83 @@ const DETAILS_FROM = 'verbose'
 const QUESTION_VIEW = 'question'
 const FAILED = 'Failed'
 
+// Where a call is, from its row's <props>: writing (the model still writes it),
+// waiting (written, and not running yet), running, or finished. isRunning is
+// false both before a call runs and after it: only its output says which.
+export function stateOf({ input, output, isRunning, isErrored, isInterrupted }) {
+  if (isRunning) return 'running'
+  if (isErrored || isInterrupted || output != null) return 'finished'
+  return Object.keys(input || {}).length ? 'waiting' : 'writing'
+}
+
 // What the listeners' rows say about <call> ({ tool, input, text, output,
 // deny, isRunning, isErrored, isInterrupted, hasStage: whether a stage was in
-// progress }), whatever the mode, or the plain row of a call that is no fact;
-// null when there's none.
+// progress }), whatever the mode: one part for each step it makes, in order,
+// as a shell call may hold several commands. A part never gives way to another
+// as the call goes on, so what was shown keeps its place and its title. A call
+// whose changes dotHey's watch put back ({ restored }: the files) ends with that.
 export function partsOf(compiled, call, source) {
   const before = derive(compiled, 'tool', { tool: call.tool, input: call.input }, source)
-  const result = { isError: call.isErrored, deny: call.deny }
+  const result = { isError: call.isErrored, deny: call.deny, result: call.output }
   const after = call.isRunning ? [] : derive(compiled, 'result', { tool: call.tool, input: call.input, result, output: call.text }, source)
-  const parts = { title: '', service: '', view: '', from: FIRST_MODE, details: [], items: [], outcome: null, isRunning: Boolean(call.isRunning) }
-  let isDeclared = false
-  for (const row of before.map((event) => reactionTo(compiled, event).row)) {
-    if (!row) continue
-    isDeclared = true
-    const from = (!call.hasStage && row.fromWithoutStage) || row.from || FIRST_MODE
-    if (!parts.title && row.title) Object.assign(parts, { title: row.title, service: row.service || '', from, view: row.view || '' })
-    add(parts, row, '')
+  const commands = typeof call.input?.command === 'string' ? commandsOf(call.input.command) : []
+  const parts = new Map()
+  const isShown = () => [...parts.values()].some((part) => part.title && showsIn(ITEMS_FROM, part.from))
+  for (const event of before) declare(parts, event, reactionTo(compiled, event).row, call)
+  // The call's own plain row: for a call that is no fact, or whose commands
+  // aren't all facts, when nothing else of it shows
+  const isFact = before.length > 0 && commands.every((_, at) => before.some((event) => event.at === at))
+  if (!isFact && !isShown()) plain(compiled, parts, call)
+  for (const event of after) declare(parts, event, reactionTo(compiled, event).row, call)
+  if (call.isErrored && ![...parts.values()].some((part) => part.outcome)) {
+    // A failure nothing else tells: of one of several commands, the call's
+    const isOneCommands = new Set(commands.map((one) => one.pipeline)).size < 2
+    if (!parts.has(PLAIN) && (!isOneCommands || !parts.size)) plain(compiled, parts, call)
+    const failed = parts.get(PLAIN) || [...parts.values()].at(-1)
+    if (failed) failed.outcome = { text: firstLine(call.text) || FAILED, isError: true, from: ITEMS_FROM }
   }
-  // What a result says wins: a refused call is about the rule, not the call
-  for (const row of after.map((event) => reactionTo(compiled, event).row)) {
-    if (!row) continue
-    isDeclared = true
-    if (row.title) Object.assign(parts, { title: row.title, from: row.from || FIRST_MODE, details: [], items: [] })
-    add(parts, row, call.text)
+  const last = [...parts.values()].at(-1)
+  if (call.isInterrupted && last) last.outcome = { text: 'Interrupted', isError: true, from: last.from }
+  if (call.restored) {
+    if (!parts.size) plain(compiled, parts, call)
+    const changed = [...parts.values()].at(-1)
+    if (changed) changed.outcome = { text: 'Put back: ' + call.restored, isError: true, from: FIRST_MODE }
   }
-  if (!isDeclared) {
-    // A fact with no row is hidden on purpose; only other calls get a plain one
-    const isFact = before.length > 0 || after.length > 0
-    const row = isFact ? null : rowOfCall(compiled, call.tool, call.input)
-    if (!row) return null
-    Object.assign(parts, { title: row.title, service: row.service || '', from: row.from || FIRST_MODE, view: row.view || '' })
-    add(parts, row, call.text)
-  }
-  // A failure nothing else tells
-  if (call.isErrored && !parts.outcome) parts.outcome = { text: firstLine(call.text) || FAILED, isError: true, from: ITEMS_FROM }
-  if (call.isInterrupted) parts.outcome = { text: 'Interrupted', isError: true, from: parts.from }
-  if (parts.view === QUESTION_VIEW) parts.questions = questionsOf(call)
-  return parts
+  for (const part of parts.values()) if (part.view === QUESTION_VIEW) part.questions = questionsOf(call)
+  return [...parts.values()]
+}
+
+const PLAIN = 'plain'
+
+// The files the watch put back, from its notice among what the hooks told
+// Claude (guarantees/watch.sh); empty when it had nothing to.
+export function restoredIn(contexts) {
+  const notice = (contexts || []).find((text) => /^\s*HEY-G-RESTORED\b/.test(text))
+  return /\bPut back: ([\s\S]+?)\.(?: The changed files are in |\s*$)/.exec(notice || '')?.[1] || ''
+}
+
+const newPart = (call) => ({ title: '', service: '', view: '', from: FIRST_MODE, details: [], items: [], outcome: null, isRunning: Boolean(call.isRunning) })
+
+// Adds the <row> declared for <event> to the part of its command, or to one of
+// its own when it has another title.
+function declare(parts, event, row, call) {
+  if (!row) return
+  let key = event.at ?? 'call'
+  const title = parts.get(key)?.title
+  if (row.title && title && title !== row.title) key += ':' + row.title
+  const isNew = !parts.has(key)
+  if (isNew) parts.set(key, newPart(call))
+  const part = parts.get(key)
+  if (isNew && row.title) Object.assign(part, { title: row.title, service: row.service || '', from: (!call.hasStage && row.fromWithoutStage) || row.from || FIRST_MODE, view: row.view || '' })
+  add(part, row, event.payload.output || '')
+}
+
+function plain(compiled, parts, call) {
+  const row = rowOfCall(compiled, call.tool, call.input)
+  if (!row) return
+  const part = { ...newPart(call), title: row.title, service: row.service || '', from: row.from || FIRST_MODE, view: row.view || '' }
+  add(part, row, call.text)
+  parts.set(PLAIN, part)
 }
 
 // Adds what <row> declares to <parts>.
@@ -103,10 +144,10 @@ export function stepIn(parts, mode) {
   }
 }
 
-// Every call's step in <mode>, by the call's id: the step on the first call
-// of it, null on the rest and on calls that show nothing. <entries> are calls
-// ({ id, parts }) and breaks ({ breaksFrom }: what shows between steps, from
-// that mode on).
+// The steps each call's row draws in <mode>, by the call's id: those it
+// starts, none when it goes on with an earlier one or shows nothing. <entries>
+// are calls ({ id, parts }) and breaks ({ breaksFrom }: what shows between
+// steps, from that mode on).
 export function layout(entries, mode) {
   const steps = new Map()
   let current = null
@@ -115,14 +156,17 @@ export function layout(entries, mode) {
       if (showsIn(mode, entry.breaksFrom)) current = null
       continue
     }
-    const step = stepIn(entry.parts, mode)
-    if (step && current && joins(current, step)) {
-      merge(current, step)
-      steps.set(entry.id, null)
-      continue
+    const own = []
+    for (const part of entry.parts) {
+      const step = stepIn(part, mode)
+      if (!step) continue
+      if (current && joins(current, step)) merge(current, step)
+      else {
+        own.push(step)
+        current = step
+      }
     }
-    steps.set(entry.id, step)
-    if (step) current = step
+    steps.set(entry.id, own)
   }
   return steps
 }

@@ -43,10 +43,13 @@ Some harnesses require additional files:
 | `skills.sh` | Makes the skills available to the harness |
 | `agents.sh` | Makes the agents available to the harness |
 | `hooks.sh` | Registers dotHey's guarantees in the harness's settings |
+| `permissions.sh` | Allows dotHey's own commands to run without asking, in the harness's settings |
 | `replies.sh` | Provides dotHey's reply format as an output style |
 | `mod.sh` | Makes dotHey's extension of the harness's interface available |
 
-Only Claude Code currently supports `hooks.sh`, `replies.sh`, and `mod.sh`. The other harnesses rely on instructions for the equivalent behavior.
+Only Claude Code currently supports `hooks.sh`, `permissions.sh`, `replies.sh`, and `mod.sh`. The other harnesses rely on instructions for the equivalent behavior.
+
+Every listed command of the core receives a permission rule. In the file of a command, `NEEDS_PERMISSION=true` excludes it, which is required for a command that acts outside the project. `FOR_AGENTS=true` includes a command that is hidden from the list.
 
 ## The Claude Code mod
 
@@ -55,7 +58,7 @@ Only Claude Code currently supports `hooks.sh`, `replies.sh`, and `mod.sh`. The 
 | Path | Purpose |
 |---|---|
 | `hooks/register.js` | Connects the mod to Claude Code |
-| `hooks/lib/` | The processing of events, the display modes, the steps and the report, the interface components, and their visual style |
+| `hooks/lib/` | The processing of events, the display modes, the steps and the report, the session's cost and changes, the suggestions for `/hey`, the interface components, and their visual style |
 | `hooks/listeners/` | The response of the interface to each event |
 | `tests/` | The tests of the mod |
 
@@ -67,6 +70,14 @@ Only Claude Code currently supports `hooks.sh`, `replies.sh`, and `mod.sh`. The 
 claude plugin test src/.core/harnesses/claude/plugin
 claude plugin validate src/.core/harnesses/claude/plugin
 ```
+
+The tests include the replay of a recorded session, which verifies that displayed content doesn't disappear, change its title, or stay blank. To create a recording from an [activity log](../concepts/guarantees.md#activity-log), run the following command, which requires Node.js:
+
+```sh
+node tools/recording.mjs <engine.jsonl> > src/.core/harnesses/claude/plugin/tests/<name>.fixture.js
+```
+
+Replies, outputs, identifiers, and the location of the project are replaced. The commands remain partly legible: read the complete recording before you commit it.
 
 ## Adding a harness
 

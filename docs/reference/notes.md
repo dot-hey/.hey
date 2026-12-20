@@ -1,7 +1,7 @@
 ---
 title: bash hey notes:*
 description: Every notes command, with its usage, options, and examples.
-order: 7
+order: 8
 ---
 
 # bash hey notes:*

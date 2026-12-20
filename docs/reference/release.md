@@ -1,7 +1,7 @@
 ---
 title: bash hey release:*
 description: Every release command, with its usage, options, and examples.
-order: 9
+order: 10
 ---
 
 # bash hey release:*

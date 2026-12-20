@@ -2,6 +2,7 @@
 
 DESCRIPTION="Explain one of dotHey's HEY-* codes and its next step."
 HIDDEN=true
+FOR_AGENTS=true
 JSON=true
 
 hey::use framework.console.output framework.helpers.json core.guarantees.codes
