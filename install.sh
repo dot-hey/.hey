@@ -11,12 +11,12 @@
 # here: add the ones you trust afterwards with bash hey plugins:add
 # <owner>/<name>. Output stays quiet; a failing step shows its output.
 #
-#   curl -fsSL https://raw.githubusercontent.com/dotHeydev/dotHey/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/dot-hey/.hey/main/install.sh | bash
 #   curl … | bash -s -- --dir .agents/.hey --harness claude,cursor --type parallel --yes
 
 set -euo pipefail
 
-REPO="dotHeydev/dotHey"
+REPO="dot-hey/.hey"
 BRANCH="main"
 ARCHIVE_URL="https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz"
 # A download may take this long, so a stalled connection can't hang the install.

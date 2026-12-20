@@ -9,7 +9,7 @@ dotHey is plain Markdown and Bash. A single install copies it into your project,
 1. From your project's root, run the installer:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/dotHeydev/dotHey/main/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/dot-hey/.hey/main/install.sh | bash
    ```
 
 2. Select your harnesses from the list.
@@ -56,11 +56,11 @@ Read the full [documentation](docs/index.md).
 
 ## Contributing
 
-Report bugs and share ideas in [GitHub issues](https://github.com/dotHeydev/dotHey/issues). Before you open a pull request, read the [contributing guide](docs/prologue/contributing.md).
+Report bugs and share ideas in [GitHub issues](https://github.com/dot-hey/.hey/issues). Before you open a pull request, read the [contributing guide](docs/prologue/contributing.md).
 
 ## Release notes
 
-Read the [release notes](docs/prologue/release-notes.md) or browse the [GitHub releases](https://github.com/dotHeydev/dotHey/releases).
+Read the [release notes](docs/prologue/release-notes.md) or browse the [GitHub releases](https://github.com/dot-hey/.hey/releases).
 
 ## License
 

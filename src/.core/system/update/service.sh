@@ -2,7 +2,7 @@
 
 hey::use framework.helpers.fs framework.helpers.text
 
-UPDATE_REPOSITORY_URL="https://github.com/dotHeydev/dotHey.git"
+UPDATE_REPOSITORY_URL="https://github.com/dot-hey/.hey.git"
 UPDATE_BRANCH="main"
 UPDATE_SOURCE="src"
 UPDATE_TREES=("$(basename -- "$CORE_DIR")")

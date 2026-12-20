@@ -9,7 +9,7 @@ order: 1
 dotHey requires Bash 3.2 or later and standard Unix tools, so it runs on macOS and Linux without additional software. From your project's root, run the installer:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dotHeydev/dotHey/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/dot-hey/.hey/main/install.sh | bash
 ```
 
 If you prefer to review the script first, download `install.sh`, read it, and then run `bash install.sh`.

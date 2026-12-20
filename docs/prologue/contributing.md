@@ -8,7 +8,7 @@ order: 4
 
 Thank you for helping to improve dotHey! Here's how to get started:
 
-- **Issues and ideas:** open an issue on [GitHub](https://github.com/dotHeydev/dotHey/issues). For a problem, describe what you did, what you expected, and what happened instead.
+- **Issues and ideas:** open an issue on [GitHub](https://github.com/dot-hey/.hey/issues). For a problem, describe what you did, what you expected, and what happened instead.
 - **Code:** fork the repository, make your changes in `src/`, and open a pull request that explains the reason for them. [The core](../core/architecture.md) describes each part of dotHey, with important notes for contributors.
 - **Documentation:** follow the [docs style guide](docs-style-guide.md).
 

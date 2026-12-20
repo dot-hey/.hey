@@ -11,7 +11,7 @@ The `bash hey setup` command makes dotHey available to the harnesses in your pro
 The installer starts setup automatically. Without a terminal, it links only `AGENTS.md`, and you can run setup later.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/dotHeydev/dotHey/main/install.sh | bash      # install, then set up
+curl -fsSL https://raw.githubusercontent.com/dot-hey/.hey/main/install.sh | bash      # install, then set up
 curl … | bash -s -- --harness claude,cursor --type parallel --yes                           # install and set up
 bash hey setup                                       # ask, show the plan, and apply it
 bash hey setup --harness claude --type centralize --preview

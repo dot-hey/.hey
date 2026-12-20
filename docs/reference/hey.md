@@ -143,7 +143,7 @@ Update dotHey's core to its latest version.
 
 ```text
 Updates dotHey's core (.hey/.core/) from
-https://github.com/dotHeydev/dotHey.git (main) in one step, showing both
+https://github.com/dot-hey/.hey.git (main) in one step, showing both
 versions. Plugins and your context files are never touched. When the links
 need refreshing, it offers to (at a terminal), or says to run bash hey link.
 
