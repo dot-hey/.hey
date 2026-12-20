@@ -249,10 +249,11 @@ spin() {
 }
 
 # Prints the unpacked archive's single top-level folder, named after the repo
-# and branch, which holds dotHey's source.
+# and branch, which holds dotHey's source: hidden, as the repo's name starts
+# with a dot.
 find_source() {
   local top
-  for top in "$1"/*/; do
+  for top in "$1"/*/ "$1"/.[!.]*/; do
     if [ -f "$top$SOURCE_DIR/$BOOT_FILE" ]; then
       printf '%s\n' "${top%/}"
       return

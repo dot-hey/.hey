@@ -6,10 +6,14 @@
 
 ONBOARDING=".core/modules/onboarding/skills/hey-onboarding"
 
+# GitHub names the archive's folder <repo>-<branch>: the repo is .hey, so it's
+# hidden.
+ARCHIVE_TOP=".hey-main"
+
 archive() {
-  mkdir -p "$1/dothey-main"
-  cp -R "$SOURCE_DIR" "$1/dothey-main/$SOURCE_NAME"
-  tar -czf "$1/dothey.tar.gz" -C "$1" dothey-main
+  mkdir -p "$1/$ARCHIVE_TOP"
+  cp -R "$SOURCE_DIR" "$1/$ARCHIVE_TOP/$SOURCE_NAME"
+  tar -czf "$1/dothey.tar.gz" -C "$1" "$ARCHIVE_TOP"
 }
 
 empty_project() {
