@@ -58,6 +58,15 @@ export function session(on, { surfaces = ['terminal'], fail = false, toasts = []
 
 export const start = ($, surface = 'terminal') => $.session.start({ surface, isInteractive: true, cwd: '/work' })
 
+// The default mode, where narration is hidden: a session starts in verbose.
+export const inDefault = ($) => $.command.run({ command: 'hey-mode', args: 'default' })
+
+// A turn that did work, as a report closes it.
+export const working = async ($, turnId = 't') => {
+  await $.turn.start({ turnId })
+  await emit($, 'hey.work.stage.started stage=coding')
+}
+
 export const site = (component: string, props: Record<string, unknown>, requestId = 'id-1', surface = 'terminal') => ({ plugin: 'dothey', component, requestId, surface, viewport: { columns: 120, rows: 40 }, props })
 
 export const emit = ($, args: string) => $.tool.call({ tool: 'Bash', command: 'bash hey events:emit ' + args })

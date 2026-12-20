@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { linkPieces, parseReport } from '../hooks/lib/report.js'
-import { session, site, start } from './session.ts'
+import { session, site, start, working } from './session.ts'
 
 const FULL = [
   '✅ Team invites · Ready for review',
@@ -12,7 +12,10 @@ const FULL = [
   '',
   'The old invites keep working until Friday.',
 ].join('\n')
-const mount = ($, text) => $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }))
+const mount = async ($, text) => {
+  await working($)
+  return $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }))
+}
 
 // Golden
 
@@ -26,13 +29,14 @@ test('a full report: its rows and heads-ups in the card, the rest outside', asyn
       { label: 'Tests', value: '42 passed · 0 failed' },
       { label: 'Shipped', value: '[PR #318](https://github.com/acme/app/pull/318)' },
     ],
-    headsUp: ['The mail queue retries twice.', 'Approve the PR.'],
+    headsUp: ['The mail queue retries twice.'],
+    actions: ['Approve the PR.'],
     outside: 'The old invites keep working until Friday.',
   })
   session(on)
   await start($)
   const card = await mount($, FULL)
-  for (const text of ['Report · Team invites', 'Ready for review', 'Spec', 'Heads-up:']) expect(await card.find({ type: 'Text', text })).toBeDefined()
+  for (const text of ['Report · Team invites', 'Ready for review', 'Spec', 'Heads-up:', 'Action:']) expect(await card.find({ type: 'Text', text })).toBeDefined()
   expect(await card.find({ type: 'Link' })).toMatchObject({ props: { href: 'https://github.com/acme/app/pull/318' } })
   expect(await card.find({ type: 'Markdown' })).toMatchObject({ props: { text: 'The old invites keep working until Friday.' } })
 })
@@ -54,6 +58,29 @@ test('a failed report says so', async ($, on) => {
 })
 
 // Edge
+
+test('a report without work, or with no turn, is a reply', async ($, on) => {
+  session(on)
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  const reply = await $.ui.mount(site('AssistantMessage', { text: '✅ Memory removed', isFirstOfReply: true }, 'r'))
+  expect(await reply.find({ type: 'Text', text: 'drawn by Claude Code' })).toBeDefined()
+  await reply.unmount()
+  await $.turn.complete({ turnId: 't', answer: '✅ Memory removed', durationMs: 1, isAborted: false, usage: null })
+  const after = await $.ui.mount(site('AssistantMessage', { text: '✅ Memory removed', isFirstOfReply: true }, 'r'))
+  expect(await after.find({ type: 'Text', text: 'Report · Memory removed' })).toBeUndefined()
+})
+
+test('a card is a quick report: a few rows and heads-ups, one line each', async ($, on) => {
+  session(on)
+  await start($)
+  const rows = Array.from({ length: 9 }, (_, index) => '- Row' + index + ': ' + 'x'.repeat(300)).join('\n')
+  const card = await mount($, '⚠️ Built · Ready\n' + rows + '\n⚠️ One\n⚠️ Two\n⚠️ Three\n⚠️ Four')
+  expect(await card.find({ type: 'Text', text: 'Row5' })).toBeDefined()
+  expect(await card.find({ type: 'Text', text: 'Row6' })).toBeUndefined()
+  expect(await card.find({ type: 'Text', text: /x{300}/ })).toBeUndefined()
+  expect(await card.find({ type: 'Text', text: /Four/ })).toBeUndefined()
+})
 
 test('a plain answer gets no card', async ($, on) => {
   session(on)

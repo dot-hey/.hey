@@ -92,7 +92,7 @@ test('a step draws as one line with its items and outcome under it, on every sur
   await start($)
   for (const surface of ['terminal', 'vscode', 'desktop']) {
     const row = await $.ui.mount(site('ToolUse', toolUse('Bash', { command: 'npm test' }, { output: { stdout: 'x' } }), surface, surface))
-    expect(await row.find({ type: 'Text', text: '⏺' })).toBeDefined()
+    expect(await row.find({ type: 'Text', text: '✓' })).toBeDefined()
     expect(await row.find({ type: 'Text', text: 'Testing' })).toMatchObject({ props: { weight: 'semibold' } })
     expect(await row.find({ type: 'Text', text: 'Passed' })).toBeDefined()
     expect((await row.find({ type: 'Box' })).props.borderStyle).toBeUndefined()

@@ -1,7 +1,7 @@
 // How much of the work shows, set with /hey-mode. Pure data and functions.
 
 export const OFF = 'off'
-export const DEFAULT_MODE = 'default'
+export const DEFAULT_MODE = 'verbose'
 
 // From the least to the most shown; off leaves Claude Code as it comes.
 const LEVELS = ['focus', 'default', 'verbose']

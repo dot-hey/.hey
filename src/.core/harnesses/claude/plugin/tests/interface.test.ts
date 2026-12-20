@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { CARD, PANEL, ROLES } from '../hooks/lib/theme.js'
-import { STATUS, emit, session, site, start, toolUse } from './session.ts'
+import { STATUS, emit, inDefault, working, session, site, start, toolUse } from './session.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const BAND = { hasSurvey: false, isWorking: true, maxRows: 3, bodyColumns: 120 }
@@ -13,6 +13,28 @@ const shows = async ($, id, text) => {
 }
 
 // Golden
+
+test('the status panel opens with the session, and verbose is the mode', async ($, on) => {
+  const opens: any[] = []
+  session(on, { opens })
+  await start($)
+  expect(opens).toMatchObject([{ id: 'dothey-status' }])
+  expect((await $.command.run({ command: 'hey-mode', args: '' })).text).toMatch(/^The mode is verbose\./)
+})
+
+test('a step says it runs, then that it is done or failed', async ($, on) => {
+  session(on)
+  await start($)
+  const icons = async (id, extra) => {
+    const row = await $.ui.mount(site('ToolUse', toolUse('Read', { file_path: '/work/' + id }, extra), id))
+    const shown = { done: (await row.find({ type: 'Text', text: '✓' })) !== undefined, failed: (await row.find({ type: 'Text', text: '✗' })) !== undefined }
+    await row.unmount()
+    return shown
+  }
+  expect(await icons('a', { isRunning: true, output: undefined })).toEqual({ done: false, failed: false })
+  expect(await icons('b', {})).toEqual({ done: true, failed: false })
+  expect(await icons('c', { isErrored: true, output: 'no' })).toEqual({ done: false, failed: true })
+})
 
 test("a step stands in for Claude Code's own rows; their results and progress are hidden", async ($, on) => {
   session(on)
@@ -44,6 +66,7 @@ test('a stage in progress says its code changes, so they show only in verbose', 
 test('the opening reply and the last one stay; the narration between is hidden', async ($, on) => {
   session(on)
   await start($)
+  await inDefault($)
   await $.turn.start({ turnId: 't' })
   const texts = { m1: 'On it.', m2: 'Let me look at the tests.', m3: 'The answer is 42.' }
   for (const [id, text] of Object.entries(texts)) {
@@ -60,6 +83,7 @@ test('the opening reply and the last one stay; the narration between is hidden',
 test('a later reply never shows and then hides: it waits until it is known to be the answer', async ($, on) => {
   session(on)
   await start($)
+  await inDefault($)
   await $.turn.start({ turnId: 't' })
   expect(await shows($, 'm1', 'On it.')).toBe(true)
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
@@ -71,7 +95,7 @@ test('a later reply never shows and then hides: it waits until it is known to be
 test('a report shows as its card from the first drawing, and stays after the turn in every mode but off', async ($, on) => {
   session(on)
   await start($)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await shows($, 'm1', 'On it.')
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
   const text = '✅ Built it · Ready for review\n- Tests: 3 passed'
@@ -92,6 +116,7 @@ test('a report shows as its card from the first drawing, and stays after the tur
 test('a reply on hold keeps a row of its own', async ($, on) => {
   session(on)
   await start($)
+  await inDefault($)
   await $.turn.start({ turnId: 't' })
   await shows($, 'm1', 'On it.')
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
@@ -102,6 +127,7 @@ test('a reply on hold keeps a row of its own', async ($, on) => {
 test("a subagent's turn doesn't start the main one over", async ($, on) => {
   session(on)
   await start($)
+  await inDefault($)
   await $.turn.start({ turnId: 't' })
   await shows($, 'm1', 'On it.')
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
@@ -143,6 +169,7 @@ test("a bash hey command's result never waits for the status to be read again", 
 test('a report with lists and wrapped lines under its lines is still a card', async ($, on) => {
   session(on)
   await start($)
+  await working($)
   const text = '✅ Built f006:\n- **Focus:** hides activity,\n  wrapped here.\n\n⚠ One heads-up.\n🔷 Try it.'
   const card = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }))
   expect(await card.find({ type: 'Text', text: 'Focus' })).toBeDefined()
@@ -178,6 +205,8 @@ test('the band shows the status, the stage and the feature, with the panel toggl
   expect(await band.find({ type: 'Text', text: /^4\/8 Coding$/ })).toBeDefined()
   expect(await band.find({ type: 'Text', text: 'f006' })).toBeDefined()
   expect(await band.find({ key: 'status' })).toMatchObject({ props: { hotkey: '0' } })
+  expect(opens).toHaveLength(1)
+  await band.press({ key: 'status' })
   await band.press({ key: 'status' })
   expect(opens.at(-1)).toMatchObject({ id: 'dothey-status', columns: 40 })
 })
@@ -186,6 +215,7 @@ test('a stage change is toasted while the panel is closed', async ($, on) => {
   const toasts: string[] = []
   session(on, { toasts })
   await start($)
+  await $.command.run({ command: 'hey-status', args: '' })
   await emit($, 'hey.work.stage.started stage=writing-tests')
   expect(toasts).toEqual(['dotHey: 3/8 Writing tests'])
 })
@@ -210,7 +240,6 @@ test('no toast while the panel is open; closing it brings them back', async ($, 
   const toasts: string[] = []
   session(on, { toasts })
   await start($)
-  await $.command.run({ command: 'hey-status', args: '' })
   await emit($, 'hey.work.stage.started stage=specifying')
   expect(toasts).toEqual([])
   await $.command.run({ command: 'hey-status', args: '' })
@@ -281,6 +310,7 @@ test("narration is hidden as its call begins to be written, and the answer shows
   session(on)
   streams(on, [[PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0), PIECES.stop('end_turn')]])
   await start($)
+  await inDefault($)
   await $.turn.start({ turnId: 't' })
   for (const id of ['m1', 'm2', 'm3']) {
     await request($, on, async (piece) => {
@@ -298,6 +328,7 @@ test('a reply left undecided by an interrupted turn shows as written', async ($,
   session(on)
   streams(on, [[PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0)]])
   await start($)
+  await inDefault($)
   await $.turn.start({ turnId: 't' })
   for (const id of ['m1', 'm2']) await request($, on, async (piece) => { if (piece.kind === 'text') await append($, id, 'Reply') })
   expect(await shows($, 'm2', 'Reply')).toBe(false)
@@ -309,6 +340,7 @@ test("a subagent's request settles none of the main conversation's replies", asy
   session(on)
   streams(on, [[PIECES.text(0), PIECES.tool(1)], [PIECES.text(0)], [PIECES.tool(0), PIECES.stop('end_turn')]])
   await start($)
+  await inDefault($)
   await $.turn.start({ turnId: 't' })
   for (const id of ['m1', 'm2']) await request($, on, async (piece) => { if (piece.kind === 'text') await append($, id, 'Reply') })
   for await (const _ of $.turn.step({ turnId: 's', agentId: 'sub', index: 0, model: 'm', messageCount: 1 }));
@@ -320,7 +352,7 @@ test('a row draws nothing while its call is written, then is under way until its
   await start($)
   const row = async (extra, input = { command: 'ls', description: 'List the files' }) => {
     const mounted = await $.ui.mount(site('ToolUse', { tool: 'Bash', input, isRunning: false, isErrored: false, isInterrupted: false, ...extra }, 'r'))
-    const found = { title: (await mounted.find({ type: 'Text', text: 'List the files' })) !== undefined, done: (await mounted.find({ type: 'Text', text: '⏺' })) !== undefined, any: (await mounted.find({ type: 'Text', text: 'Running a command' })) !== undefined }
+    const found = { title: (await mounted.find({ type: 'Text', text: 'List the files' })) !== undefined, done: (await mounted.find({ type: 'Text', text: '✓' })) !== undefined, any: (await mounted.find({ type: 'Text', text: 'Running a command' })) !== undefined }
     await mounted.unmount()
     return found
   }

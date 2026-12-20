@@ -20,7 +20,7 @@ const shows = async ($, text, component, props, id = 'id-1') => {
 test('/hey-mode sets each mode by name; with no argument it says the current one', async ($, on) => {
   session(on)
   await start($)
-  expect(await setMode($, '')).toMatch(/^The mode is default\./)
+  expect(await setMode($, '')).toMatch(/^The mode is verbose\./)
   for (const mode of MODES) {
     expect(await setMode($, mode)).toContain('Mode ' + mode)
     expect(await setMode($, '')).toContain('The mode is ' + mode + '.')
@@ -87,6 +87,7 @@ test('toasts and the line above the prompt turn on each on its own', async ($, o
   let ui = { toasts: false, promptLine: true }
   session(on, { toasts, status: () => withUi(ui) })
   await start($)
+  await $.command.run({ command: 'hey-status', args: '' })
   await emit($, 'hey.work.stage.started stage=coding')
   expect(toasts).toEqual([])
   expect(await shows($, 'READY', 'AbovePrompt', BAND)).toBe(true)
@@ -104,7 +105,7 @@ test('a wrong mode says which ones exist and changes nothing', async ($, on) => 
   await start($)
   const answer = await setMode($, 'loud')
   for (const mode of MODES) expect(answer).toContain(mode)
-  expect(await setMode($, '')).toContain('The mode is default.')
+  expect(await setMode($, '')).toContain('The mode is verbose.')
 })
 
 test('a status with no ui settings shows neither, and the panel still opens', async ($, on) => {
@@ -127,7 +128,7 @@ test("declarations that couldn't be read at the start are read with a later mess
   expect(await setMode($, 'focus')).toContain('stays off')
   isDown = false
   await $.prompt.submit({ text: 'hi', wait: false })
-  expect(await setMode($, '')).toContain('The mode is default.')
+  expect(await setMode($, '')).toContain('The mode is verbose.')
 })
 
 test("Claude Code's full view (ctrl+o) is left as it is", async ($, on) => {

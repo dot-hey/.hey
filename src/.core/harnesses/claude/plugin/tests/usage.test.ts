@@ -1,6 +1,6 @@
 // What Claude Code measures, on the panel and the results card (f009).
 import { expect, test } from 'claude-code/testing'
-import { STATUS, USAGE, emit, session, site, start } from './session.ts'
+import { STATUS, USAGE, emit, session, site, start, working } from './session.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const REPORT = '✅ Built it · Ready for review\n- Tests: 3 passed'
@@ -26,6 +26,8 @@ const answering = (on, usage) => on('turn.step', async function* ($, e) {
   yield { kind: 'text', index: 0, text: 'a' }
   return { turnId: e.turnId, index: e.index, answer: 'a', toolUses: [], stopReason: 'end_turn', usage }
 })
+// A call of dotHey's events, which changes no file.
+const isEmit = (e) => String(e.command ?? '').includes('events:emit')
 const edited = (file: string, added: number, removed: number) => ({ filePath: file, structuredPatch: [{ oldStart: 1, oldLines: removed, newStart: 1, newLines: added, lines: [' same', ...Array(added).fill('+new'), ...Array(removed).fill('-old')] }] })
 
 // Golden
@@ -45,7 +47,7 @@ test('the card says what its turn cost, not the session, and how long it took', 
   let usd = 5
   session(on, { usage: () => costing(usd) })
   await start($)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await onCard($, 'Tests')
   usd = 5.73
   await complete($, 112000)
@@ -58,7 +60,7 @@ test('the numbers of a card stay its own as the conversation goes on', async ($,
   session(on, { usage: () => costing(usd) })
   await start($)
   for (const [id, cost] of [['m1', 0.1], ['m2', 0.5]] as const) {
-    await $.turn.start({ turnId: 't' })
+    await working($)
     await onCard($, 'Tests', id)
     usd = cost
     await complete($)
@@ -67,18 +69,17 @@ test('the numbers of a card stay its own as the conversation goes on', async ($,
   expect(await onCard($, /0\.40 USD/, 'm2')).toBe(true)
 })
 
-test('the card says what changed, through the file tools and the shell, and names the files in verbose', async ($, on) => {
-  session(on, { tool: (e) => ({ result: e.tool === 'Edit' ? edited('/work/a.js', 3, 1) : { stdout: '', bashEditDiff: { files: [], moreFiles: 0, changedFiles: ['/work/b.js'], changedLines: [{ added: 10, removed: 4 }] } } }) })
+test('the card says what changed, through the file tools and the shell, without listing the files', async ($, on) => {
+  session(on, { tool: (e) => ({ result: isEmit(e) ? 'ok' : e.tool === 'Edit' ? edited('/work/a.js', 3, 1) : { stdout: '', bashEditDiff: { files: [], moreFiles: 0, changedFiles: ['/work/b.js'], changedLines: [{ added: 10, removed: 4 }] } } }) })
   await start($)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await onCard($, 'Tests')
   await $.tool.call({ tool: 'Edit', file_path: '/work/a.js', old_string: 'a', new_string: 'b', tool_use_id: 'e' })
   await $.tool.call({ tool: 'Bash', command: 'sed -i s/a/b/ b.js', tool_use_id: 'b' })
   await complete($)
   expect(await onCard($, /2 files · \+13 −5/)).toBe(true)
   expect(await onCard($, /b\.js/)).toBe(false)
-  await $.command.run({ command: 'hey-mode', args: 'verbose' })
-  for (const file of [/a\.js/, /b\.js/]) expect(await onCard($, file)).toBe(true)
+  for (const file of [/a\.js/, /b\.js/]) expect(await onCard($, file)).toBe(false)
 })
 
 test("a feature's stages add up their time, cost and tokens", async ($, on) => {
@@ -118,7 +119,7 @@ test('what is not measured is left out, never shown as zero', async ($, on) => {
   await start($)
   await $.session.measure({ context: { window: 200000 }, rateLimits: [], changed: ['context'] })
   for (const text of [/USD/, /%/, /limit/i]) expect(await onPanel($, text)).toBe(false)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await onCard($, 'Tests')
   await complete($, 2000)
   expect(await onCard($, /USD/)).toBe(false)
@@ -126,9 +127,9 @@ test('what is not measured is left out, never shown as zero', async ($, on) => {
 })
 
 test('a file changed twice counts once, with the lines of both', async ($, on) => {
-  session(on, { tool: () => ({ result: edited('/work/a.js', 2, 1) }) })
+  session(on, { tool: (e) => ({ result: isEmit(e) ? 'ok' : edited('/work/a.js', 2, 1) }) })
   await start($)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await onCard($, 'Tests')
   for (const id of ['1', '2']) await $.tool.call({ tool: 'Edit', file_path: '/work/a.js', old_string: 'a', new_string: 'b', tool_use_id: id })
   await complete($)
@@ -138,7 +139,7 @@ test('a file changed twice counts once, with the lines of both', async ($, on) =
 test('lines that were not counted are not told', async ($, on) => {
   session(on, { tool: () => ({ result: { stdout: '', bashEditDiff: { files: [], moreFiles: 0, changedFiles: ['/work/a.bin'], changedLines: [null] } } }) })
   await start($)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await onCard($, 'Tests')
   await $.tool.call({ tool: 'Bash', command: 'x', tool_use_id: 'x' })
   await complete($)
@@ -150,7 +151,7 @@ test('a turn that changed nothing has no row for it, whatever the one before cha
   session(on, { tool: () => ({ result }) })
   await start($)
   for (const id of ['m1', 'm2']) {
-    await $.turn.start({ turnId: id })
+    await working($, id)
     await onCard($, 'Tests', id)
     await $.tool.call({ tool: 'Edit', file_path: '/work/a.js', old_string: 'a', new_string: 'b', tool_use_id: id })
     await complete($)
@@ -164,7 +165,7 @@ test('a turn that changed nothing has no row for it, whatever the one before cha
 test('the numbers show in default and verbose, not in focus', async ($, on) => {
   session(on, { usage: () => costing(1) })
   await start($)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await onCard($, 'Tests')
   await complete($)
   const shown: boolean[] = []
@@ -224,7 +225,7 @@ test("the next feature's numbers start over", async ($, on) => {
 test("what a resumed session had cost isn't this turn's", async ($, on) => {
   session(on, { usage: () => costing(40) })
   await start($)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await onCard($, 'Tests')
   await complete($)
   expect(await onCard($, 'Cost')).toBe(true)
@@ -281,7 +282,7 @@ test('the cache warning waits for Claude to stop, and gives no toast when they a
 test("measures that can't be read leave the turn as it is", async ($, on) => {
   session(on, { usage: () => { throw new Error('no ledger') } })
   await start($)
-  await $.turn.start({ turnId: 't' })
+  await working($)
   await onCard($, 'Tests')
   await complete($, 2000)
   expect(await onCard($, '2 s')).toBe(true)

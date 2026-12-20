@@ -43,7 +43,6 @@ const WORKING = 'Working'
 const REPLIES_FROM = { opening: 'focus', narration: 'verbose' }
 // The modes the results card's numbers, and the files it names, show from.
 const FACTS_FROM = 'default'
-const FILES_FROM = 'verbose'
 // What the log says of each stretch of work, for bash hey metrics:show.
 const SPENT = 'hey.metrics.usage'
 const DONE = 'done'
@@ -98,6 +97,9 @@ let storedAt = 0
 const meter = createMeter()
 let changed = new Map()
 const facts = new Map()
+// The replies drawn as the results card: the answers of turns that did work.
+const cards = new Set()
+let hasStageMoved = false
 // The prompt cache about to expire, and the timer that looks at it again.
 let expiring = null
 let cacheTimer = null
@@ -262,7 +264,21 @@ async function closeTurn($, durationMs) {
   await closeStretch($, stageNow())
   const usd = meter.endTurn()
   const id = replies.arrivals.at(-1) || [...replies.seen].at(-1)
-  if (id && !facts.has(id)) facts.set(id, { usd, durationMs, changed })
+  if (!id || facts.has(id)) return
+  facts.set(id, { usd, durationMs, changed })
+  if (hasWorked()) cards.add(id)
+}
+
+// Whether the turn did work: it changed files, or moved a stage.
+const hasWorked = () => changed.size > 0 || hasStageMoved
+
+// Whether reply <id> is the results card: the answer of a turn that did work.
+// While the turn goes on, a report after work is taken as its answer, unless
+// it turned out to come before a call.
+function isCard(id) {
+  if (cards.has(id)) return true
+  const block = replies.blocks[replies.arrivals.indexOf(id)]
+  return isWorking && hasWorked() && !hiddenReplies.has(id) && block !== 'opening' && block !== 'narration'
 }
 
 // The results card's rows about the turn reply <id> ended.
@@ -273,7 +289,6 @@ function factsOf(id) {
   const rows = [turn.usd === null ? { label: 'Time', value: time } : { label: 'Cost', value: cost(turn.usd) + ' · ' + time }]
   if (!turn.changed.size) return rows
   rows.push({ label: 'Changes', value: changesText(turn.changed) })
-  if (showsIn(mode, FILES_FROM)) rows.push(...[...turn.changed.keys()].map((file) => ({ label: '', value: file.split(root + '/').join('') })))
   return rows
 }
 
@@ -451,6 +466,7 @@ async function publish($, events, { isWaiting = false } = {}) {
     else if (effect.type === 'hide') hiddenReplies.add(effect.id)
   }
   if (stages !== before) {
+    hasStageMoved = true
     await closeStretch($, stage)
     // A stage reached before and not any more: another piece of work began
     if (!before.reached.every((id) => stages.reached.includes(id))) meter.startOver()
@@ -558,6 +574,8 @@ export function register(on) {
     } catch {
       // A name already taken: dotHey works without it
     }
+    // The status panel opens with the session
+    if (!isPaneOpen) await toggleStatus($).catch(() => {})
     return next(e)
   })
 
@@ -649,6 +667,7 @@ export function register(on) {
     replies = turnStarted(replies)
     announcedSkills = 0
     changed = new Map()
+    hasStageMoved = false
     entries.push({ breaksFrom: 'focus' })
     meter.startTurn(await $.clock.now())
     await publish($, derive(compiled, 'turn-start', {}, { ...SOURCE, turn: e.turnId }))
@@ -767,14 +786,15 @@ export function register(on) {
   // A reply: its banners as steps, a report as the results card, narration
   // only in verbose; any other text as Claude Code draws it. Where narration is
   // hidden, a reply that may still be some waits until that's known, so nothing
-  // shows and then goes; a report never waits. The wait holds a blank row, as
+  // shows and then goes. A report is the results card only as the answer of a
+// turn that did work, and waits too until that's known; any other is a reply. The wait holds a blank row, as
   // one with no height may stay hidden once there's something to draw
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     replies = drawn(replies, e.requestId, isWorking)
     if (mode === OFF) return next(e)
     const el = $.ui.resolve(e)
     const { events, rest } = split(compiled, e.props.text, SOURCE)
-    const isReport = derive(compiled, 'reply', { text: rest }, SOURCE).some((event) => reactionTo(compiled, event).card === 'report')
+    const isReport = derive(compiled, 'reply', { text: rest }, SOURCE).some((event) => reactionTo(compiled, event).card === 'report') && isCard(e.requestId)
     const isWaiting = !isReport && isWorking && isUndecided(replies, e.requestId)
     if (isWaiting && !showsIn(mode, REPLIES_FROM.narration)) return el.Text({ children: [' '] })
     const shown = stepsOfReply(e.requestId, events)
