@@ -68,7 +68,15 @@ The reply that ends a turn of work is a report: its outcome and state, one line 
 
 ## Claude Code interface
 
-dotHey extends the Claude Code interface to display the work as short steps, with the result of each one. The current step replaces Claude Code's spinner, and finished work is displayed in a results card.
+dotHey extends the Claude Code interface to display the work as short steps, with the result of each one. What a turn displays depends on what Claude does in it, as Claude Code reports it, never on what a reply says:
+
+| Turn | Displays |
+|---|---|
+| Chat: no tool call | Claude Code's own interface |
+| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, and a line under the answer with the turn's time, cost and changes |
+| Process: a dotHey workflow, such as building a feature | The task's steps, with the workflow's stages in the status panel and the line above the prompt. A process can last several turns, and closes with a results card when its skill finishes it |
+
+The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the last test run, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
 
 | Command | Result |
 |---|---|
@@ -79,15 +87,15 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 | Mode | Displays |
 |---|---|
 | `focus` | Only the key steps |
-| `default` | The steps, with their key details. Every session starts in this mode |
-| `verbose` | Everything dotHey knows about each step: commands, paths, arguments, and files |
+| `default` | The steps, with their key details |
+| `verbose` | Everything dotHey knows about each step: commands, paths, arguments, and files. Every session starts in this mode, and a mode chosen lasts the session, also when the extension reloads |
 | `off` | Claude Code's own interface, without dotHey's output |
 
-Notices and the line above the prompt are disabled by default. To enable them, use the `ui.toasts` and `ui.promptLine` [settings](../configuration/settings.md).
+Notices and the line above the prompt are disabled by default; in VS Code, the line above the prompt is displayed above the prompt box. To enable them, use the `ui.toasts` and `ui.promptLine` [settings](../configuration/settings.md).
 
 To assign a custom shortcut to the status panel, add `"ctrl+x s": "command:hey-status"` to a `Chat` block in `~/.claude/keybindings.json`.
 
-The extension requires Claude Code 2.1.287 or later.
+The extension requires Claude Code 2.1.287 or later; the results card's row in the transcript, 2.1.314 or later. Where an organization's managed settings apply, Claude Code passes over some of the extension's events, and the status panel says which notices aren't available.
 
 ## Activity log
 

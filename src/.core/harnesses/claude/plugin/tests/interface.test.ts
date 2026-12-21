@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 import { CARD, PANEL, ROLES } from '../hooks/lib/theme.js'
-import { STATUS, emit, inDefault, working, session, site, start, toolUse } from './session.ts'
+import { STATUS, emit, inDefault, ran, working, session, site, start, toolUse } from './session.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const BAND = { hasSurvey: false, isWorking: true, maxRows: 3, bodyColumns: 120 }
@@ -92,27 +92,6 @@ test('a later reply never shows and then hides: it waits until it is known to be
   for (const id of ['m2', 'm3']) expect(await shows($, id, 'The answer is 42.')).toBe(true)
 })
 
-test('a report shows as its card from the first drawing, and stays after the turn in every mode but off', async ($, on) => {
-  session(on)
-  await start($)
-  await working($)
-  await shows($, 'm1', 'On it.')
-  await $.tool.call({ tool: 'Read', file_path: '/work/a' })
-  const text = '✅ Built it · Ready for review\n- Tests: 3 passed'
-  const hasCard = async () => {
-    const card = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }, 'm2'))
-    const isShown = (await card.find({ type: 'Text', text: 'Tests' })) !== undefined
-    await card.unmount()
-    return isShown
-  }
-  expect(await hasCard()).toBe(true)
-  await $.turn.complete({ turnId: 't', answer: text, durationMs: 1, isAborted: false, usage: null })
-  for (const mode of ['focus', 'default', 'verbose']) {
-    await $.command.run({ command: 'hey-mode', args: mode })
-    expect(await hasCard()).toBe(true)
-  }
-})
-
 test('a reply on hold keeps a row of its own', async ($, on) => {
   session(on)
   await start($)
@@ -164,16 +143,6 @@ test("a bash hey command's result never waits for the status to be read again", 
   release()
   await call
   expect(wasDone).toBe(true)
-})
-
-test('a report with lists and wrapped lines under its lines is still a card', async ($, on) => {
-  session(on)
-  await start($)
-  await working($)
-  const text = '✅ Built f006:\n- **Focus:** hides activity,\n  wrapped here.\n\n⚠ One heads-up.\n🔷 Try it.'
-  const card = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }))
-  expect(await card.find({ type: 'Text', text: 'Focus' })).toBeDefined()
-  expect(await card.find({ type: 'Text', text: 'Heads-up:' })).toBeDefined()
 })
 
 test('a reply that only mentions an icon later is not a report', async ($, on) => {
@@ -228,14 +197,6 @@ test("the theme sets no colors, so Claude Code's defaults apply", () => {
 
 // Edge
 
-test('a banner and text in one reply: the banner as a step, the text kept', async ($, on) => {
-  session(on)
-  await start($)
-  const message = await $.ui.mount(site('AssistantMessage', { text: 'Starting the plan.\n🗺️🗺️🗺️ BEGIN DRAFTING PLAN', isFirstOfReply: true }))
-  expect(await message.find({ type: 'Text', text: 'Drafting plan' })).toBeDefined()
-  expect(await message.find({ type: 'Markdown' })).toMatchObject({ props: { text: 'Starting the plan.' } })
-})
-
 test('no toast while the panel is open; closing it brings them back', async ($, on) => {
   const toasts: string[] = []
   session(on, { toasts })
@@ -250,7 +211,8 @@ test('no toast while the panel is open; closing it brings them back', async ($, 
 test('an emitted stage draws as its step, not as a command', async ($, on) => {
   session(on)
   await start($)
-  const row = await $.ui.mount(site('ToolUse', toolUse('Bash', { command: 'bash hey events:emit hey.work.stage.started stage=coding' })))
+  const command = 'bash hey events:emit hey.work.stage.started stage=coding'
+  const row = await $.ui.mount(site('ToolUse', toolUse('Bash', { command }, { output: ran({ tool: 'Bash', command }).result })))
   expect(await row.find({ type: 'Text', text: 'Coding' })).toBeDefined()
   expect(await row.find({ type: 'Text', text: /bash hey/ })).toBeUndefined()
 })
@@ -383,6 +345,7 @@ test('the spinner turns no more than four times a second', async ($, on) => {
   const clock = session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
+  await $.tool.call({ tool: 'Read', file_path: '/work/a', tool_use_id: 'r' })
   const frames = new Set()
   for (let time = 0; time < 1000; time += 50) {
     await clock.advance(50)

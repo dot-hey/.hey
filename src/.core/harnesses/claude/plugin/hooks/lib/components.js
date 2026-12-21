@@ -4,7 +4,7 @@
 
 import { CARD, ICONS, PANEL, ROLES, SPINNER } from './theme.js'
 import { indexOf } from '../listeners/progress.js'
-import { linkPieces } from './report.js'
+import { DEFAULT_TITLE, linkPieces } from './card.js'
 import { clip } from './format.js'
 import { spentText } from './usage.js'
 
@@ -107,28 +107,26 @@ function cardRow(el, label, value, role = 'text') {
   return el.Box({ flexDirection: 'row', children: [el.Box({ width: LABEL_WIDTH, flexShrink: 0, children: [span(el, 'title', label)] }), cardValue(el, role, value)] })
 }
 
-// The card that reports finished work (lib/report.js): the outcome and its
-// state, the rows that apply, with the mod's own after them (<facts>, { label,
-// value } too), the heads-ups and the action; the rest goes under it. Each
-// on one line, cut to fit, and only the first ones.
-export function reportCard(el, report, columns = 0, facts = []) {
+// The results card (lib/card.js): the outcome and its state, the rows that
+// apply, the heads-ups and the action. Each on one line, cut to fit, and only
+// the first ones.
+export function reportCard(el, report, columns = 0) {
   const width = Math.max(LABEL_WIDTH * 2, Math.min(CARD_WIDTH, (columns || CARD_WIDTH) - CARD_FRAME))
   const rule = () => span(el, 'muted', '─'.repeat(width - CARD_FRAME), { wrap: 'truncate-end' })
-  const title = 'Report' + (report.title ? ' · ' + report.title : '')
-  const state = (report.hasFailed ? ICONS.error + ' ' : '') + report.state
-  const children = [el.Box({ flexDirection: 'row', justifyContent: 'space-between', columnGap: 2, children: [span(el, 'title', title), span(el, report.hasFailed ? 'error' : 'title', state)] })]
+  const state = clip((report.hasFailed ? ICONS.error + ' ' : '') + report.state, LABEL_WIDTH * 2)
+  const titleWidth = width - CARD_FRAME - state.length - 2
+  const title = report.title ? [span(el, 'title', DEFAULT_TITLE + ' ·'), span(el, 'title', clip(report.title, titleWidth - DEFAULT_TITLE.length - 3))] : [span(el, 'title', DEFAULT_TITLE)]
+  const children = [el.Box({ flexDirection: 'row', justifyContent: 'space-between', columnGap: 2, children: [line(el, title), span(el, report.hasFailed ? 'error' : 'title', state)] })]
   const fit = (text) => clip(text, width - CARD_FRAME - LABEL_WIDTH)
-  const rows = [...report.rows.slice(0, CARD_ROWS - facts.length), ...facts]
-  if (rows.length) children.push(rule(), ...rows.map((row) => cardRow(el, row.label, fit(row.value))))
+  const rows = report.rows.slice(0, CARD_ROWS)
+  if (rows.length) children.push(rule(), ...rows.map((row) => cardRow(el, row.label, fit(row.value), row.role)))
   const headsUp = report.headsUp.slice(0, CARD_HEADS_UP)
   if (headsUp.length) {
     const isList = headsUp.length > 1
     children.push(rule(), ...headsUp.map((text, index) => cardRow(el, index ? '' : HEADS_UP, fit(isList ? index + 1 + '. ' + text : text))))
   }
   if (report.actions.length) children.push(rule(), cardRow(el, ACTION, fit(report.actions[0])))
-  const card = el.Box({ ...CARD, flexDirection: 'column', width, children })
-  const parts = report.outside ? [card, el.Markdown({ text: report.outside })] : [card]
-  return el.Box({ flexDirection: 'column', marginTop: 1, rowGap: 1, children: parts })
+  return el.Box({ ...CARD, flexDirection: 'column', marginTop: 1, width, children })
 }
 
 // The stages as a vertical stepper: done, current (spinning while Claude

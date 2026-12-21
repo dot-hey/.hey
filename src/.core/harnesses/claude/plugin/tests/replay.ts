@@ -1,13 +1,18 @@
 // Plays a recording (tools/recording.mjs) on the mod: its events in order and
 // in time, each call waiting for its result as it did, and every drawing kept.
 // faults() then says what no one should see in them.
-import { site, start } from './session.ts'
+import { envelope, site, start } from './session.ts'
 
 // How long a reply or a row may stay blank before it shows, in milliseconds.
 const BLANK_MS = 300
 const SPINNER = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/g
 
 type Drawing = { at: number; id: string; kind: 'reply' | 'calls'; calls?: string[]; titles: string[]; text: string; rows: number }
+
+// What the emits of a recorded <command> printed: the recording keeps no
+// output, and bash hey events:emit always prints its event's envelope.
+const EMIT = /(?:^|[\n;&|])\s*bash hey events:emit (hey(?:\.[a-z][a-z0-9-]*)+)([^\n;&|]*)/g
+const emitted = (command) => [...String(command ?? '').matchAll(EMIT)].map((found) => JSON.stringify(envelope(found[1], found[2])) + '\n').join('')
 
 // A promise, and what settles it.
 const pending = () => {
@@ -85,7 +90,8 @@ export async function play($, clock, stubs, recording): Promise<Drawing[]> {
     } else if (one.kind === 'call-end') {
       const call = stubs.calls.get(one.id)
       const { stdout, changedFiles, isError } = one.result
-      call.result = { result: { stdout, stderr: '', ...(changedFiles ? { bashEditDiff: { changedFiles } } : {}) }, ...(isError ? { isError: true } : {}) }
+      const printed = emitted(call.input.command) + stdout
+      call.result = { result: { stdout: printed, stderr: '', ...(changedFiles ? { bashEditDiff: { changedFiles } } : {}) }, ...(isError ? { isError: true } : {}) }
       call.ended.settle(call.result)
     } else if (one.kind === 'turn-end') await $.turn.complete({ turnId: 't' + turn, answer: one.answer, reason: 'answer', durationMs: 1, isAborted: false, usage: null })
     await settle()

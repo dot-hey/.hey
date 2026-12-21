@@ -51,3 +51,6 @@ Build what the plan covers, nothing past it. Refactors, cleanups, and improvemen
 
 ## Finishing
 Output exactly: ✅✅✅ DONE IMPLEMENTING
+
+Then, unless `hey-build-full-feature` runs this skill, run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card. The chain closes it once, at its end.
+

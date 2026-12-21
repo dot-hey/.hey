@@ -72,4 +72,6 @@ Test what the plan covers. Anything the plan lists as out of scope gets no test.
 ## Finishing
 Output exactly: ✅✅✅ DONE WRITING TESTS
 
+Then, unless `hey-build-full-feature` runs this skill, run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card. The chain closes it once, at its end.
+
 Then stop. The tests are red by design — do not write implementation code to turn them green.

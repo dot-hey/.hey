@@ -15,6 +15,8 @@ const COMMAND = 'command'
 const OWN_COMMAND = /^(?:bash\s+)?(?:\S*\/)?hey(?:\s|$)/
 const WRITE = 'Write'
 const CLOSING_ICON = '✅'
+// Where a rule's payload comes from: the envelope the command printed.
+const ENVELOPE = 'envelope'
 
 let sequence = 0
 
@@ -177,10 +179,31 @@ function eventOf(compiled, rule, found, call, { isOnly, at }) {
   if (rule.outputRegex && !read && !call.isSole) return []
   Object.assign(fields, read?.groups || {})
   if (rule.needsStatus && !(isOver(call) && ownsStatus(call.commands, at, call.hasFailed))) return []
+  if (rule.payloadFrom === ENVELOPE) {
+    // What the command printed proves it ran, whatever the call's other
+    // commands came to; a refused call ran none of them
+    const sent = call.result.deny ? null : envelopeIn(call.output, fields.name)
+    return sent ? [make(compiled, rule, { name: sent.name, sent: sent.payload }, { ...call.source, kind: on })] : []
+  }
   const outcome = call.hasFailed && (call.isSole || rule.needsStatus) ? 'error' : 'ok'
   if (rule.only && rule.only !== outcome) return []
   Object.assign(fields, { outcome: rule.outcomes?.[outcome] || outcome, output, said: firstLine(output) })
   return [make(compiled, rule, fields, { ...call.source, kind: on })]
+}
+
+// The event a command printed for <name>, as bash hey events:emit prints it:
+// a line of <output> holding a JSON envelope of that name; null when none does.
+function envelopeIn(output, name) {
+  for (const line of String(output || '').split('\n')) {
+    if (!line.trim().startsWith('{')) continue
+    try {
+      const sent = JSON.parse(line)
+      if (sent?.name === name && sent.payload && typeof sent.payload === 'object' && !Array.isArray(sent.payload)) return sent
+    } catch {
+      // A line that only looks like JSON is no envelope
+    }
+  }
+  return null
 }
 
 // Whether a call ran to its end: one left in the background returns before it.
@@ -200,11 +223,16 @@ function changesOf(compiled, commands, events, result, source) {
 // Whether a banner's event says its skill is over.
 export const isClosing = ({ payload }) => payload.phase === 'DONE' || (!payload.phase && payload.icon === CLOSING_ICON)
 
+// The string values of <fields>: an envelope's payload is the command's to say.
+function textsOf(fields) {
+  return Object.fromEntries(Object.entries(fields || {}).filter(([, value]) => typeof value === 'string'))
+}
+
 // An event of <rule> from the fields its match gave.
 function make(compiled, rule, fields, source) {
   if (rule.kinds) fields.kind = rule.kinds[fields[rule.kindFrom]] || fields[rule.kindFrom] || ''
   const name = fill(rule.event, fields).replace(/\.{2,}/g, '.').replace(/\.$/, '')
-  const payload = rule.payloadFrom === 'args' ? parseArgs(fields.args) : { ...fields }
+  const payload = rule.payloadFrom === 'args' ? parseArgs(fields.args) : rule.payloadFrom === ENVELOPE ? textsOf(fields.sent) : { ...fields }
   const stage = compiled.stages.find((one) => one.id === payload.stage)
   if (stage) payload.stageLabel = stage.label
   return { ...envelope(compiled, name, payload, source), rule: rule.id }

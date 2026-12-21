@@ -100,4 +100,6 @@ The exact shape of a documented feature lives in `feature-template.md` (bundled 
 
 Your very last step before exiting the feature is to inform the user of task completion by responding with exactly: ✅✅✅ DONE DOCUMENTING FEATURE
 
+Then, unless `hey-build-full-feature` runs this skill, run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card. The chain closes it once, at its end.
+
 Then stop. Do not go on to implement the feature, plan the implementation, or touch any code — this skill's job ends at the documented file. Wait for the user to separately ask for implementation.

@@ -95,4 +95,6 @@ The contradictions are the only part needing the user's judgment; the rest is fi
 
 Output exactly: ✅✅✅ DONE DOCUMENTING DECISION
 
+Then run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card.
+
 Then stop. Implementing the decision, refactoring to comply with it, or editing the features it affects are separate, explicit asks.

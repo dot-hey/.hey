@@ -53,6 +53,16 @@ test_the_activity_log_is_registered_only_while_its_on() {
   assert_contains "hooks:run Stop" "$(registered Stop)"
 }
 
+test_the_hook_after_a_call_runs_before_the_guards_ever_watched_one() {
+  local command
+  continue_from claude claude
+  command=$(json_in '.hooks.PostToolUse[].hooks[].command | select(contains("hooks:run"))' "$PROJECT/$SETTINGS")
+  tool_event PostToolUse Skill '{"skill":"hey-setup"}' > "$SCRATCH/event.json"
+  INPUT="$SCRATCH/event.json" run env CLAUDE_PROJECT_DIR="$PROJECT" bash -c "$command"
+  assert_succeeded
+  assert_empty "$ERRORS"
+}
+
 # @tag f009
 test_dotheys_commands_are_allowed_in_the_settings_claude_reads() {
   outcome_of claude claude

@@ -11,11 +11,25 @@ export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfa
 export const USAGE = { startedAt: 0, context: { window: 200000 }, rateLimits: [] }
 
 // <answers> are what bash hey <arguments> prints as JSON, and <hooks> what the
-// person's own hooks answer an event.
-type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[] }
+// person's own hooks answer an event. <failOn> are the commands whose runs
+// fail, <places> the rows placed in the transcript (drawn only with
+// <isPlaced>), <raw> what a command prints as it is, <rejectOn> the commands
+// whose runs never end (rejected as a timeout), <policy> the managed settings, <saved> the mod's $.state
+// snapshot as a session holds it, and <written> each one it writes.
+type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); failOn?: string[]; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[]; raw?: Record<string, string>; rejectOn?: string[]; places?: unknown[]; isPlaced?: boolean; policy?: () => unknown; saved?: unknown; written?: unknown[] }
 
-export function session(on, { surfaces = ['terminal'], fail = false, toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [] }: Options = {}) {
+export function session(on, { surfaces = ['terminal'], fail = false, failOn = [], toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [], raw = {}, rejectOn = [], places = [], isPlaced = true, policy = () => ({}), saved, written = [] }: Options = {}) {
   const clock = mock.clock(on)
+  on('ui.place', ($, e) => {
+    places.push(e)
+    return { value: isPlaced ? { isPlaced: true, requestId: 'placed-' + e.id } : { isPlaced: false, reason: 'no attached surface draws placed rows yet' } }
+  })
+  on('settings.read', () => ({ value: policy() }))
+  on('state.get', () => ({ value: { value: saved, version: saved === undefined ? 0 : 1 } }))
+  on('state.set', ($, e) => {
+    written.push(e.value)
+    return { value: { isSet: true, version: written.length + 1 } }
+  })
   on('session.usage', () => ({ value: usage() }))
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('prompt.autocomplete', () => ({ suggestions }))
@@ -35,7 +49,7 @@ export function session(on, { surfaces = ['terminal'], fail = false, toasts = []
   on('ui.log', ($, e) => { logs.push(e.text); return { value: undefined } })
   on('ui.open', ($, e) => { opens.push(e); return { value: { isPlaced: true } } })
   on('ui.close', () => ({ value: undefined }))
-  on('tool.call', ($, e) => (tool ? tool(e) : { result: 'ok' }))
+  on('tool.call', ($, e) => (tool ? tool(e) : ran(e)))
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   on('ui.render', ($, e) => ({ type: 'Text', props: {}, children: ['drawn by Claude Code' + (e.props?.suffix ?? '')] }))
@@ -45,7 +59,9 @@ export function session(on, { surfaces = ['terminal'], fail = false, toasts = []
       return { value: { exitCode: 0, stdout: '', stderr: '' } }
     }
     runs.push([...e.argv])
-    if (typeof fail === 'function' ? fail() : fail) return { value: { exitCode: 1, stdout: '', stderr: 'boom' } }
+    if (rejectOn.includes(e.argv[2])) return { deny: 'timed out after 20000 ms' }
+    if (raw[e.argv.slice(2).join(' ')] !== undefined) return { value: { exitCode: 0, stdout: raw[e.argv.slice(2).join(' ')], stderr: '' } }
+    if ((typeof fail === 'function' ? fail() : fail) || failOn.includes(e.argv[2])) return { value: { exitCode: 1, stdout: '', stderr: 'boom' } }
     const named = answers[e.argv.slice(2).join(' ')]
     if (named) return { value: { exitCode: 0, stdout: JSON.stringify(named), stderr: '' } }
     const answer = e.argv.includes('events:rules') ? { core, plugins: [] }
@@ -54,6 +70,22 @@ export function session(on, { surfaces = ['terminal'], fail = false, toasts = []
     return { value: { exitCode: 0, stdout: answer ? JSON.stringify(answer) : 'ran ' + e.argv.slice(2).join(' '), stderr: '' } }
   })
   return clock
+}
+
+// What a Bash call prints as Claude Code gives it back: bash hey events:emit
+// prints its event's envelope, as the command does; anything else, ok.
+const EMIT = /^bash hey events:emit (\S+)(.*)$/
+export function ran(e) {
+  const found = e.tool === 'Bash' ? EMIT.exec(e.command || '') : null
+  if (!found) return { result: 'ok' }
+  return { result: { stdout: JSON.stringify(envelope(found[1], found[2])) + '\n', stderr: '', interrupted: false } }
+}
+
+// The envelope bash hey events:emit prints for <name> and its key=value <args>.
+export function envelope(name: string, args = '') {
+  const payload = {}
+  for (const pair of args.matchAll(/([A-Za-z][\w-]*)=(?:"([^"]*)"|'([^']*)'|(\S+))/g)) payload[pair[1]] = pair[2] ?? pair[3] ?? pair[4] ?? ''
+  return { name, id: 'hey-test', time: '2026-12-21T00:00:00Z', version: 1, source: { kind: 'emit' }, payload }
 }
 
 export const start = ($, surface = 'terminal') => $.session.start({ surface, isInteractive: true, cwd: '/work' })

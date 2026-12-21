@@ -3,20 +3,25 @@
 // each plugin's, read through bash hey events:rules); listeners
 // (listeners/) turn them into effects, applied here; lib/steps.js tells
 // which steps the tool calls make, and lib/components.js draws them (d003,
-// f006).
+// f006). What each turn is, a chat left as Claude Code draws it, a task or a
+// process, comes from lib/turns.js, and a process closes with the results
+// card lib/card.js makes of its facts (f010).
 
-import { compile, derive, isClosing, reactionTo } from './lib/events.js'
+import { compile, derive, reactionTo } from './lib/events.js'
 import { handle } from './listeners/index.js'
-import { initial, labelOf, summary } from './listeners/progress.js'
+import { initial, labelOf } from './listeners/progress.js'
+import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
 import { currentStep, indicator, nothing, reply, reportCard, statusPanel, stepList } from './lib/components.js'
-import { cost, duration, outputText, sentence } from './lib/format.js'
+import { cost, duration, outputText } from './lib/format.js'
+import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
 import { choose, DEFAULT_MODE, MODES, OFF, showsIn } from './lib/modes.js'
 import { arrived, drawn, followed, isUndecided, split, streamed, turnStarted } from './lib/replies.js'
-import { parseReport } from './lib/report.js'
-import { layout, partsOf, restoredIn, stateOf, stepIn } from './lib/steps.js'
+import { argumentsOf } from './lib/shell.js'
+import { layout, partsOf, restoredIn, stateOf } from './lib/steps.js'
 import { commandRows, recordRows, sourceOf, typedIn } from './lib/suggest.js'
+import { CHAT, PROCESS, called, initial as noTurn, isTakenOver, processFinished, processStarted, turnStarted as nextTurn } from './lib/turns.js'
 import { cacheDue, cacheText, createMeter, measureLines } from './lib/usage.js'
 
 const SESSION_HEADER = '# dotHey session context'
@@ -41,8 +46,13 @@ const FRAME_MS = 250
 const WORKING = 'Working'
 // The mode each kind of reply before a tool call shows from.
 const REPLIES_FROM = { opening: 'focus', narration: 'verbose' }
-// The modes the results card's numbers, and the files it names, show from.
-const FACTS_FROM = 'default'
+// The mode the line under a task's answer shows from.
+const LINE_FROM = 'default'
+// Where the mod's state is kept for the session ($.state, types/index.d.ts).
+const SNAPSHOT = { plugin: 'dothey', key: 'snapshot' }
+// The results cards' rows in the transcript, each with an id of its own.
+const CARD_ROW = 'dothey-card-'
+const OPEN_QUOTE = "A quote in /hey's arguments is left open: close it, then run it again."
 // What the log says of each stretch of work, for bash hey metrics:show.
 const SPENT = 'hey.metrics.usage'
 const DONE = 'done'
@@ -72,11 +82,11 @@ let frame = 0
 let spinner = null
 let columns = 0
 let replies = turnStarted()
-// The replies a listener hides, and each reply's banners drawn as steps.
+// The replies a listener hides, and the kind of turn each reply came in.
 const hiddenReplies = new Set()
-const bannerSteps = new Map()
-// Skill calls whose banner is still to come: their row already shows the step.
-let announcedSkills = 0
+const replyKinds = new Map()
+// The main conversation's turn: chat, task or process (lib/turns.js).
+let turn = noTurn()
 // The session's calls that declare a row, and what shows between them, in
 // order (lib/steps.js), and the steps they make in the current mode.
 let entries = []
@@ -92,14 +102,24 @@ const log = createLog()
 let conversation = ''
 let storing = null
 let storedAt = 0
-// What the session spends (lib/usage.js), the files the turn changed, and what
-// each reply that ended a turn says of it, by the reply's id.
+// What the session spends (lib/usage.js), and the files the turn changed.
 const meter = createMeter()
 let changed = new Map()
-const facts = new Map()
-// The replies drawn as the results card: the answers of turns that did work.
-const cards = new Set()
-let hasStageMoved = false
+// The process's facts, what it spent, and its skill's finish (its fields)
+// once it came; the results cards, placed in the transcript by their row's
+// id, or drawn under a reply, by the reply's id.
+const facts = createFacts()
+let spent = { ms: 0, usd: null }
+let finish = null
+let cardCount = 0
+const placedCards = new Map()
+const repliesCards = new Map()
+// The runs of bash hey that failed, and whether the organization's managed
+// settings keep the mod's settings hook events from it.
+const health = createHealth()
+let isReserved = false
+// The state last kept for the session, as JSON.
+let kept = ''
 // The prompt cache about to expire, and the timer that looks at it again.
 let expiring = null
 let cacheTimer = null
@@ -112,14 +132,6 @@ const listed = new Map()
 // The settings the interface follows (.hey/hey.json › ui).
 const hasToasts = () => mode !== OFF && status?.ui?.toasts === true
 const hasPromptLine = () => mode !== OFF && status?.ui?.promptLine === true
-
-// The band as plain text, for VS Code's status line.
-function bandLine(current) {
-  const parts = ['dotHey', current.status]
-  if (stages.current) parts.push(summary(compiled.stages, stages))
-  if (current.feature) parts.push(current.feature.id + ' ' + current.feature.name)
-  return parts.join(' · ')
-}
 
 // Records a call's <changes>, and what its row shows from then on.
 function track(id, changes) {
@@ -204,38 +216,41 @@ const isStepRunning = () => {
   return [...steps.values()].some((own) => own.some((one) => one.isRunning))
 }
 
-// The steps the banners of reply <id> show: an opening one, unless the skill's
-// call already shows it; a closing one shows nothing.
-function stepsOfReply(id, events) {
-  if (!bannerSteps.has(id)) {
-    const rows = []
-    for (const event of events) {
-      const row = reactionTo(compiled, event).row
-      const isBanner = row?.view === 'banner'
-      if (!row || (isBanner && isClosing(event))) continue
-      if (isBanner && announcedSkills > 0) {
-        announcedSkills -= 1
-        continue
-      }
-      rows.push({ title: isBanner ? sentence(row.title) : row.title || '', service: row.service || '', view: '', from: row.from || 'focus', details: [], items: row.item ? [{ text: row.item, from: row.itemFrom || 'default' }] : [], outcome: null, isRunning: false })
-    }
-    bannerSteps.set(id, rows)
-  }
-  return bannerSteps.get(id).map((parts) => stepIn(parts, mode)).filter(Boolean)
-}
-
 // Runs bash hey <args> in the project, never through a shell.
 async function hey($, args, stdin) {
   return $.process.run(['bash', root + '/hey', ...args], { cwd: root, env: { NO_COLOR: '1' }, stdin, timeoutMs: 20000 })
 }
 
+// What bash hey <args> answers as JSON; null when it answers nothing. A run
+// that fails is told once (lib/health.js), and is null too.
 async function heyJson($, args, stdin) {
+  let run
   try {
-    const run = await hey($, args, stdin)
-    return run.exitCode === 0 && run.stdout.trim() ? JSON.parse(run.stdout) : null
-  } catch {
-    return null
+    run = await hey($, args, stdin)
+  } catch (error) {
+    return failed($, args, failureOf(null, error))
   }
+  if (run.exitCode !== 0) return failed($, args, failureOf(run))
+  if (!run.stdout.trim()) return worked(args, null)
+  try {
+    return worked(args, JSON.parse(run.stdout))
+  } catch {
+    return failed($, args, failureOf(run))
+  }
+}
+
+function worked(args, value) {
+  health.worked(args)
+  return value
+}
+
+function failed($, args, reason) {
+  const told = health.failed(args, reason)
+  if (told) {
+    $.ui.log(told)
+    $.ui.invalidate('ui.render')
+  }
+  return null
 }
 
 // The stage in progress, empty when there's none.
@@ -258,38 +273,85 @@ async function closeStretch($, stage) {
   log.note(SPENT, { feature: stage ? status?.feature?.id ?? null : null, stage: stage || null, ...spent })
 }
 
-// What the turn that just ended came to, for its reply's card.
+// What the turn that just ended came to: its cost, and its time and cost
+// added to the process's while one is under way.
 async function closeTurn($, durationMs) {
   await measure($)
   await closeStretch($, stageNow())
   const usd = meter.endTurn()
-  const id = replies.arrivals.at(-1) || [...replies.seen].at(-1)
-  if (!id || facts.has(id)) return
-  facts.set(id, { usd, durationMs, changed })
-  if (hasWorked()) cards.add(id)
+  if (turn.kind === PROCESS) spent = { ms: spent.ms + durationMs, usd: usd === null ? spent.usd : (spent.usd ?? 0) + usd }
+  return usd
 }
 
-// Whether the turn did work: it changed files, or moved a stage.
-const hasWorked = () => changed.size > 0 || hasStageMoved
-
-// Whether reply <id> is the results card: the answer of a turn that did work.
-// While the turn goes on, a report after work is taken as its answer, unless
-// it turned out to come before a call.
-function isCard(id) {
-  if (cards.has(id)) return true
-  const block = replies.blocks[replies.arrivals.indexOf(id)]
-  return isWorking && hasWorked() && !hiddenReplies.has(id) && block !== 'opening' && block !== 'narration'
+// The line under a task's answer: its time, cost and changes.
+function lineOf(durationMs, usd) {
+  return [duration(durationMs), usd === null ? '' : cost(usd), changed.size ? changesText(changed) : ''].filter(Boolean).join(' · ')
 }
 
-// The results card's rows about the turn reply <id> ended.
-function factsOf(id) {
-  const turn = facts.get(id)
-  if (!turn || !showsIn(mode, FACTS_FROM)) return []
-  const time = duration(turn.durationMs)
-  const rows = [turn.usd === null ? { label: 'Time', value: time } : { label: 'Cost', value: cost(turn.usd) + ' · ' + time }]
-  if (!turn.changed.size) return rows
-  rows.push({ label: 'Changes', value: changesText(turn.changed) })
-  return rows
+// The results card of the process its finish closed: a row of its own in the
+// transcript where one can be placed, else under the turn's last reply. The
+// process's facts then start over.
+async function showCard($) {
+  const card = cardOf(facts.read(), finish, spent)
+  facts.reset()
+  spent = { ms: 0, usd: null }
+  finish = null
+  cardCount += 1
+  const id = CARD_ROW + cardCount
+  let isPlaced = false
+  try {
+    isPlaced = (await $.ui.place({ id })).isPlaced
+  } catch {
+    // Nothing draws placed rows here: the reply carries the card
+  }
+  if (isPlaced) placedCards.set(id, card)
+  else {
+    const last = replies.arrivals.at(-1) || [...replies.seen].at(-1)
+    if (last) repliesCards.set(last, card)
+  }
+  $.ui.invalidate('ui.render')
+}
+
+// What the mod keeps for the session, so a reload finds it as it was.
+async function persist($) {
+  const snapshot = { mode, stages, process: turn.isProcess, isPaneOpen }
+  const json = JSON.stringify(snapshot)
+  if (json === kept) return
+  try {
+    const answer = await $.state.set(SNAPSHOT, snapshot)
+    if (answer?.isSet !== false) kept = json
+  } catch {
+    // Kept the next time it changes
+  }
+}
+
+// The state the session kept before a reload, each part only when it's one
+// the mod could have written. Gives whether the status panel is wanted open.
+async function restore($) {
+  let saved
+  try {
+    saved = (await $.state.get(SNAPSHOT)).value
+  } catch {
+    return true
+  }
+  if (!saved || typeof saved !== 'object') return true
+  if (MODES.includes(saved.mode) && compiled.rules.length) mode = saved.mode
+  const isStages = typeof saved.stages?.current === 'string' && Array.isArray(saved.stages.reached) && saved.stages.reached.every((id) => typeof id === 'string')
+  if (isStages) stages = { current: saved.stages.current, reached: [...saved.stages.reached] }
+  if (saved.process === true) turn = processStarted(noTurn())
+  return saved.isPaneOpen !== false
+}
+
+// Whether the organization's managed settings are there: then Claude Code
+// runs none of the mod's hooks on its settings hook events. Only whether they
+// are is kept, never what they hold.
+async function readReserved($) {
+  try {
+    const policy = await $.settings.read({ source: 'policy' })
+    isReserved = Boolean(policy && typeof policy === 'object' && Object.keys(policy).length)
+  } catch {
+    isReserved = false
+  }
 }
 
 // Says when the prompt cache is about to expire, while Claude isn't working,
@@ -325,7 +387,7 @@ function showRestored($, id, answer) {
 // expire, and whether dotHey's instructions were loaded, once Claude Code
 // told of any. The mod is there, as it draws this.
 function noticesAt(now) {
-  const notices = expiring ? [{ role: 'warning', icon: '!', text: cacheText(expiring, now) }] : []
+  const notices = [...(expiring ? [{ role: 'warning', icon: '!', text: cacheText(expiring, now) }] : []), ...health.notices(), ...(isReserved ? [{ role: 'warning', icon: '!', text: RESERVED }] : [])]
   if (!instructions.size) return notices
   const isLoaded = [...instructions].some((file) => file.startsWith(root + '/') && INSTRUCTIONS.test(file.slice(root.length)))
   return [...notices, isLoaded
@@ -407,13 +469,6 @@ async function readDeclarations($) {
   }
 }
 
-// VS Code draws no band, so its status line stands in for it.
-async function showStatusLine($) {
-  const surfaces = await $.session.surfaces()
-  if (!surfaces.includes('vscode') || surfaces.includes('terminal')) return
-  await $.ui.status(status && hasPromptLine() ? bandLine(status) : undefined)
-}
-
 // The session context and the status, read again from bash hey. Both start at
 // once: a call started after the hook that asked for it has ended is refused.
 // What can't be read stays as it was known, and an older answer never replaces
@@ -429,7 +484,6 @@ async function refresh($) {
   answered = own
   if (answer) context = answer.hookSpecificOutput?.additionalContext || ''
   if (current) setStatus(current)
-  await showStatusLine($)
   $.ui.invalidate('ui.render')
 }
 
@@ -464,9 +518,14 @@ async function publish($, events, { isWaiting = false } = {}) {
     else if (effect.type === 'refresh') needsRefresh = true
     else if (effect.type === 'working') setWorking($, effect.isWorking)
     else if (effect.type === 'hide') hiddenReplies.add(effect.id)
+    else if (effect.type === 'process') turn = processStarted(turn)
+    else if (effect.type === 'card' && turn.isProcess) {
+      finish = effect.fields
+      turn = processFinished(turn)
+    }
   }
+  if (turn.kind === PROCESS) facts.take(events)
   if (stages !== before) {
-    hasStageMoved = true
     await closeStretch($, stage)
     // A stage reached before and not any more: another piece of work began
     if (!before.reached.every((id) => stages.reached.includes(id))) meter.startOver()
@@ -487,6 +546,7 @@ async function toggleStatus($) {
     await $.ui.open({ id: PANE, title: 'dotHey · status', ...(columns ? { columns: Math.max(28, Math.floor(columns / 3)) } : {}) })
   }
   $.ui.invalidate('ui.render')
+  await persist($)
 }
 
 export function register(on) {
@@ -532,6 +592,8 @@ export function register(on) {
       let piece = await answer.next()
       while (!piece.done) {
         if (started) pieces.push(piece.value)
+        // A tool call in the main conversation's stream makes its turn a task
+        if (!e.agentId && piece.value?.kind === 'tool') turn = called(turn)
         if (!e.agentId) await settle($, streamed(replies, piece.value))
         yield piece.value
         piece = await answer.next()
@@ -557,6 +619,7 @@ export function register(on) {
   // A reply as it joins the conversation, before it's drawn
   on('session.append', async ($, e, next) => {
     const hasText = e.door === 'response' && !e.agentId && Array.isArray(e.message?.content) && e.message.content.some((block) => block.type === 'text' && block.text?.trim())
+    if (hasText && !replyKinds.has(e.uuid)) replyKinds.set(e.uuid, turn.kind)
     if (hasText) await settle($, arrived(replies, e.uuid))
     return next(e)
   })
@@ -566,6 +629,8 @@ export function register(on) {
     conversation = await $.session.id()
     await measure($)
     await readDeclarations($)
+    const isPaneWanted = await restore($)
+    await readReserved($)
     await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
     try {
       await $.command.register({ name: 'hey', description: 'Run a dotHey command (bash hey …) without a turn', argumentHint: '<command> [args]', immediate: true })
@@ -574,8 +639,8 @@ export function register(on) {
     } catch {
       // A name already taken: dotHey works without it
     }
-    // The status panel opens with the session
-    if (!isPaneOpen) await toggleStatus($).catch(() => {})
+    // The status panel opens with the session, unless it was closed in it
+    if (isPaneWanted && !isPaneOpen) await toggleStatus($).catch(() => {})
     return next(e)
   })
 
@@ -634,7 +699,6 @@ export function register(on) {
       asked += 1
       answered = asked
       setStatus(current)
-      await showStatusLine($)
       $.ui.invalidate('ui.render')
     }
     conversation = await $.session.id()
@@ -665,27 +729,31 @@ export function register(on) {
   on('turn.start', async ($, e, next) => {
     if (e.agentId) return next(e)
     replies = turnStarted(replies)
-    announcedSkills = 0
+    turn = nextTurn(turn)
     changed = new Map()
-    hasStageMoved = false
     entries.push({ breaksFrom: 'focus' })
     meter.startTurn(await $.clock.now())
     await publish($, derive(compiled, 'turn-start', {}, { ...SOURCE, turn: e.turnId }))
     return next(e)
   })
 
-  // The reply that ends a turn: its events (a report closes the work), then
-  // the turn's end
+  // The turn's end: a process its skill finished closes with its card, a
+  // task's answer gets its line, and a chat is left as it is
   on('turn.complete', async ($, e, next) => {
-    if (!e.agentId) {
-      const source = { ...SOURCE, turn: e.turnId }
-      await closeTurn($, e.durationMs)
-      // A call the turn's end cut short is no longer running
-      for (const { id, call } of calls.values()) if (call.isRunning) track(id, { isRunning: false, isInterrupted: true })
-      await publish($, [...derive(compiled, 'reply', { text: split(compiled, e.answer, source).rest }, source), ...derive(compiled, 'turn-end', {}, source)])
-      await watchCache($)
-    }
-    return next(e)
+    if (e.agentId) return next(e)
+    const source = { ...SOURCE, turn: e.turnId }
+    const usd = await closeTurn($, e.durationMs)
+    // A call the turn's end cut short is no longer running
+    for (const { id, call } of calls.values()) if (call.isRunning) track(id, { isRunning: false, isInterrupted: true })
+    await publish($, derive(compiled, 'turn-end', {}, source))
+    await watchCache($)
+    const ended = await next(e)
+    const hasCard = mode !== OFF && turn.kind === PROCESS && finish !== null
+    if (hasCard) await showCard($)
+    if (finish !== null && !hasCard) finish = null
+    await persist($)
+    if (hasCard || mode === OFF || !isTakenOver(turn) || !showsIn(mode, LINE_FROM)) return ended
+    return { ...ended, text: [ended.text, lineOf(e.durationMs, usd)].filter(Boolean).join('\n') }
   })
 
   // Every tool call: the reply it follows, and its events before the call and
@@ -694,7 +762,7 @@ export function register(on) {
   on('tool.call', async ($, e, next) => {
     const hasRow = !e.agentId && Boolean(e.tool_use_id)
     const events = derive(compiled, 'tool', { tool: e.tool, input: e }, SOURCE)
-    if (!e.agentId && events.some((event) => event.name.startsWith('hey.skills.'))) announcedSkills += 1
+    if (!e.agentId) turn = called(turn)
     let before = []
     if (hasRow) before = begin(e.tool_use_id, { tool: e.tool, input: e })
     else if (!e.agentId) before = follow()
@@ -702,15 +770,20 @@ export function register(on) {
     const result = await next(e)
     const output = result.result ?? result.output
     const text = result.deny || outputText(output) || result.text || ''
-    if (!result.deny && !result.isError) changed = withChanges(changed, output)
+    if (!result.deny && !result.isError && !e.agentId) {
+      changed = withChanges(changed, output)
+      if (turn.kind === PROCESS) facts.changed(output)
+    }
     if (hasRow) track(e.tool_use_id, { output, text, deny: result.deny, isRunning: false, isErrored: Boolean(result.deny || result.isError) })
     await publish($, derive(compiled, 'result', { tool: e.tool, input: e, result, output: text }, SOURCE))
     $.ui.invalidate('ui.render')
+    await persist($)
     return result
   })
 
   on('command.run', { command: 'hey' }, async ($, e) => {
-    const args = (e.args || '').split(/\s+/).filter(Boolean)
+    const { words: args, isOpen } = argumentsOf(e.args || '')
+    if (isOpen) return { text: OPEN_QUOTE }
     try {
       const run = await hey($, args)
       return { text: (run.stdout + (run.stderr ? '\n' + run.stderr : '')).trim() || 'bash hey ' + args.join(' ') + ' printed nothing.' }
@@ -729,14 +802,17 @@ export function register(on) {
     const chosen = choose(mode, (e.args || '').trim())
     mode = chosen.mode
     steps = null
-    await showStatusLine($)
     $.ui.invalidate('ui.render')
+    await persist($)
     return { text: chosen.text }
   })
 
   on('ui.close', async ($, e, next) => {
-    if (e.id === PANE) isPaneOpen = false
-    return next(e)
+    if (e.id !== PANE) return next(e)
+    isPaneOpen = false
+    const closed = await next(e)
+    await persist($)
+    return closed
   })
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
@@ -756,7 +832,7 @@ export function register(on) {
   // The current step in place of Claude Code's spinner; nothing while a
   // step's own row is turning
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
-    if (mode === OFF) return next(e)
+    if (mode === OFF || !isTakenOver(turn)) return next(e)
     const el = $.ui.resolve(e)
     if (isStepRunning()) return nothing(el)
     const stage = stages.current === 'done' ? '' : labelOf(compiled.stages, stages.current)
@@ -783,28 +859,34 @@ export function register(on) {
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => (mode === OFF || e.props.isExpanded ? next(e) : nothing($.ui.resolve(e))))
   on('ui.render', { component: 'ToolProgress' }, async ($, e, next) => (mode === OFF ? next(e) : nothing($.ui.resolve(e))))
 
-  // A reply: its banners as steps, a report as the results card, narration
-  // only in verbose; any other text as Claude Code draws it. Where narration is
-  // hidden, a reply that may still be some waits until that's known, so nothing
-  // shows and then goes. A report is the results card only as the answer of a
-// turn that did work, and waits too until that's known; any other is a reply. The wait holds a blank row, as
-  // one with no height may stay hidden once there's something to draw
+  // A reply: as Claude Code draws it in a chat. In a task or a process,
+  // narration only in verbose, a skill's banner lines left out, the rest as
+  // written. Where narration is hidden, a reply that may still be some waits
+  // until that's known, so nothing shows and then goes; the wait holds a
+  // blank row, as one with no height may stay hidden once there's something
+  // to draw. A reply that carries a results card (where no row could be
+  // placed) has it under it
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     replies = drawn(replies, e.requestId, isWorking)
+    if (!replyKinds.has(e.requestId)) replyKinds.set(e.requestId, turn.kind)
     if (mode === OFF) return next(e)
+    const card = repliesCards.get(e.requestId)
     const el = $.ui.resolve(e)
+    const withCard = (body) => (card ? el.Box({ flexDirection: 'column', children: [body, reportCard(el, card, e.viewport?.columns)] }) : body)
+    if (replyKinds.get(e.requestId) === CHAT) return withCard(await next(e))
     const { events, rest } = split(compiled, e.props.text, SOURCE)
-    const isReport = derive(compiled, 'reply', { text: rest }, SOURCE).some((event) => reactionTo(compiled, event).card === 'report') && isCard(e.requestId)
-    const isWaiting = !isReport && isWorking && isUndecided(replies, e.requestId)
+    const isWaiting = isWorking && isUndecided(replies, e.requestId)
     if (isWaiting && !showsIn(mode, REPLIES_FROM.narration)) return el.Text({ children: [' '] })
-    const shown = stepsOfReply(e.requestId, events)
-    if (isReport) {
-      const card = reportCard(el, parseReport(rest), e.viewport?.columns, factsOf(e.requestId))
-      return shown.length ? el.Box({ flexDirection: 'column', children: [stepList(el, shown, { frame, root }), card] }) : card
-    }
     const isNarration = hiddenReplies.has(e.requestId)
-    if (!events.length && !isNarration) return next(e)
+    if (!events.length && !isNarration) return withCard(await next(e))
     const text = isNarration && !showsIn(mode, REPLIES_FROM.narration) ? '' : rest
-    return reply(el, shown, text, { isDim: isNarration, frame, root })
+    return withCard(reply(el, [], text, { isDim: isNarration, frame, root }))
+  })
+
+  // The results card, in a row of its own in the transcript
+  on('ui.render', { component: 'Placed' }, async ($, e, next) => {
+    const card = e.props.plugin === $.plugin.name ? placedCards.get(e.props.id) : undefined
+    if (!card) return next(e)
+    return reportCard($.ui.resolve(e), card, e.viewport?.columns)
   })
 }

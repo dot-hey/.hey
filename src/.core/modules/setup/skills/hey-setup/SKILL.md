@@ -69,4 +69,4 @@ Output exactly:
 ✅✅✅ DOTHEY IS SET UP
 ```
 
-Then stop: touch no other file and code nothing. Go on with the next start-up check in `DOTHEY.md`, when you're following it.
+Then touch no other file and code nothing. When `context` is still pending, invoke `hey-context` right away, without asking: setup isn't finished until the project's context is ready.

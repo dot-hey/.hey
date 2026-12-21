@@ -46,6 +46,12 @@ A command is a test run when it matches the project's own commands (`tests.comma
 
 dotHey doesn't extract results from the output, because every test runner has its own format. When neither source provides a result, none is displayed.
 
+## Processes and the results card
+
+- **Process:** a listener with `"process": true` makes the work a process, such as the skills of the feature workflow and `hey.work.stage.started`. A plugin declares its own workflows the same way.
+- **Results card:** `hey.work.finished`, whose listener has `"card": "results"`, closes a process with its card. Its payload fields `title`, `state`, `headsUp`, and `action` appear on the card as plain text.
+- **Emitted events:** an event from `bash hey events:emit` is read from the envelope that the command printed (`"payloadFrom": "envelope"`), and only for the event that the command itself names. Text that only looks like an envelope is not an event.
+
 ## Events from plugins
 
 A plugin can declare its own events, rules, listeners, and steps in an `events.json` file in its `dothey/` folder, with the same format.

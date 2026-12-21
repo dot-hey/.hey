@@ -6,9 +6,9 @@ import { session } from './session.ts'
 const drawing = (at, text, titles = text ? [text] : [], rows = 1) => ({ at, id: 'a', kind: 'calls' as const, text, titles, rows })
 
 // A real session, played again in <mode>.
-async function replayed($, on, mode) {
+async function replayed($, on, mode, places: unknown[] = []) {
   const stubs = replayStubs(on)
-  const clock = session(on, { tool: stubs.tool })
+  const clock = session(on, { tool: stubs.tool, places })
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'hey-mode', args: mode })
   return play($, clock, stubs, recording)
@@ -24,7 +24,13 @@ for (const mode of ['focus', 'default', 'verbose']) {
 
 test('every step of a real session is there at its end', { timeoutMs: 60000 }, async ($, on) => {
   const titles = titlesLeft(await replayed($, on, 'focus'))
-  for (const title of ["Preparing the project's context", 'Grounding in project facts', 'Building feature', 'Documenting feature', 'Specifying', 'Recording feature', 'Checking decisions', 'Planning', 'Writing tests', 'Testing', 'Coding', 'Report · Built it']) expect(titles).toContain(title)
+  for (const title of ["Preparing the project's context", 'Grounding in project facts', 'Building feature', 'Documenting feature', 'Specifying', 'Recording feature', 'Checking decisions', 'Planning', 'Writing tests', 'Testing', 'Coding']) expect(titles).toContain(title)
+})
+
+test("the real session's finish closes it with one card (f010)", { timeoutMs: 60000 }, async ($, on) => {
+  const places: unknown[] = []
+  await replayed($, on, 'focus', places)
+  expect(places).toHaveLength(1)
 })
 
 // Edge: the check itself

@@ -1,6 +1,8 @@
 // The declared reactions (events.json listeners) that aren't drawings:
 // toast, log, step (empty clears it), stepOfRow (the row's title), refresh, working (the spinners turn),
-// hide (the event's reply, in focus). Pure: effects out.
+// hide (the event's reply, in focus), process (the work is a process) and
+// card (the process is done, with the fields its results card shows). Pure:
+// effects out.
 
 export const declared = {
   name: 'declared',
@@ -14,6 +16,8 @@ export const declared = {
     if (reaction.refresh) effects.push({ type: 'refresh' })
     if (reaction.working != null) effects.push({ type: 'working', isWorking: reaction.working })
     if (reaction.hide && event.payload.id) effects.push({ type: 'hide', id: event.payload.id })
+    if (reaction.process) effects.push({ type: 'process' })
+    if (reaction.card) effects.push({ type: 'card', fields: { ...event.payload } })
     return effects
   },
 }

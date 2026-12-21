@@ -3,6 +3,7 @@ import core from './events.fixture.js'
 import { compile, derive, reactionTo } from '../hooks/lib/events.js'
 import { handle } from '../hooks/listeners/index.js'
 import { initial, summary } from '../hooks/listeners/progress.js'
+import { envelope } from './session.ts'
 
 const compiled = compile({ core, plugins: [] })
 const stages = compiled.stages
@@ -10,7 +11,12 @@ const run = (state, events, isPanelOpen = false) => {
   const effects = handle(compiled, events, { stages, state, steps: compiled.steps, isPanelOpen }, reactionTo)
   return { state: effects.filter((effect) => effect.type === 'stage').reduce((_, effect) => effect.state, state), effects }
 }
-const emit = (state, args) => run(state, derive(compiled, 'tool', { tool: 'Bash', input: { command: 'bash hey events:emit ' + args } }))
+// What bash hey events:emit <args> gives, read from the envelope it printed (f010).
+const emitted = (args) => {
+  const [name, ...rest] = args.split(' ')
+  return derive(compiled, 'result', { tool: 'Bash', input: { command: 'bash hey events:emit ' + args }, result: {}, output: JSON.stringify(envelope(name, rest.join(' '))) })
+}
+const emit = (state, args) => run(state, emitted(args))
 const tool = (state, name, input) => run(state, derive(compiled, 'tool', { tool: name, input }))
 const after = (state, name, input, res = {}, output = '') => run(state, derive(compiled, 'result', { tool: name, input, result: res, output }))
 
@@ -24,7 +30,7 @@ test('the work emits its stages; the progress listener follows', () => {
   expect(state).toEqual({ current: 'coding', reached: ['specifying', 'planning', 'writing-tests', 'coding'] })
 })
 
-test('tests, failures, docs and the report follow coding', () => {
+test('tests, failures, docs and the finish follow coding', () => {
   let { state } = emit(initial(), 'hey.work.stage.started stage=coding')
   state = tool(state, 'Bash', { command: 'npm test' }).state
   expect(state.current).toBe('running-tests')
@@ -32,7 +38,7 @@ test('tests, failures, docs and the report follow coding', () => {
   expect(state.current).toBe('coding')
   state = tool(state, 'Edit', { file_path: '/p/.hey/Features/f006--x.md' }).state
   expect(state.current).toBe('documenting')
-  state = run(state, derive(compiled, 'reply', { text: '✅ Done' })).state
+  state = emit(state, 'hey.work.finished').state
   expect(state.current).toBe('done')
   expect(state.reached).toContain('reporting')
 })
@@ -45,7 +51,7 @@ test('the declared listener gives steps, toasts and refreshes', () => {
 })
 
 test('the progress listener toasts a stage change only while the panel is closed', () => {
-  const started = derive(compiled, 'tool', { tool: 'Bash', input: { command: 'bash hey events:emit hey.work.stage.started stage=coding' } })
+  const started = emitted('hey.work.stage.started stage=coding')
   const toast = { type: 'toast', text: 'dotHey: 4/8 Coding' }
   expect(run(initial(), started).effects).toContainEqual(toast)
   expect(run(initial(), started, true).effects).not.toContainEqual(toast)

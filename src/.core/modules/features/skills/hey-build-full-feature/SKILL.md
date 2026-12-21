@@ -54,4 +54,4 @@ One feature per run. If the request covers several, document them separately and
 ## Finishing
 Output exactly: ✅✅✅ DONE BUILDING FEATURE
 
-Then run `bash hey events:emit hey.work.finished`, so dotHey's interfaces show the work as done.
+Then run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card.

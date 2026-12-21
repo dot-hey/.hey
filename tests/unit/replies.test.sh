@@ -102,3 +102,27 @@ test_a_session_id_cannot_lead_out_of_the_temporary_folder() {
   assert_empty "$OUTPUT"
   assert_empty "$(find "$SCRATCH" -name '*.replies')"
 }
+
+# --- Reports that keep to the card (f009)
+
+test_a_report_line_past_the_card_or_a_label_of_words_is_pointed_out() {
+  local reply long
+  long=$(printf 'x%.0s' $(seq 1 61))
+  for reply in $'✅ Fixed · Ready\n- Hook: '"$long" $'✅ Fixed · Ready\n- Text after the card: hidden' \
+    $'⚠️ Partly · Ready\n⚠️ '"$long" $'✅ Fixed · Ready\n🔷 '"$long"; do
+    after_reply "$reply"
+    assert_contains HEY-R-REPORT "$OUTPUT" "$reply"
+  done
+}
+
+test_a_report_within_the_card_and_what_is_no_report_add_nothing() {
+  local reply fit
+  # Characters are counted, not bytes: é and · take two and more
+  fit=$(printf 'é%.0s' $(seq 1 60))
+  for reply in $'✅ Fixed · Ready\n- Tests: 42 passed · 0 failed\n- Hook: '"$fit"$'\n⚠️ t009 is misnamed\n🔷 Run bash hey link' \
+    "Plain answer: $fit$fit" $'✅✅✅ DONE BUILDING FEATURE\n- A long label: '"$fit$fit" \
+    $'✅ Fixed · Ready\n```\n- Long code line: '"$fit$fit"$'\n```'; do
+    after_reply "$reply"
+    assert_empty "$OUTPUT" "$reply"
+  done
+}

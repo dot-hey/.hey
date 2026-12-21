@@ -37,10 +37,11 @@ test("Claude Code's own rows show only in off", async ($, on) => {
   }
 })
 
-test("the current step stands in for Claude Code's spinner, except in off", async ($, on) => {
+test("in a task, the current step stands in for Claude Code's spinner, except in off", async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
+  await $.tool.call({ tool: 'Read', file_path: '/work/a', tool_use_id: 'r' })
   for (const mode of MODES) {
     await setMode($, mode)
     expect(await shows($, NATIVE, 'Spinner', SPINNER)).toBe(mode === 'off')
@@ -51,15 +52,20 @@ test("the current step stands in for Claude Code's spinner, except in off", asyn
   expect(await shows($, 'Coding', 'Spinner', SPINNER)).toBe(true)
 })
 
-test("a skill's banners show only in off; a step stands in for the opening one", async ($, on) => {
+test("in a task, a skill's banner lines show only in off, and the rest of the reply stays (f010)", async ($, on) => {
   session(on)
   await start($)
+  await $.turn.start({ turnId: 't' })
+  await $.tool.call({ tool: 'Skill', skill: 'hey-create-task', tool_use_id: 's' })
   const begin = { text: 'On it.\n📌📌📌 BEGIN CREATING TASK', isFirstOfReply: true }
   const done = { text: '✅✅✅ DONE CREATING TASK', isFirstOfReply: true }
   for (const mode of MODES) {
     await setMode($, mode)
+    const drawn = await $.ui.mount(site('AssistantMessage', begin, 'begin'))
+    const markdown = await drawn.find({ type: 'Markdown' })
+    await drawn.unmount()
+    expect(markdown?.props.text ?? null).toBe(mode === 'off' ? null : 'On it.')
     expect(await shows($, NATIVE, 'AssistantMessage', begin, 'begin')).toBe(mode === 'off')
-    expect(await shows($, 'Creating task', 'AssistantMessage', begin, 'begin')).toBe(mode !== 'off')
     expect(await shows($, /./, 'AssistantMessage', done, 'done')).toBe(mode === 'off')
   }
 })

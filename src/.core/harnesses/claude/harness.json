@@ -67,8 +67,8 @@
       "Stop"
     ],
     "commands": {
-      "PostToolUse": "bash \"${XDG_CACHE_HOME:-$HOME/.cache}/dothey/guard$(cd \"$CLAUDE_PROJECT_DIR\" && pwd -P)/.state/check\" hooks:run {event} --harness claude",
-      "PostToolUseFailure": "bash \"${XDG_CACHE_HOME:-$HOME/.cache}/dothey/guard$(cd \"$CLAUDE_PROJECT_DIR\" && pwd -P)/.state/check\" hooks:run {event} --harness claude"
+      "PostToolUse": "check=\"${XDG_CACHE_HOME:-$HOME/.cache}/dothey/guard$(cd \"$CLAUDE_PROJECT_DIR\" && pwd -P)/.state/check\"; if [ -f \"$check\" ]; then bash \"$check\" hooks:run {event} --harness claude; else bash \"$CLAUDE_PROJECT_DIR\"/hey hooks:run {event} --harness claude; fi",
+      "PostToolUseFailure": "check=\"${XDG_CACHE_HOME:-$HOME/.cache}/dothey/guard$(cd \"$CLAUDE_PROJECT_DIR\" && pwd -P)/.state/check\"; if [ -f \"$check\" ]; then bash \"$check\" hooks:run {event} --harness claude; else bash \"$CLAUDE_PROJECT_DIR\"/hey hooks:run {event} --harness claude; fi"
     },
     "unwatched": [
       "Read", "Glob", "Grep", "LS", "Write", "Edit", "MultiEdit", "NotebookEdit", "NotebookRead",

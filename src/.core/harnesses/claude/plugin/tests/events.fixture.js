@@ -1,5 +1,5 @@
 export default {
-  "description": "dotHey's events, declared once. events: each fact dotHey knows, named hey.<domain>.<entity>[...].<pastTenseVerb>, with its payload fields. rules: how facts are derived from a harness's activity (on: tool, before a call; result, after it; text, each line of a reply; reply, a reply's first line; or a moment, which needs no pattern: session, turn-start, turn-end, opening, a turn's first reply once a tool call follows it, and narration, a later one); other facts are emitted where they happen (bash hey events:emit). listeners: what dotHey's interfaces do with each fact, keyed by name, prefix (hey.work catches hey.work.stage.started) or * for one segment. A listener's row is a one-line step: title, detail (the technical side, in verbose), item, outcome (with isError when it failed), lines (output lines shown as items: pattern, from, max), service (an integration's name), and from and itemFrom, the mode each shows from (focus, default or verbose; a failure always shows), with fromWithoutStage in place of from while no stage is in progress. calls: the row of a call no listener declares one for, by its tool's name (the first match; its fields are the call's input, the tool, and the pattern's named groups); a failure shows from default on. A shell call is read one command at a time: a rule on its command runs on each, with what leads to it (if, sudo, VAR=x) left out, and files it changed are derived as if they had been written. What the call printed is told for a command only when it ran alone, or through a rule's own output pattern, when no other command matches the rule. A rule may also have when and unless (patterns its text has to match first, or mustn't), each (one event for every match, not the first), only (ok or error), and needsStatus (no event unless the call's exit status is surely that command's). runners lists what runs tests, as commands (its words, with options between them and its program wherever it is), through (what runs another command) and scripts (file names), * standing for any part of a word; a plugin's are added, and the project's own (tests.commands in its settings) come first. A rule with isTestRun matches what they tell, in place of a pattern. What a run printed is never read for its results. A listener's stepOfRow makes its row's title the current step, which gives way to the stage in progress. Patterns are regular expressions; {name} fills in a payload field, and { oneOf: [...] } takes the first text whose fields are all there. Plugins add their own in an events.json at their root, after these and never replacing them.",
+  "description": "dotHey's events, declared once. events: each fact dotHey knows, named hey.<domain>.<entity>[...].<pastTenseVerb>, with its payload fields. rules: how facts are derived from a harness's activity (on: tool, before a call; result, after it; text, each line of a reply; reply, a reply's first line; or a moment, which needs no pattern: session, turn-start, turn-end, opening, a turn's first reply once a tool call follows it, and narration, a later one); other facts are emitted where they happen (bash hey events:emit). listeners: what dotHey's interfaces do with each fact, keyed by name, prefix (hey.work catches hey.work.stage.started) or * for one segment. A listener's row is a one-line step: title, detail (the technical side, in verbose), item, outcome (with isError when it failed), lines (output lines shown as items: pattern, from, max), service (an integration's name), and from and itemFrom, the mode each shows from (focus, default or verbose; a failure always shows), with fromWithoutStage in place of from while no stage is in progress. calls: the row of a call no listener declares one for, by its tool's name (the first match; its fields are the call's input, the tool, and the pattern's named groups); a failure shows from default on. A shell call is read one command at a time: a rule on its command runs on each, with what leads to it (if, sudo, VAR=x) left out, and files it changed are derived as if they had been written. What the call printed is told for a command only when it ran alone, or through a rule's own output pattern, when no other command matches the rule. A rule may also have when and unless (patterns its text has to match first, or mustn't), each (one event for every match, not the first), only (ok or error), and needsStatus (no event unless the call's exit status is surely that command's). runners lists what runs tests, as commands (its words, with options between them and its program wherever it is), through (what runs another command) and scripts (file names), * standing for any part of a word; a plugin's are added, and the project's own (tests.commands in its settings) come first. A rule with isTestRun matches what they tell, in place of a pattern. What a run printed is never read for its results. A listener's stepOfRow makes its row's title the current step, which gives way to the stage in progress. A listener's process makes the work a process, which dotHey's interfaces show with its stages, over as many turns as it takes, until an event whose listener has card: results closes it with the results card. A rule with payloadFrom: envelope takes its event from what the command printed (the envelope bash hey events:emit prints), and only the one its own command names; payloadFrom: args takes key=value pairs from the matched text. Patterns are regular expressions; {name} fills in a payload field, and { oneOf: [...] } takes the first text whose fields are all there. Plugins add their own in an events.json at their root, after these and never replacing them.",
   "version": 1,
   "stages": [
     { "id": "specifying", "label": "Specifying" },
@@ -16,7 +16,7 @@ export default {
     "hey.turns.turn.started": { "description": "The agent started working on a message.", "payload": [] },
     "hey.turns.turn.finished": { "description": "The agent finished working on a message.", "payload": [] },
     "hey.work.stage.started": { "description": "The work moved to a stage.", "payload": ["stage"] },
-    "hey.work.finished": { "description": "The work is done.", "payload": [] },
+    "hey.work.finished": { "description": "The work is done. Its skill tells the outcome and its state (title, state), and may add one heads-up and one action (headsUp, action), for the results card.", "payload": ["title", "state", "headsUp", "action"] },
     "hey.work.note.added": { "description": "A note on the work, for the person.", "payload": ["text"] },
     "hey.skills.*.started": { "description": "A dotHey skill was invoked.", "payload": ["skill", "args"] },
     "hey.commands.*.started": { "description": "A bash hey command without a verb (e.g. link) started.", "payload": ["namespace", "kind", "args"] },
@@ -38,7 +38,6 @@ export default {
     "hey.work.question.asked": { "description": "The agent asked the person a question.", "payload": ["tool"] },
     "hey.replies.opening.sent": { "description": "A turn's first reply was followed by a tool call.", "payload": ["id"] },
     "hey.replies.narration.sent": { "description": "A later reply was followed by a tool call.", "payload": ["id"] },
-    "hey.replies.report.sent": { "description": "A reply in the report format was sent.", "payload": ["icon"] },
     "hey.replies.banner.shown": { "description": "A reply showed a skill's banner line.", "payload": ["icon", "phase", "name"] }
   },
   "runners": {
@@ -85,12 +84,12 @@ export default {
     { "id": "narration", "on": "narration", "event": "hey.replies.narration.sent" },
     {
       "id": "emit",
-      "on": "tool",
+      "on": "result",
       "tool": "Bash",
       "field": "command",
-      "pattern": "^(?:bash\\s+)?(?:\\S*/)?hey\\s+events:emit\\s+(?<name>hey(?:\\.[a-z][a-z0-9-]*)+)(?<args>[\\s\\S]*)",
+      "pattern": "^(?:bash\\s+)?(?:\\S*/)?hey\\s+events:emit\\s+(?<name>hey(?:\\.[a-z][a-z0-9-]*)+)(?:\\s|$)",
       "event": "{name}",
-      "payloadFrom": "args"
+      "payloadFrom": "envelope"
     },
     {
       "id": "skill",
@@ -218,12 +217,6 @@ export default {
       "event": "hey.code.file.changed"
     },
     {
-      "id": "report",
-      "on": "reply",
-      "pattern": "^(?<icon>✅|⚠\\uFE0F?|❌)(?!\\k<icon>)",
-      "event": "hey.replies.report.sent"
-    },
-    {
       "id": "banner",
       "on": "text",
       "pattern": "^(?<icon>\\S+?)\\k<icon>\\k<icon> (?:(?<phase>BEGIN|DONE) )?(?<name>[A-Z][A-Z ]+)$",
@@ -235,25 +228,25 @@ export default {
     "hey.turns.turn.started": { "working": true },
     "hey.turns.turn.finished": { "working": false, "step": "" },
     "hey.replies.narration.sent": { "hide": true },
-    "hey.work.stage.started": { "stage": { "to": "{stage}" }, "row": { "title": "{stageLabel}", "detail": "stage {stage}" } },
-    "hey.work.finished": { "stage": { "to": "done", "via": "reporting" }, "row": { "title": "Done" } },
+    "hey.work.stage.started": { "process": true, "stage": { "to": "{stage}" }, "row": { "title": "{stageLabel}", "detail": "stage {stage}" } },
+    "hey.work.finished": { "card": "results", "stage": { "to": "done", "via": "reporting" }, "row": { "title": "Done" } },
     "hey.work.note.added": { "row": { "item": "{text}", "itemFrom": "focus" } },
     "hey.work.question.asked": { "row": { "title": "Question", "view": "question" } },
     "hey.skills": { "row": { "title": "Running {skill}", "detail": "{skill} {args}" }, "stepOfRow": true },
-    "hey.skills.hey-build-full-feature": { "row": { "title": "Building feature" } },
+    "hey.skills.hey-build-full-feature": { "process": true, "row": { "title": "Building feature" } },
     "hey.skills.hey-codes": { "row": { "title": "Reading dotHey's codes" } },
     "hey.skills.hey-context": { "row": { "title": "Preparing the project's context" } },
-    "hey.skills.hey-create-task": { "row": { "title": "Creating task" } },
-    "hey.skills.hey-document-decision": { "row": { "title": "Documenting decision" } },
-    "hey.skills.hey-document-feature": { "row": { "title": "Documenting feature" } },
-    "hey.skills.hey-draft-feature-plan": { "row": { "title": "Drafting plan" } },
-    "hey.skills.hey-housekeeping": { "row": { "title": "Housekeeping" } },
-    "hey.skills.hey-implement-feature": { "row": { "title": "Implementing" } },
+    "hey.skills.hey-create-task": { "process": true, "row": { "title": "Creating task" } },
+    "hey.skills.hey-document-decision": { "process": true, "row": { "title": "Documenting decision" } },
+    "hey.skills.hey-document-feature": { "process": true, "row": { "title": "Documenting feature" } },
+    "hey.skills.hey-draft-feature-plan": { "process": true, "row": { "title": "Drafting plan" } },
+    "hey.skills.hey-housekeeping": { "process": true, "row": { "title": "Housekeeping" } },
+    "hey.skills.hey-implement-feature": { "process": true, "row": { "title": "Implementing" } },
     "hey.skills.hey-learn": { "row": { "title": "Learning" } },
     "hey.skills.hey-onboarding": { "row": { "title": "Onboarding" } },
     "hey.skills.hey-setup": { "row": { "title": "Setting up dotHey" } },
     "hey.skills.hey-tools": { "row": { "title": "Looking up dotHey's commands" } },
-    "hey.skills.hey-write-feature-tests": { "row": { "title": "Writing tests" } },
+    "hey.skills.hey-write-feature-tests": { "process": true, "row": { "title": "Writing tests" } },
     "hey.skills.hey-xray": { "row": { "title": "Working on an xray" } },
     "hey.commands.*.*.started": { "row": { "title": "bash hey {namespace}:{verb}", "detail": "bash hey {namespace}:{verb}{args}", "from": "verbose" }, "step": "{namespace}" },
     "hey.commands.*.started": { "row": { "title": "bash hey {namespace}", "detail": "bash hey {namespace}{args}", "from": "verbose" }, "step": "{namespace}" },
@@ -291,9 +284,7 @@ export default {
     "hey.tests.run.failed": { "stage": { "to": "coding", "after": "running-tests" }, "row": { "title": "Testing", "outcome": { "oneOf": ["{passed} passed · {failed} failed", "{failed} failed", "Failed"] }, "isError": true, "item": "{text}", "itemFrom": "default" } },
     "hey.code.file.changed": { "row": { "title": "Changing code", "item": "{path}", "from": "verbose", "fromWithoutStage": "focus" }, "stage": { "to": "coding", "after": "writing-tests" } },
     "hey.code.test-file.changed": { "row": { "title": "Changing tests", "item": "{path}", "from": "verbose", "fromWithoutStage": "focus" } },
-    "hey.guards.call.refused": { "row": { "title": "Checking rules", "outcome": { "oneOf": ["{meaning}", "{code}"] }, "isError": true, "detail": "{code} · {tool}" } },
-    "hey.replies.report.sent": { "card": "report", "stage": { "to": "done", "via": "reporting", "after": "specifying" } },
-    "hey.replies.banner.shown": { "row": { "title": "{name}", "view": "banner" } }
+    "hey.guards.call.refused": { "row": { "title": "Checking rules", "outcome": { "oneOf": ["{meaning}", "{code}"] }, "isError": true, "detail": "{code} · {tool}" } }
   },
   "calls": [
     { "tool": "Read|Grep|Glob|LS|NotebookRead", "row": { "title": "Exploring", "item": { "oneOf": ["{file_path}", "{pattern}", "{path}"] }, "from": "default" } },

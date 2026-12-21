@@ -19,6 +19,8 @@ Prefer a command over doing its work by hand: it knows the paths, the exclusions
 
 ## Events
 
-dotHey's interfaces follow events: facts named `hey.<domain>.<entity>….<pastTenseVerb>`, declared in `.hey/.core/events.json` (`bash hey events:rules` lists them). Most come from the activity itself: `bash hey` commands, test runs, writes to dotHey's records, report replies. A fact only the work knows is emitted where it happens: `bash hey events:emit <name> [<key>=<value>...]`, such as `bash hey events:emit hey.work.stage.started stage=coding`. The skills that own a stage already do this.
+dotHey's interfaces follow events: facts named `hey.<domain>.<entity>….<pastTenseVerb>`, declared in `.hey/.core/events.json` (`bash hey events:rules` lists them). Most come from the activity itself: `bash hey` commands, test runs, writes to dotHey's records; never from what a reply says. A fact only the work knows is emitted where it happens: `bash hey events:emit <name> [<key>=<value>...]`, such as `bash hey events:emit hey.work.stage.started stage=coding`. The skills that own a stage already do this.
+
+A workflow ends with `bash hey events:emit hey.work.finished title="<the outcome>" state="<its state>"`, and optionally `headsUp="<one>"` and `action="<one>"`: it closes the work with its results card, which shows these fields beside what the work did. Run each emit in a call of its own, so its event is read from what it printed.
 
 They can't read what a test run printed, only whether it passed, and not always that. When a run's results matter to the user, tell them: `bash hey events:emit hey.tests.run.passed passed=<n> failed=0`, or `hey.tests.run.failed passed=<n> failed=<n> text="<what failed>"`, with the numbers the run printed, never a guess.

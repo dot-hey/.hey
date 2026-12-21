@@ -2,11 +2,16 @@ import { expect, test } from 'claude-code/testing'
 import core from './events.fixture.js'
 import { compile } from '../hooks/lib/events.js'
 import { layout, partsOf, stateOf } from '../hooks/lib/steps.js'
-import { session, site, start, toolUse } from './session.ts'
+import { envelope, session, site, start, toolUse } from './session.ts'
 
 const compiled = compile({ core, plugins: [] })
 const entry = (id, tool, input, text = '', extra = {}) => ({ id, parts: partsOf(compiled, { tool, input, text, isRunning: false, isErrored: false, ...extra }, {}) })
 const bash = (id, command, text = '', extra = {}) => entry(id, 'Bash', { command }, text, extra)
+// A call of bash hey events:emit <args>, with the envelope it printed (f010).
+const emitting = (id, args) => {
+  const [name, ...rest] = args.split(' ')
+  return bash(id, 'bash hey events:emit ' + args, JSON.stringify(envelope(name, rest.join(' '))))
+}
 const read = (id, file) => entry(id, 'Read', { file_path: '/p/.hey/' + file })
 const stepsOf = (one, mode) => layout([one], mode).get(one.id)
 const stepOf = (one, mode) => stepsOf(one, mode)[0] ?? null
@@ -36,7 +41,7 @@ test('a record created is named in every mode, its path only in verbose', () => 
 test('a test run says whether it passed, and the results the agent tells join it', () => {
   expect(stepOf(bash('a', 'npm test', '42 passed'), 'focus')).toMatchObject({ title: 'Testing', outcome: { text: 'Passed', isError: false } })
   expect(stepOf(bash('a', 'npm test', 'x', failed), 'focus')).toMatchObject({ outcome: { text: 'Failed', isError: true } })
-  const steps = layout([bash('a', 'npm test | tail', 'x'), bash('b', 'bash hey events:emit hey.tests.run.failed passed=41 failed=1 text="adds a user"')], 'default')
+  const steps = layout([bash('a', 'npm test | tail', 'x'), emitting('b', 'hey.tests.run.failed passed=41 failed=1 text="adds a user"')], 'default')
   expect(steps.get('a')).toMatchObject([{ title: 'Testing', outcome: { text: '41 passed · 1 failed', isError: true }, items: ['adds a user'] }])
   expect(steps.get('b')).toEqual([])
 })
@@ -46,7 +51,7 @@ test('a test run whose result nobody knows tells none', () => {
 })
 
 test('results told after other steps make a step of their own', () => {
-  const steps = layout([bash('a', 'npm test | tail', 'x'), read('b', 'RULES.md'), bash('c', 'bash hey events:emit hey.tests.run.passed passed=5 failed=0')], 'focus')
+  const steps = layout([bash('a', 'npm test | tail', 'x'), read('b', 'RULES.md'), emitting('c', 'hey.tests.run.passed passed=5 failed=0')], 'focus')
   expect(steps.get('c')).toMatchObject([{ title: 'Testing', outcome: { text: '5 passed · 0 failed' } }])
 })
 
@@ -122,7 +127,7 @@ test('another step, or a reply that shows, starts a new step; hidden ones do not
 })
 
 test('a note is an item of the step it follows', () => {
-  const steps = layout([bash('a', 'npm test', 'ok'), bash('b', 'bash hey events:emit hey.work.note.added text="Wait for review"')], 'focus')
+  const steps = layout([bash('a', 'npm test', 'ok'), emitting('b', 'hey.work.note.added text="Wait for review"')], 'focus')
   expect(steps.get('a')[0].items).toEqual(['Wait for review'])
 })
 

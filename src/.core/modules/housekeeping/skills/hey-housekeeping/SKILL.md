@@ -108,3 +108,5 @@ Per the reply format in `.hey/.core/REPLIES.md`:
 
 ## Finishing
 Output exactly: ✅✅✅ DONE HOUSEKEEPING
+
+Then run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card.

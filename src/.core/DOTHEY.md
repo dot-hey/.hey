@@ -22,6 +22,7 @@ dotHey covers the three fundamental layers of agentic work:
 ## Onboarding
 
 <!-- session -->
+- **Until the status is READY, finishing dotHey comes first**: run the skill its code names to its end, then the next one (setup, then context), without asking between them. When a request comes first, say in one line where dotHey stands and that you'll finish it first; go on with the request only if the user says to skip it.
 - **Onboard before your first reply**, once setup and context are ready: read `PRODUCT.md` and the project's rules unless they are already in your context, and run `bash hey` and `bash hey frontmatter:show` on `.hey/Features/` and `.hey/Decisions/` to know what's at hand.
 - **Open that reply by confirming it**, in a few lines: what the project is, the rules that bind you most, and that you're ready; then ask what to work on. When the first message is already a request, confirm in one line and go on with it.
 - After a compaction or a resume, or as a subagent, onboard the same way but skip the opening: go straight on with the work.

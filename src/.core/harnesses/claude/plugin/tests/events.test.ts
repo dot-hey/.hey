@@ -2,11 +2,17 @@ import { expect, test } from 'claude-code/testing'
 import core from './events.fixture.js'
 import { catches, compile, derive, fill, isClosing, isDeclared, parseArgs, reactionTo } from '../hooks/lib/events.js'
 import { handle } from '../hooks/listeners/index.js'
+import { envelope } from './session.ts'
 
 const compiled = compile({ core, plugins: [] })
 const tool = (name, input) => derive(compiled, 'tool', { tool: name, input })
 const result = (name, input, res = {}, output = '') => derive(compiled, 'result', { tool: name, input, result: res, output })
 const names = (events) => events.map((event) => event.name)
+// What bash hey events:emit <args> gives, read from the envelope it printed (f010).
+const emitted = (args) => {
+  const [name, ...rest] = args.split(' ')
+  return result('Bash', { command: 'bash hey events:emit ' + args }, {}, JSON.stringify(envelope(name, rest.join(' '))))
+}
 
 const payloadOf = (events, name) => events.find((event) => event.name === name)?.payload
 const changed = (...files) => ({ result: { bashEditDiff: { changedFiles: files } } })
@@ -70,7 +76,7 @@ test('what a run printed is never read for its results', () => {
 })
 
 test("the results are the agent's to tell", () => {
-  const [event] = tool('Bash', { command: 'bash hey events:emit hey.tests.run.failed passed=12 failed=3 text="login expires"' })
+  const [event] = emitted('hey.tests.run.failed passed=12 failed=3 text="login expires"')
   expect(event).toMatchObject({ name: 'hey.tests.run.failed', payload: { passed: '12', failed: '3', text: 'login expires' } })
 })
 
@@ -93,8 +99,8 @@ test('only a command that changes the context or the status has them read again'
 })
 
 test('an emitted event is the fact it names, with its payload and envelope', () => {
-  const [event] = tool('Bash', { command: 'bash hey events:emit hey.work.stage.started stage=coding' })
-  expect(event).toMatchObject({ name: 'hey.work.stage.started', version: 1, source: { kind: 'tool' }, payload: { stage: 'coding', stageLabel: 'Coding' } })
+  const [event] = emitted('hey.work.stage.started stage=coding')
+  expect(event).toMatchObject({ name: 'hey.work.stage.started', version: 1, source: { kind: 'result' }, payload: { stage: 'coding', stageLabel: 'Coding' } })
   expect(event.id).toMatch(/^hey-/)
   expect(event.time).toMatch(/^\d{4}-\d\d-\d\dT/)
 })
@@ -131,8 +137,8 @@ test("a guard's refusal is a fact with its code", () => {
   expect(result('Read', { file_path: '/p/.git/HEAD' }, { deny: 'HEY-G-GITDIR: …' })[0]).toMatchObject({ name: 'hey.guards.call.refused', payload: { code: 'HEY-G-GITDIR', tool: 'Read' } })
 })
 
-test("replies: a report, and a skill's banner lines", () => {
-  expect(derive(compiled, 'reply', { text: '✅ Built f006:\n- **Focus:** hides it,\n  wrapped.\n🔷 Try it.' })[0].name).toBe('hey.replies.report.sent')
+test("replies: a skill's banner lines are facts, and a reply's opening icon is none (f010)", () => {
+  expect(derive(compiled, 'reply', { text: '✅ Built f006:\n- **Focus:** hides it,\n  wrapped.\n🔷 Try it.' })).toEqual([])
   expect(derive(compiled, 'text', { text: 'Go.\n💻💻💻 BEGIN IMPLEMENTING' })[0]).toMatchObject({ name: 'hey.replies.banner.shown', line: 1, payload: { phase: 'BEGIN', name: 'IMPLEMENTING' } })
 })
 
@@ -140,7 +146,7 @@ test('listeners match by name, prefix or * and the more specific wins', () => {
   expect(catches('hey.work', 'hey.work.stage.started')).toBe(true)
   expect(catches('hey.commands.*.*.ran', 'hey.commands.link.ran')).toBe(false)
   expect(catches('hey.commands.*.*.ran', 'hey.commands.decisions.create.ran')).toBe(true)
-  const emit = tool('Bash', { command: 'bash hey events:emit hey.work.note.added text=hi' })
+  const emit = emitted('hey.work.note.added text=hi')
   expect(emit.map((event) => reactionTo(compiled, event).row)).toEqual([{ item: 'hi', itemFrom: 'focus' }, null])
   expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link' })[0]).row).toMatchObject({ title: 'bash hey link' })
   expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link:list' })[0]).row).toMatchObject({ title: 'bash hey link:list' })
@@ -194,7 +200,7 @@ test('declared names match with * for one segment', () => {
 // Adversarial
 
 test('an emit cannot name an event outside hey.', () => {
-  expect(tool('Bash', { command: 'bash hey events:emit evil.thing x=1' })[0]?.name).not.toBe('evil.thing')
+  expect(emitted('evil.thing x=1')[0]?.name).not.toBe('evil.thing')
 })
 
 // Several commands in one call

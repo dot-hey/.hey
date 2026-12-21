@@ -38,7 +38,7 @@ One voice for everything you tell the user, the same as dotHey's own command lin
 - Open with ⚠️ instead of ✅ when the work is only partly done, and with ❌ when it failed.
 - The report closes finished work only: a plain answer, or a step on the way, gets none.
 - ⚠️ and ❌ report what went wrong, in a few words: never chat, suggestions, open tasks, or details of the work.
-- Each line is short: never a list of files or a diff.
+- Each line is a label of one word, and at most 60 characters after it or after its icon. A result in a few words, never how it was done, a list of files, or a diff.
 - One `- <Label>: <result>` line per result, only the relevant ones, such as Spec, Decisions, Tasks, Tests (`42 passed · 0 failed`), Security, Shipped (links).
 - Results only: never repeat the request, summarize the work, or add a generic question or offer ("say the word and I…").
 - What the user must be told beyond the results goes after the report, as plain text.

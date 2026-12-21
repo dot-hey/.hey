@@ -114,3 +114,37 @@ function pastHeredocs(source, at, heredocs) {
   heredocs.length = 0
   return at
 }
+
+// The words of <text> as a shell would split them, quotes and backslashes
+// read and taken away, and nothing expanded: { words, isOpen }, isOpen when a
+// quote or a backslash at the end is left open. Only to pass words on as
+// arguments: no shell ever reads them.
+export function argumentsOf(text) {
+  const source = String(text ?? '')
+  const words = []
+  let word = null
+  let quote = ''
+  for (let at = 0; at < source.length; at += 1) {
+    const sign = source[at]
+    if (quote === "'") {
+      if (sign === "'") quote = ''
+      else word += sign
+    } else if (quote === '"') {
+      if (sign === '"') quote = ''
+      else if (sign === '\\' && '"\\$`'.includes(source[at + 1] ?? '')) word += source[(at += 1)]
+      else word += sign
+    } else if (sign === "'" || sign === '"') {
+      quote = sign
+      word ??= ''
+    } else if (sign === '\\') {
+      if (at + 1 >= source.length) return { words, isOpen: true }
+      word = (word ?? '') + source[(at += 1)]
+    } else if (/\s/.test(sign)) {
+      if (word !== null) words.push(word)
+      word = null
+    } else word = (word ?? '') + sign
+  }
+  if (quote) return { words, isOpen: true }
+  if (word !== null) words.push(word)
+  return { words, isOpen: false }
+}

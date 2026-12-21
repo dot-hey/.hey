@@ -1,6 +1,6 @@
-// What Claude Code measures, on the panel and the results card (f009).
+// What Claude Code measures, on the panel and in the line under a task's answer (f009, f010).
 import { expect, test } from 'claude-code/testing'
-import { STATUS, USAGE, emit, session, site, start, working } from './session.ts'
+import { STATUS, USAGE, emit, ran, session, site, start, working } from './session.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const REPORT = '✅ Built it · Ready for review\n- Tests: 3 passed'
@@ -16,8 +16,8 @@ const has = async ($, component, props, id, text) => {
   return isShown
 }
 const onPanel = ($, text) => has($, 'Pane', PANE, 'dothey-status', text)
-const onCard = ($, text, id = 'm1') => has($, 'AssistantMessage', { text: REPORT, isFirstOfReply: true }, id, text)
-const complete = ($, durationMs = 1000, more = {}) => $.turn.complete({ turnId: 't', answer: REPORT, durationMs, isAborted: false, usage: null, ...more })
+// The line under the answer of the turn that ends.
+const complete = async ($, durationMs = 1000, more = {}) => (await $.turn.complete({ turnId: 't', answer: REPORT, durationMs, isAborted: false, usage: null, ...more })).text
 // A whole request to the model, read to its end.
 const request = async ($, more = {}) => {
   for await (const _ of $.turn.step({ turnId: 't', index: 0, model: 'claude-test', messageCount: 1, ...more })) continue
@@ -43,43 +43,40 @@ test('the panel shows the cost, the context and the limits, as they change', asy
   expect(await onPanel($, /23\.5%/)).toBe(false)
 })
 
-test('the card says what its turn cost, not the session, and how long it took', async ($, on) => {
+test("a task's line says what its turn cost, not the session, and how long it took", async ($, on) => {
   let usd = 5
   session(on, { usage: () => costing(usd) })
   await start($)
   await working($)
-  await onCard($, 'Tests')
   usd = 5.73
-  await complete($, 112000)
-  expect(await onCard($, 'Cost')).toBe(true)
-  expect(await onCard($, '0.73 USD · 1 min 52 s')).toBe(true)
+  const line = await complete($, 112000)
+  expect(line).toContain('0.73 USD')
+  expect(line).toContain('1 min 52 s')
 })
 
-test('the numbers of a card stay its own as the conversation goes on', async ($, on) => {
+test("each turn's line has its own numbers as the conversation goes on", async ($, on) => {
   let usd = 0
   session(on, { usage: () => costing(usd) })
   await start($)
-  for (const [id, cost] of [['m1', 0.1], ['m2', 0.5]] as const) {
+  const lines: string[] = []
+  for (const cost of [0.1, 0.5]) {
     await working($)
-    await onCard($, 'Tests', id)
     usd = cost
-    await complete($)
+    lines.push(await complete($))
   }
-  expect(await onCard($, /0\.10 USD/, 'm1')).toBe(true)
-  expect(await onCard($, /0\.40 USD/, 'm2')).toBe(true)
+  expect(lines[0]).toMatch(/0\.10 USD/)
+  expect(lines[1]).toMatch(/0\.40 USD/)
 })
 
-test('the card says what changed, through the file tools and the shell, without listing the files', async ($, on) => {
-  session(on, { tool: (e) => ({ result: isEmit(e) ? 'ok' : e.tool === 'Edit' ? edited('/work/a.js', 3, 1) : { stdout: '', bashEditDiff: { files: [], moreFiles: 0, changedFiles: ['/work/b.js'], changedLines: [{ added: 10, removed: 4 }] } } }) })
+test("a task's line says what changed, through the file tools and the shell, without listing the files", async ($, on) => {
+  session(on, { tool: (e) => (isEmit(e) ? ran(e) : { result: e.tool === 'Edit' ? edited('/work/a.js', 3, 1) : { stdout: '', bashEditDiff: { files: [], moreFiles: 0, changedFiles: ['/work/b.js'], changedLines: [{ added: 10, removed: 4 }] } } }) })
   await start($)
   await working($)
-  await onCard($, 'Tests')
   await $.tool.call({ tool: 'Edit', file_path: '/work/a.js', old_string: 'a', new_string: 'b', tool_use_id: 'e' })
   await $.tool.call({ tool: 'Bash', command: 'sed -i s/a/b/ b.js', tool_use_id: 'b' })
-  await complete($)
-  expect(await onCard($, /2 files · \+13 −5/)).toBe(true)
-  expect(await onCard($, /b\.js/)).toBe(false)
-  for (const file of [/a\.js/, /b\.js/]) expect(await onCard($, file)).toBe(false)
+  const line = await complete($)
+  expect(line).toMatch(/2 files · \+13 −5/)
+  expect(line).not.toMatch(/[ab]\.js/)
 })
 
 test("a feature's stages add up their time, cost and tokens", async ($, on) => {
@@ -120,74 +117,66 @@ test('what is not measured is left out, never shown as zero', async ($, on) => {
   await $.session.measure({ context: { window: 200000 }, rateLimits: [], changed: ['context'] })
   for (const text of [/USD/, /%/, /limit/i]) expect(await onPanel($, text)).toBe(false)
   await working($)
-  await onCard($, 'Tests')
-  await complete($, 2000)
-  expect(await onCard($, /USD/)).toBe(false)
-  expect(await onCard($, '2 s')).toBe(true)
+  const line = await complete($, 2000)
+  expect(line).not.toMatch(/USD/)
+  expect(line).toContain('2 s')
 })
 
 test('a file changed twice counts once, with the lines of both', async ($, on) => {
-  session(on, { tool: (e) => ({ result: isEmit(e) ? 'ok' : edited('/work/a.js', 2, 1) }) })
+  session(on, { tool: (e) => (isEmit(e) ? ran(e) : { result: edited('/work/a.js', 2, 1) }) })
   await start($)
   await working($)
-  await onCard($, 'Tests')
   for (const id of ['1', '2']) await $.tool.call({ tool: 'Edit', file_path: '/work/a.js', old_string: 'a', new_string: 'b', tool_use_id: id })
-  await complete($)
-  expect(await onCard($, /1 file · \+4 −2/)).toBe(true)
+  expect(await complete($)).toMatch(/1 file · \+4 −2/)
 })
 
 test('lines that were not counted are not told', async ($, on) => {
-  session(on, { tool: () => ({ result: { stdout: '', bashEditDiff: { files: [], moreFiles: 0, changedFiles: ['/work/a.bin'], changedLines: [null] } } }) })
+  session(on, { tool: (e) => (isEmit(e) ? ran(e) : { result: { stdout: '', bashEditDiff: { files: [], moreFiles: 0, changedFiles: ['/work/a.bin'], changedLines: [null] } } }) })
   await start($)
   await working($)
-  await onCard($, 'Tests')
   await $.tool.call({ tool: 'Bash', command: 'x', tool_use_id: 'x' })
-  await complete($)
-  expect(await onCard($, '1 file')).toBe(true)
+  const line = await complete($)
+  expect(line).toContain('1 file')
+  expect(line).not.toMatch(/[+−]\d/)
 })
 
-test('a turn that changed nothing has no row for it, whatever the one before changed', async ($, on) => {
+test("a turn that changed nothing says no changes, whatever the one before changed", async ($, on) => {
   let result: unknown = edited('/work/a.js', 1, 0)
-  session(on, { tool: () => ({ result }) })
+  session(on, { tool: (e) => (isEmit(e) ? ran(e) : { result }) })
   await start($)
+  const lines: string[] = []
   for (const id of ['m1', 'm2']) {
     await working($, id)
-    await onCard($, 'Tests', id)
     await $.tool.call({ tool: 'Edit', file_path: '/work/a.js', old_string: 'a', new_string: 'b', tool_use_id: id })
-    await complete($)
+    lines.push(await complete($))
     result = 'ok'
   }
-  expect(await onCard($, 'Changes', 'm1')).toBe(true)
-  expect(await onCard($, 'Time', 'm2')).toBe(true)
-  expect(await onCard($, 'Changes', 'm2')).toBe(false)
+  expect(lines[0]).toMatch(/1 file/)
+  expect(lines[1]).not.toMatch(/file/)
 })
 
-test('the numbers show in default and verbose, not in focus', async ($, on) => {
+test('the line shows in default and verbose, not in focus', async ($, on) => {
   session(on, { usage: () => costing(1) })
   await start($)
-  await working($)
-  await onCard($, 'Tests')
-  await complete($)
   const shown: boolean[] = []
   for (const mode of ['focus', 'default', 'verbose']) {
     await $.command.run({ command: 'hey-mode', args: mode })
-    shown.push(await onCard($, 'Cost'))
+    await working($)
+    shown.push(/\d/.test(await complete($)))
   }
   expect(shown).toEqual([false, true, true])
 })
 
-test("a subagent's requests count in the stage, and its end gives the card nothing", async ($, on) => {
+test("a subagent's requests count in the stage, and its end gets no line", async ($, on) => {
   let usd = 0
   session(on, { usage: () => costing(usd) })
   answering(on, usageOf(500, 0))
   await start($)
   await $.turn.start({ turnId: 't' })
   await emit($, 'hey.work.stage.started stage=coding')
-  await onCard($, 'Tests')
   usd = 0.2
   await request($, { agentId: 'sub' })
-  await complete($, 1, { agentId: 'sub' })
-  expect(await onCard($, 'Cost')).toBe(false)
+  expect(await complete($, 1, { agentId: 'sub' })).toBe('')
   expect(await onPanel($, /0\.20 USD · 500 tokens/)).toBe(true)
 })
 
@@ -226,10 +215,9 @@ test("what a resumed session had cost isn't this turn's", async ($, on) => {
   session(on, { usage: () => costing(40) })
   await start($)
   await working($)
-  await onCard($, 'Tests')
-  await complete($)
-  expect(await onCard($, 'Cost')).toBe(true)
-  expect(await onCard($, /40/)).toBe(false)
+  const line = await complete($)
+  expect(line).toContain('USD')
+  expect(line).not.toMatch(/40/)
 })
 
 test('the cache warning goes with the next message', async ($, on) => {
@@ -283,7 +271,5 @@ test("measures that can't be read leave the turn as it is", async ($, on) => {
   session(on, { usage: () => { throw new Error('no ledger') } })
   await start($)
   await working($)
-  await onCard($, 'Tests')
-  await complete($, 2000)
-  expect(await onCard($, '2 s')).toBe(true)
+  expect(await complete($, 2000)).toContain('2 s')
 })

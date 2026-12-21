@@ -109,13 +109,6 @@ test('a failed create gets no toast', async ($, on) => {
   expect(toasts).toEqual([])
 })
 
-test('VS Code gets the band as the status line', async ($, on) => {
-  const lines: string[] = []
-  session(on, { surfaces: ['vscode'], statuses: lines })
-  await start($, 'vscode')
-  expect(lines).toEqual(['dotHey · READY · f006 claude-mod'])
-})
-
 // Adversarial
 
 test('/hey arguments never reach a shell', async ($, on) => {
