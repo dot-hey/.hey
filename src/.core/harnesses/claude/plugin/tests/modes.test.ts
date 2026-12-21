@@ -70,7 +70,7 @@ test("in a task, a skill's banner lines show only in off, and the rest of the re
   }
 })
 
-test('narration shows in verbose, dim, and not in focus or default', async ($, on) => {
+test('narration shows dimmed in every mode but off (f010)', async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
@@ -78,14 +78,14 @@ test('narration shows in verbose, dim, and not in focus or default', async ($, o
     await shows($, NATIVE, 'AssistantMessage', { text: 'Looking.', isFirstOfReply: true }, id)
     await $.tool.call({ tool: 'Read', file_path: '/work/a' })
   }
+  const dimmed: boolean[] = []
   for (const mode of ['focus', 'default', 'verbose']) {
     await setMode($, mode)
     const message = await $.ui.mount(site('AssistantMessage', { text: 'Looking.', isFirstOfReply: true }, 'narration'))
-    const text = await message.find({ type: 'Markdown' })
-    if (mode === 'verbose') expect(text).toMatchObject({ props: { dimColor: true } })
-    else expect(text).toBeUndefined()
+    dimmed.push((await message.find({ type: 'Markdown' }))?.props?.dimColor === true)
     await message.unmount()
   }
+  expect(dimmed).toEqual([true, true, true])
 })
 
 test('toasts and the line above the prompt turn on each on its own', async ($, on) => {

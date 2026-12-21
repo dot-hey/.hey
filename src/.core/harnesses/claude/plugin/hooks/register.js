@@ -17,7 +17,7 @@ import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
 import { choose, DEFAULT_MODE, MODES, OFF, showsIn } from './lib/modes.js'
-import { arrived, drawn, followed, isUndecided, split, streamed, turnStarted } from './lib/replies.js'
+import { arrived, drawn, followed, split, streamed, turnStarted } from './lib/replies.js'
 import { argumentsOf } from './lib/shell.js'
 import { layout, partsOf, restoredIn, stateOf } from './lib/steps.js'
 import { commandRows, recordRows, sourceOf, typedIn } from './lib/suggest.js'
@@ -44,8 +44,9 @@ const SESSION_END = 'session.end'
 const FRAME_MS = 250
 // What the current step says when nothing names it.
 const WORKING = 'Working'
-// The mode each kind of reply before a tool call shows from.
-const REPLIES_FROM = { opening: 'focus', narration: 'verbose' }
+// The mode each kind of reply before a tool call shows from: both in every
+// mode, narration dimmed (f010).
+const REPLIES_FROM = { opening: 'focus', narration: 'focus' }
 // The mode the line under a task's answer shows from.
 const LINE_FROM = 'default'
 // Where the mod's state is kept for the session ($.state, types/index.d.ts).
@@ -859,13 +860,12 @@ export function register(on) {
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => (mode === OFF || e.props.isExpanded ? next(e) : nothing($.ui.resolve(e))))
   on('ui.render', { component: 'ToolProgress' }, async ($, e, next) => (mode === OFF ? next(e) : nothing($.ui.resolve(e))))
 
-  // A reply: as Claude Code draws it in a chat. In a task or a process,
-  // narration only in verbose, a skill's banner lines left out, the rest as
-  // written. Where narration is hidden, a reply that may still be some waits
-  // until that's known, so nothing shows and then goes; the wait holds a
-  // blank row, as one with no height may stay hidden once there's something
-  // to draw. A reply that carries a results card (where no row could be
-  // placed) has it under it
+  // A reply: as Claude Code draws it in a chat. In a task or a process, a
+  // skill's banner lines left out, the rest as
+  // written, narration dimmed once the stream says it's narration. Nothing is
+  // held back while that's unknown, so no reply waits as an empty row (f010).
+  // A reply that carries a results card (where no row could be placed) has it
+  // under it
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     replies = drawn(replies, e.requestId, isWorking)
     if (!replyKinds.has(e.requestId)) replyKinds.set(e.requestId, turn.kind)
@@ -875,12 +875,9 @@ export function register(on) {
     const withCard = (body) => (card ? el.Box({ flexDirection: 'column', children: [body, reportCard(el, card, e.viewport?.columns)] }) : body)
     if (replyKinds.get(e.requestId) === CHAT) return withCard(await next(e))
     const { events, rest } = split(compiled, e.props.text, SOURCE)
-    const isWaiting = isWorking && isUndecided(replies, e.requestId)
-    if (isWaiting && !showsIn(mode, REPLIES_FROM.narration)) return el.Text({ children: [' '] })
     const isNarration = hiddenReplies.has(e.requestId)
     if (!events.length && !isNarration) return withCard(await next(e))
-    const text = isNarration && !showsIn(mode, REPLIES_FROM.narration) ? '' : rest
-    return withCard(reply(el, [], text, { isDim: isNarration, frame, root }))
+    return withCard(reply(el, [], rest, { isDim: isNarration, frame, root }))
   })
 
   // The results card, in a row of its own in the transcript

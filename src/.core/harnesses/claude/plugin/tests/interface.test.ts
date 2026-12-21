@@ -12,6 +12,14 @@ const shows = async ($, id, text) => {
   return isShown
 }
 
+// Whether reply <id> is drawn as dimmed narration.
+const isDim = async ($, id, text) => {
+  const message = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }, id))
+  const found = await message.find({ type: 'Markdown' })
+  await message.unmount()
+  return found?.props?.dimColor === true && found.props.text === text
+}
+
 // Golden
 
 test('the status panel opens with the session, and verbose is the mode', async ($, on) => {
@@ -63,7 +71,7 @@ test('a stage in progress says its code changes, so they show only in verbose', 
   }
 })
 
-test('the opening reply and the last one stay; the narration between is hidden', async ($, on) => {
+test('the opening reply and the last one show as written; the narration between shows dimmed (f010)', async ($, on) => {
   session(on)
   await start($)
   await inDefault($)
@@ -76,31 +84,29 @@ test('the opening reply and the last one stay; the narration between is hidden',
   }
   await $.turn.complete({ turnId: 't', answer: texts.m3, durationMs: 1, isAborted: false, usage: null })
   expect(await shows($, 'm1', texts.m1)).toBe(true)
-  expect(await shows($, 'm2', texts.m2)).toBe(false)
+  expect(await isDim($, 'm2', texts.m2)).toBe(true)
   expect(await shows($, 'm3', texts.m3)).toBe(true)
 })
 
-test('a later reply never shows and then hides: it waits until it is known to be the answer', async ($, on) => {
+test('a later reply shows at once, before it is known to be the answer (f010)', async ($, on) => {
   session(on)
   await start($)
   await inDefault($)
   await $.turn.start({ turnId: 't' })
   expect(await shows($, 'm1', 'On it.')).toBe(true)
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
-  for (const id of ['m2', 'm3']) expect(await shows($, id, 'The answer is 42.')).toBe(false)
-  await $.turn.complete({ turnId: 't', answer: 'The answer is 42.', durationMs: 1, isAborted: false, usage: null })
-  for (const id of ['m2', 'm3']) expect(await shows($, id, 'The answer is 42.')).toBe(true)
+  expect(await shows($, 'm2', 'The answer is 42.')).toBe(true)
 })
 
-test('a reply on hold keeps a row of its own', async ($, on) => {
+test('no reply is held as an empty row (f010)', async ($, on) => {
   session(on)
   await start($)
   await inDefault($)
   await $.turn.start({ turnId: 't' })
   await shows($, 'm1', 'On it.')
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
-  const held = await $.ui.mount(site('AssistantMessage', { text: 'The answer is 42.', isFirstOfReply: true }, 'm2'))
-  expect(await held.find({ type: 'Text', text: /^ $/ })).toBeDefined()
+  const later = await $.ui.mount(site('AssistantMessage', { text: 'The answer is 42.', isFirstOfReply: true }, 'm2'))
+  expect(await later.find({ type: 'Text', text: /^ $/ })).toBeUndefined()
 })
 
 test("a subagent's turn doesn't start the main one over", async ($, on) => {
@@ -111,7 +117,9 @@ test("a subagent's turn doesn't start the main one over", async ($, on) => {
   await shows($, 'm1', 'On it.')
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
   await $.turn.start({ turnId: 's', agentId: 'sub' })
-  expect(await shows($, 'm2', 'Let me look.')).toBe(false)
+  await shows($, 'm2', 'Let me look.')
+  await $.tool.call({ tool: 'Read', file_path: '/work/b' })
+  expect(await isDim($, 'm2', 'Let me look.')).toBe(true)
 })
 
 test('a row drawn before its call starts draws the same after it', async ($, on) => {
@@ -268,32 +276,33 @@ const isBlank = async ($, id, text) => {
   return isShown
 }
 
-test("narration is hidden as its call begins to be written, and the answer shows before the turn's end", async ($, on) => {
+test("narration is dimmed as its call begins to be written, and no reply is ever blank (f010)", async ($, on) => {
   session(on)
   streams(on, [[PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0), PIECES.stop('end_turn')]])
   await start($)
   await inDefault($)
   await $.turn.start({ turnId: 't' })
+  const blanks: string[] = []
   for (const id of ['m1', 'm2', 'm3']) {
     await request($, on, async (piece) => {
       if (piece.kind === 'text') await append($, id, 'Reply ' + id)
-      if (piece.kind === 'text' && id !== 'm1') expect(await isBlank($, id, 'Reply ' + id)).toBe(true)
+      if (piece.kind === 'text' && (await isBlank($, id, 'Reply ' + id))) blanks.push(id)
     })
   }
+  expect(blanks).toEqual([])
   expect(await shows($, 'm1', 'Reply m1')).toBe(true)
-  expect(await shows($, 'm2', 'Reply m2')).toBe(false)
-  expect(await isBlank($, 'm2', 'Reply m2')).toBe(false)
+  expect(await isDim($, 'm2', 'Reply m2')).toBe(true)
   expect(await shows($, 'm3', 'Reply m3')).toBe(true)
 })
 
-test('a reply left undecided by an interrupted turn shows as written', async ($, on) => {
+test('a reply left undecided by an interrupted turn shows as written, before and after its end', async ($, on) => {
   session(on)
   streams(on, [[PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0)]])
   await start($)
   await inDefault($)
   await $.turn.start({ turnId: 't' })
   for (const id of ['m1', 'm2']) await request($, on, async (piece) => { if (piece.kind === 'text') await append($, id, 'Reply') })
-  expect(await shows($, 'm2', 'Reply')).toBe(false)
+  expect(await shows($, 'm2', 'Reply')).toBe(true)
   await $.turn.complete({ turnId: 't', answer: '', reason: 'aborted', durationMs: 1, isAborted: true, usage: null })
   expect(await shows($, 'm2', 'Reply')).toBe(true)
 })
@@ -306,7 +315,8 @@ test("a subagent's request settles none of the main conversation's replies", asy
   await $.turn.start({ turnId: 't' })
   for (const id of ['m1', 'm2']) await request($, on, async (piece) => { if (piece.kind === 'text') await append($, id, 'Reply') })
   for await (const _ of $.turn.step({ turnId: 's', agentId: 'sub', index: 0, model: 'm', messageCount: 1 }));
-  expect(await isBlank($, 'm2', 'Reply')).toBe(true)
+  expect(await isDim($, 'm2', 'Reply')).toBe(false)
+  expect(await shows($, 'm2', 'Reply')).toBe(true)
 })
 
 test('a row draws nothing while its call is written, then is under way until its output is there', async ($, on) => {

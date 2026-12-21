@@ -73,7 +73,7 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 | Turn | Displays |
 |---|---|
 | Chat: no tool call | Claude Code's own interface |
-| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, and a line under the answer with the turn's time, cost and changes |
+| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, Claude's text between the calls dimmed, and a line under the answer with the turn's time, cost and changes |
 | Process: a dotHey workflow, such as building a feature | The task's steps, with the workflow's stages in the status panel and the line above the prompt. A process can last several turns, and closes with a results card when its skill finishes it |
 
 The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the last test run, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
