@@ -50,7 +50,7 @@ core.system.plugins.service::is_repository() {
   top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) && [ "$(cd -- "$top" && pwd -P)" = "$(cd -- "$1" && pwd -P)" ]
 }
 
-# A local plugin: a repo of its own is taken as GitHub's is, its dothey/
+# A local plugin: a repo of its own is taken as GitHub's is, its src/
 # folder at <ref> (its current branch by default) as committed, with the
 # commit recorded; any other folder as it is on disk, with no ref or commit.
 core.system.plugins.service::fetch_path() {

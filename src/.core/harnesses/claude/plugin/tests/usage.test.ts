@@ -162,7 +162,7 @@ test('the line shows in default and verbose, not in focus', async ($, on) => {
   for (const mode of ['focus', 'default', 'verbose']) {
     await $.command.run({ command: 'hey-mode', args: mode })
     await working($)
-    shown.push(/\d/.test(await complete($)))
+    shown.push((await complete($)) !== REPORT)
   }
   expect(shown).toEqual([false, true, true])
 })
@@ -176,7 +176,7 @@ test("a subagent's requests count in the stage, and its end gets no line", async
   await emit($, 'hey.work.stage.started stage=coding')
   usd = 0.2
   await request($, { agentId: 'sub' })
-  expect(await complete($, 1, { agentId: 'sub' })).toBe('')
+  expect(await complete($, 1, { agentId: 'sub' })).toBe(REPORT)
   expect(await onPanel($, /0\.20 USD · 500 tokens/)).toBe(true)
 })
 

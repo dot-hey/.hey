@@ -58,5 +58,5 @@ test('off adds no line under the answer', async ($, on) => {
   session(on)
   await inTask($)
   await $.command.run({ command: 'hey-mode', args: 'off' })
-  expect((await end($)).text).toBe('')
+  expect((await end($)).text).toBe('Done.')
 })

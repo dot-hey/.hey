@@ -19,8 +19,8 @@ scaffold_plugin() {
 
 # The plugin repo in <directory>, with only the plugin.json <document>.
 bare_plugin() {
-  mkdir -p "$PROJECT/$1/dothey"
-  printf '%s\n' "$2" > "$PROJECT/$1/dothey/plugin.json"
+  mkdir -p "$PROJECT/$1/src"
+  printf '%s\n' "$2" > "$PROJECT/$1/src/plugin.json"
 }
 
 # Writes the plugin.json in <directory>: the current plugin API, and the
@@ -31,7 +31,7 @@ manifest() {
   groups=$(printf '%s\n' "$@" | links::json)
   jq -nc --argjson groups "$groups" --argjson api "$(plugin_api)" \
     '{requires: $api, description: "Test plugin.", link: ($groups | del(.append, .skip, .inactive)), append: $groups.append}' \
-    > "$PROJECT/$directory/dothey/plugin.json"
+    > "$PROJECT/$directory/src/plugin.json"
 }
 
 # The plugin API this dotHey has, as it declares it.

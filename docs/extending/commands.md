@@ -6,7 +6,7 @@ order: 4
 
 # Commands
 
-Each file in `dothey/commands/` is a command, and its path determines the name. For the owner `acme`, `commands/seed.sh` runs as `bash hey acme:seed`, and `commands/db/seed.sh` runs as `bash hey acme:db:seed`. You can use one level of subfolders.
+Each file in `src/commands/` is a command, and its path determines the name. For the owner `acme`, `commands/seed.sh` runs as `bash hey acme:seed`, and `commands/db/seed.sh` runs as `bash hey acme:db:seed`. You can use one level of subfolders.
 
 A command has three parts: a `DESCRIPTION`, a `usage` function with its help page, and a `handle` function that performs the work.
 

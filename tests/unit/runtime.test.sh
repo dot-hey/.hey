@@ -94,12 +94,12 @@ test_an_exit_task_runs_its_arguments_as_words_never_as_code() {
 # --- The policy predicates
 
 test_an_archive_may_not_leave_its_folder() {
-  mkdir -p "$SCRATCH/repo/dothey"
-  : > "$SCRATCH/repo/dothey/plugin.json"
+  mkdir -p "$SCRATCH/repo/src"
+  : > "$SCRATCH/repo/src/plugin.json"
   : > "$SCRATCH/escape"
-  tar -czf "$SCRATCH/good.tar.gz" -C "$SCRATCH/repo" dothey
-  tar -czPf "$SCRATCH/absolute.tar.gz" -C "$SCRATCH/repo" dothey "$SCRATCH/escape"
-  tar -czPf "$SCRATCH/climbing.tar.gz" -C "$SCRATCH/repo" dothey ../escape
+  tar -czf "$SCRATCH/good.tar.gz" -C "$SCRATCH/repo" src
+  tar -czPf "$SCRATCH/absolute.tar.gz" -C "$SCRATCH/repo" src "$SCRATCH/escape"
+  tar -czPf "$SCRATCH/climbing.tar.gz" -C "$SCRATCH/repo" src ../escape
   core 'for archive in good absolute climbing missing; do
       guards::archive "$1/$archive.tar.gz" && echo "$archive taken" || echo "$archive refused"
     done' "$SCRATCH"

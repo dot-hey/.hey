@@ -6,7 +6,7 @@ order: 1
 
 # What a plugin is
 
-A plugin adds new capabilities to dotHey, such as support for your favorite framework or your team's own conventions. It's a GitHub repository, `<owner>/<name>`, with a `dothey/` folder. dotHey installs only that folder, so you can use the rest of the repository as you like.
+A plugin adds new capabilities to dotHey, such as support for your favorite framework or your team's own conventions. It's a GitHub repository, `<owner>/<name>`, with a `src/` folder. dotHey installs only that folder, so you can use the rest of the repository as you like.
 
 A plugin can include:
 

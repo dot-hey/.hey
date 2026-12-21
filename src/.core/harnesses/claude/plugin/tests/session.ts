@@ -51,7 +51,8 @@ export function session(on, { surfaces = ['terminal'], fail = false, failOn = []
   on('ui.close', () => ({ value: undefined }))
   on('tool.call', ($, e) => (tool ? tool(e) : ran(e)))
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
-  on('turn.complete', () => ({ text: '' }))
+  // As Claude Code answers: the turn's answer itself, which shows nothing more
+  on('turn.complete', ($, e) => ({ text: e.answer ?? '' }))
   on('ui.render', ($, e) => ({ type: 'Text', props: {}, children: ['drawn by Claude Code' + (e.props?.suffix ?? '')] }))
   on('process.run', async ($, e) => {
     if (e.argv.includes('metrics:append')) {

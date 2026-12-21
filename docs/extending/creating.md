@@ -18,7 +18,7 @@ The new plugin has this structure:
 
 ```text
 widgets/
-└── dothey/
+└── src/
     ├── plugin.json      # the description and settings of the plugin
     ├── commands/        # the commands, as <owner>:<command>
     ├── context/         # content to add to dotHey's files

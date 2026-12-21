@@ -102,10 +102,10 @@ test_the_interface_settings_are_off_until_turned_on_one_by_one() {
 test_events_rules_gives_cores_and_each_plugins() {
   local rules='{"rules": [{"id": "deploy", "on": "tool", "tool": "Bash", "field": "command", "pattern": "^deploy", "event": "deploy"}], "events": {"deploy": {"view": "line"}}}'
   bare_plugin widgets '{"description": "d"}'
-  printf '%s\n' "$rules" > "$PROJECT/widgets/dothey/events.json"
+  printf '%s\n' "$rules" > "$PROJECT/widgets/src/events.json"
   add_plugin acme/widgets widgets
   bare_plugin broken '{"description": "d"}'
-  printf '{ nope\n' > "$PROJECT/broken/dothey/events.json"
+  printf '{ nope\n' > "$PROJECT/broken/src/events.json"
   add_plugin acme/broken broken
   hey events:rules --json
   assert_succeeded

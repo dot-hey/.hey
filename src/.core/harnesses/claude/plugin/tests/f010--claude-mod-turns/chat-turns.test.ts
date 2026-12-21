@@ -23,7 +23,7 @@ test('a chat turn gets no line under its answer', async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
-  expect((await end($, 'The answer is 42.')).text).toBe('')
+  expect((await end($, 'The answer is 42.')).text).toBe('The answer is 42.')
 })
 
 // Edge
@@ -50,7 +50,7 @@ test("a subagent's tool calls add no line under the main turn's answer", async (
   await start($)
   await $.turn.start({ turnId: 't' })
   await $.tool.call({ tool: 'Read', file_path: '/work/a', agentId: 'sub' })
-  expect((await end($, 'The answer is 42.')).text).toBe('')
+  expect((await end($, 'The answer is 42.')).text).toBe('The answer is 42.')
 })
 
 // Adversarial

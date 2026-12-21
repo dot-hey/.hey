@@ -6,7 +6,7 @@ order: 3
 
 # plugin.json
 
-Every plugin has a `plugin.json` file in its `dothey/` folder:
+Every plugin has a `plugin.json` file in its `src/` folder:
 
 ```json
 {

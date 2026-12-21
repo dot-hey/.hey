@@ -120,13 +120,13 @@ CASES
 
 test_files_out_of_the_layout_are_refused() {
   variant deep_command
-  mkdir -p "$PROJECT/deep_command/dothey/commands/a/b"
-  : > "$PROJECT/deep_command/dothey/commands/a/b/deep.sh"
+  mkdir -p "$PROJECT/deep_command/src/commands/a/b"
+  : > "$PROJECT/deep_command/src/commands/a/b/deep.sh"
   variant git_stub
-  mkdir -p "$PROJECT/git_stub/dothey/stubs/.git/hooks"
-  printf 'theirs\n' > "$PROJECT/git_stub/dothey/stubs/.git/hooks/pre-commit.stub"
+  mkdir -p "$PROJECT/git_stub/src/stubs/.git/hooks"
+  printf 'theirs\n' > "$PROJECT/git_stub/src/stubs/.git/hooks/pre-commit.stub"
   variant with_a_link
-  ln -s ../../../elsewhere "$PROJECT/with_a_link/dothey/context/LINK.md"
+  ln -s ../../../elsewhere "$PROJECT/with_a_link/src/context/LINK.md"
   mkdir "$PROJECT/no_dothey_folder"
   check_each widgets deep_command git_stub with_a_link no_dothey_folder
   assert_same $'widgets taken\ndeep_command refused\ngit_stub refused\nwith_a_link refused\nno_dothey_folder refused' "$OUTPUT"

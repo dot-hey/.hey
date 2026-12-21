@@ -754,7 +754,9 @@ export function register(on) {
     if (finish !== null && !hasCard) finish = null
     await persist($)
     if (hasCard || mode === OFF || !isTakenOver(turn) || !showsIn(mode, LINE_FROM)) return ended
-    return { ...ended, text: [ended.text, lineOf(e.durationMs, usd)].filter(Boolean).join('\n') }
+    // The line alone: a text other than the answer is shown under it, and
+    // Claude Code's own result is the answer itself
+    return { ...ended, text: lineOf(e.durationMs, usd) }
   })
 
   // Every tool call: the reply it follows, and its events before the call and

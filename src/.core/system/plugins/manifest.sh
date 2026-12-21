@@ -3,7 +3,7 @@
 hey::use framework.console.output framework.helpers.fs framework.helpers.json framework.helpers.text
 
 PLUGIN_API=3
-PLUGIN_ROOT="dothey"
+PLUGIN_ROOT="src"
 PLUGIN_REQUIRES_KEY="requires"
 PLUGIN_DESCRIPTION_KEY="description"
 PLUGIN_DEPENDS_KEY="depends"

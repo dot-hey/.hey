@@ -13,8 +13,8 @@ set_up() {
 # acme/widgets, suggesting a link and an append, and taken.
 scenario::links_taken() {
   new_plugin acme/widgets
-  printf -- '---\ndescription: Widget rules.\n---\n\nwidgets rule\n' > "$PROJECT/widgets/dothey/context/STANDARDS.md"
-  cp "$PROJECT/widgets/dothey/context/STANDARDS.md" "$PROJECT/widgets/dothey/context/WIDGETS.md"
+  printf -- '---\ndescription: Widget rules.\n---\n\nwidgets rule\n' > "$PROJECT/widgets/src/context/STANDARDS.md"
+  cp "$PROJECT/widgets/src/context/STANDARDS.md" "$PROJECT/widgets/src/context/WIDGETS.md"
   add_plugin acme/widgets widgets
   hey plugins:link acme/widgets -y
 }
@@ -23,9 +23,9 @@ scenario::links_taken() {
 
 test_what_a_plugin_holds_waits_in_the_map() {
   new_plugin acme/widgets
-  mkdir -p "$PROJECT/widgets/dothey/agents" "$PROJECT/widgets/dothey/stubs"
-  : > "$PROJECT/widgets/dothey/agents/widgets-helper.md"
-  printf 'x\n' > "$PROJECT/widgets/dothey/stubs/widgets.conf.stub"
+  mkdir -p "$PROJECT/widgets/src/agents" "$PROJECT/widgets/src/stubs"
+  : > "$PROJECT/widgets/src/agents/widgets-helper.md"
+  printf 'x\n' > "$PROJECT/widgets/src/stubs/widgets.conf.stub"
   manifest widgets "link:@dotheySkills->.h/skills" "link:agents/*->.h/agents" "append:context/STANDARDS.md->@hey:NOMENCLATURE.md->notes.md"
   add_plugin acme/widgets widgets
   assert_same '{"@dotheySkills":[".h/skills"],"@plugin:acme.widgets:agents/*":[".h/agents"],"@plugin:acme.widgets:skills/*":[".agents/skills/"],"append":{"@plugin:acme.widgets:context/STANDARDS.md":["@hey:NOMENCLATURE.md","notes.md"],"@plugin:acme.widgets:stubs/widgets.conf.stub":["widgets.conf"]}}' \
@@ -183,7 +183,7 @@ test_a_plugin_never_replaces_what_dothey_links() {
 test_the_first_plugin_keeps_what_another_one_wants_too() {
   continue_from plugin_added
   new_plugin other/widgets other
-  rm "$PROJECT/other/dothey/commands/hello.sh"
+  rm "$PROJECT/other/src/commands/hello.sh"
   validate_plugin other/widgets other
   assert_succeeded "a clash is only reported"
   assert_contains "$SKILL" "$ERRORS"
@@ -213,8 +213,8 @@ test_the_first_plugin_keeps_its_link_as_another_ones_are_taken() {
 
 test_a_clash_is_reported_before_adding_but_never_with_itself() {
   new_plugin acme/widgets
-  mkdir -p "$PROJECT/widgets/dothey/skills/hey-onboarding" "$PROJECT/widgets/dothey/skills/review"
-  : > "$PROJECT/widgets/dothey/skills/review/SKILL.md"
+  mkdir -p "$PROJECT/widgets/src/skills/hey-onboarding" "$PROJECT/widgets/src/skills/review"
+  : > "$PROJECT/widgets/src/skills/review/SKILL.md"
   manifest widgets "link:plugin.json->widgets.conf"
   validate_plugin acme/widgets widgets
   assert_succeeded
@@ -261,9 +261,9 @@ test_protected_places_take_nothing_from_a_plugin_until_the_user_says_so() {
 
 test_stubs_are_appended_and_never_overwrite() {
   bare_plugin widgets '{"description": "d"}'
-  mkdir -p "$PROJECT/widgets/dothey/stubs/conf"
-  echo theirs | tee "$PROJECT/widgets/dothey/stubs/widgets.conf.stub" "$PROJECT/widgets/dothey/stubs/conf/fresh.conf.stub" > /dev/null
-  echo '{"theirs": true}' | tee "$PROJECT/widgets/dothey/stubs/settings.json.stub" "$PROJECT/widgets/dothey/stubs/mine.json.stub" > /dev/null
+  mkdir -p "$PROJECT/widgets/src/stubs/conf"
+  echo theirs | tee "$PROJECT/widgets/src/stubs/widgets.conf.stub" "$PROJECT/widgets/src/stubs/conf/fresh.conf.stub" > /dev/null
+  echo '{"theirs": true}' | tee "$PROJECT/widgets/src/stubs/settings.json.stub" "$PROJECT/widgets/src/stubs/mine.json.stub" > /dev/null
   printf 'mine\n' > "$PROJECT/widgets.conf"
   printf '{"mine": true}\n' > "$PROJECT/mine.json"
   add_plugin acme/widgets widgets

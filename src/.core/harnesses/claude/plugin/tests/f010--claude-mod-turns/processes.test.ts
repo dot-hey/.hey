@@ -70,7 +70,7 @@ test('a process turn without its finish gets the line under its answer', async (
   await start($)
   await $.turn.start({ turnId: 't' })
   await skill($, 'hey-document-feature')
-  expect((await end($)).text).not.toBe('')
+  expect((await end($)).text).not.toBe('Done.')
 })
 
 test('a stage events.json does not declare moves nothing', async ($, on) => {

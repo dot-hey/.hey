@@ -26,6 +26,14 @@ test("a task's answer gets a line with its time, from default on", async ($, on)
   expect((await end($)).text).toContain(duration(1500))
 })
 
+test("a task's line never repeats the answer", async ($, on) => {
+  session(on)
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  await $.tool.call({ tool: 'Read', file_path: '/work/a', tool_use_id: 'r' })
+  expect((await end($, 'The answer is 42.')).text).not.toContain('The answer is 42.')
+})
+
 test("a task's line names the files it changed", async ($, on) => {
   session(on, { tool: withEdits })
   await start($)
@@ -40,7 +48,7 @@ test("a task's answer gets no line in focus", async ($, on) => {
   await $.command.run({ command: 'hey-mode', args: 'focus' })
   await $.turn.start({ turnId: 't' })
   await $.tool.call({ tool: 'Read', file_path: '/work/a', tool_use_id: 'r' })
-  expect((await end($)).text).toBe('')
+  expect((await end($)).text).toBe('Done.')
 })
 
 test("a task's answer is drawn as written", async ($, on) => {
@@ -67,7 +75,7 @@ test("a subagent's turn gets no line of the main conversation's", async ($, on) 
   await start($)
   await $.turn.start({ turnId: 'sub-t', agentId: 'sub' })
   await $.tool.call({ tool: 'Read', file_path: '/work/a', agentId: 'sub' })
-  expect((await end($, 'x', 'sub-t', { agentId: 'sub' })).text).toBe('')
+  expect((await end($, 'x', 'sub-t', { agentId: 'sub' })).text).toBe('x')
 })
 
 test('a reply drawn with no turn of this session behind it shows as Claude Code draws it', async ($, on) => {
@@ -84,7 +92,7 @@ test('the turn after a task starts as a chat again', async ($, on) => {
   await end($, 'x', 't1')
   await $.turn.start({ turnId: 't2' })
   expect(await holds($, 'Spinner', SPIN, NATIVE)).toBe(true)
-  expect((await end($, 'y', 't2')).text).toBe('')
+  expect((await end($, 'y', 't2')).text).toBe('y')
 })
 
 // Adversarial

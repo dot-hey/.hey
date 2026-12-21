@@ -11,7 +11,7 @@ order: 9
 Add a plugin from a GitHub repo you trust.
 
 ```text
-Installs the repo's dothey/ directory into .hey/.plugins/<owner>/<name>/,
+Installs the repo's src/ directory into .hey/.plugins/<owner>/<name>/,
 after previewing every file and asking. Nothing gets linked: its links wait
 in .hey/hey.json under "inactive" until you take them.
 
@@ -119,7 +119,7 @@ Examples:
   bash hey plugins:new acme/widgets --into packages/widgets
 
 Layout:
-  Everything below lives under dothey/; the rest of the repo is yours.
+  Everything below lives under src/; the rest of the repo is yours.
 
   plugin.json   "requires" (plugin API 3), "description", "depends",
                 "settings" (camelCase keys, with defaults), and its suggested

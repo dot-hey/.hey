@@ -8,13 +8,13 @@ set_up() {
 
 # --- Installing
 
-test_only_the_dothey_folder_is_installed_and_nothing_lands_elsewhere() {
+test_only_the_src_folder_is_installed_and_nothing_lands_elsewhere() {
   project::new
   new_plugin acme/widgets
   printf 'repository readme\n' > "$PROJECT/widgets/README.md"
   (cd "$PROJECT" && find . | LC_ALL=C sort) > "$SCRATCH/before"
   add_plugin acme/widgets widgets
-  assert_same "$(cd "$PROJECT/widgets/dothey" && find . -type f | LC_ALL=C sort)" "$(cd "$DOTHEY/.plugins/acme/widgets" && find . -type f | LC_ALL=C sort)"
+  assert_same "$(cd "$PROJECT/widgets/src" && find . -type f | LC_ALL=C sort)" "$(cd "$DOTHEY/.plugins/acme/widgets" && find . -type f | LC_ALL=C sort)"
   assert_empty "$( (cd "$PROJECT" && find . | LC_ALL=C sort) | comm -13 "$SCRATCH/before" - | grep -v '^\./\.hey/\.plugins')"
 }
 
@@ -43,7 +43,7 @@ test_a_new_plugin_stays_inside_the_project() {
   assert_absent "$SCRATCH/outside"
   hey plugins:new acme/inside --into packages/inside
   assert_succeeded
-  assert_file_exists "$PROJECT/packages/inside/dothey/plugin.json"
+  assert_file_exists "$PROJECT/packages/inside/src/plugin.json"
 }
 
 test_a_repository_installs_as_committed() {
@@ -51,7 +51,7 @@ test_a_repository_installs_as_committed() {
   project::new
   new_plugin acme/widgets
   commit=$(commit_all "$PROJECT/widgets")
-  printf 'not committed\n' > "$PROJECT/widgets/dothey/context/DRAFT.md"
+  printf 'not committed\n' > "$PROJECT/widgets/src/context/DRAFT.md"
   add_plugin acme/widgets widgets
   assert_same "{\"id\":\"acme/widgets\",\"origin\":\"path:widgets\",\"ref\":\"main\",\"commit\":\"$commit\",\"directory\":\"widgets\"}" \
     "$(json_in '.plugins[]' "$DOTHEY/.plugins/plugins-lock.json")"
@@ -74,9 +74,9 @@ test_a_ref_the_source_does_not_have_is_refused() {
 }
 
 test_an_update_says_what_changed() {
-  echo '# changed' >> "$PROJECT/widgets/dothey/commands/hello.sh"
-  : > "$PROJECT/widgets/dothey/added.sh"
-  rm "$PROJECT/widgets/dothey/context/STANDARDS.md"
+  echo '# changed' >> "$PROJECT/widgets/src/commands/hello.sh"
+  : > "$PROJECT/widgets/src/added.sh"
+  rm "$PROJECT/widgets/src/context/STANDARDS.md"
   core 'hey::use core.system.plugins.service
     core.system.plugins.service::fetch acme/widgets "" widgets
     core.system.plugins.service::changed_files acme/widgets "$PLUGIN_SOURCE"'
@@ -120,8 +120,8 @@ test_a_plugin_in_a_folder_of_another_name_works_by_its_own() {
   local folder
   project::new
   bare_plugin src '{"description": "d", "settings": {"mode": "fast"}}'
-  mkdir -p "$PROJECT/src/dothey/skills/plg-skill"
-  printf -- '---\nname: plg-skill\ndescription: d\n---\n' > "$PROJECT/src/dothey/skills/plg-skill/SKILL.md"
+  mkdir -p "$PROJECT/src/src/skills/plg-skill"
+  printf -- '---\nname: plg-skill\ndescription: d\n---\n' > "$PROJECT/src/src/skills/plg-skill/SKILL.md"
   add_plugin acme/my.plg src
   folder=$(json_in '.plugins[] | select(.id == "acme/my.plg") | .directory' "$DOTHEY/.plugins/plugins-lock.json")
   assert_not_same my.plg "$folder"

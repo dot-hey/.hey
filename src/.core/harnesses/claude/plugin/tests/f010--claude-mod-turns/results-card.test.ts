@@ -61,7 +61,7 @@ test('a turn that shows the card gets no line under its answer', async ($, on) =
   await $.turn.start({ turnId: 't' })
   await skill($, 'hey-implement-feature')
   await finish($)
-  expect((await end($)).text).toBe('')
+  expect((await end($)).text).toBe('Done.')
 })
 
 // Edge

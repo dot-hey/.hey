@@ -54,7 +54,7 @@ dotHey doesn't extract results from the output, because every test runner has it
 
 ## Events from plugins
 
-A plugin can declare its own events, rules, listeners, and steps in an `events.json` file in its `dothey/` folder, with the same format.
+A plugin can declare its own events, rules, listeners, and steps in an `events.json` file in its `src/` folder, with the same format.
 
 - **Test runners:** to recognize additional test runners, list them in `runners`. To recognize the commands of a single project, use the `tests.commands` [setting](../configuration/settings.md) instead.
 - **Precedence:** the declarations of a plugin are added to dotHey's and cannot replace them.
