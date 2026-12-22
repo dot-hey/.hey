@@ -14,17 +14,17 @@ export const USAGE = { startedAt: 0, context: { window: 200000 }, rateLimits: []
 // person's own hooks answer an event. <failOn> are the commands whose runs
 // fail, <places> the rows placed in the transcript (drawn only with
 // <isPlaced>), <raw> what a command prints as it is, <rejectOn> the commands
-// whose runs never end (rejected as a timeout), <policy> the managed settings, <saved> the mod's $.state
+// whose runs never end (rejected as a timeout), <policy> the managed settings, <settings> the merged ones, <saved> the mod's $.state
 // snapshot as a session holds it, and <written> each one it writes.
-type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); failOn?: string[]; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[]; raw?: Record<string, string>; rejectOn?: string[]; places?: unknown[]; isPlaced?: boolean; policy?: () => unknown; saved?: unknown; written?: unknown[] }
+type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); failOn?: string[]; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[]; raw?: Record<string, string>; rejectOn?: string[]; places?: unknown[]; isPlaced?: boolean; policy?: () => unknown; settings?: () => unknown; saved?: unknown; written?: unknown[] }
 
-export function session(on, { surfaces = ['terminal'], fail = false, failOn = [], toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [], raw = {}, rejectOn = [], places = [], isPlaced = true, policy = () => ({}), saved, written = [] }: Options = {}) {
+export function session(on, { surfaces = ['terminal'], fail = false, failOn = [], toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [], raw = {}, rejectOn = [], places = [], isPlaced = true, policy = () => ({}), settings = () => ({}), saved, written = [] }: Options = {}) {
   const clock = mock.clock(on)
   on('ui.place', ($, e) => {
     places.push(e)
     return { value: isPlaced ? { isPlaced: true, requestId: 'placed-' + e.id } : { isPlaced: false, reason: 'no attached surface draws placed rows yet' } }
   })
-  on('settings.read', () => ({ value: policy() }))
+  on('settings.read', ($, e) => ({ value: e.source === 'policy' ? policy() : settings() }))
   on('state.get', () => ({ value: { value: saved, version: saved === undefined ? 0 : 1 } }))
   on('state.set', ($, e) => {
     written.push(e.value)

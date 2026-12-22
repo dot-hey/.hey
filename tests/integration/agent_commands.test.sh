@@ -89,6 +89,45 @@ test_a_record_name_is_escaped() {
   assert_same 'a"b' "$(json .feature.name "$OUTPUT")"
 }
 
+# @tag f006
+test_the_status_gives_the_version_installed_or_null() {
+  local version=9.8.7
+  hey status:show --json
+  assert_same null "$(printf '%s' "$OUTPUT" | jq -c .version)"
+  edit_settings ".state.version = \"$version\""
+  hey status:show --json
+  assert_same "$version" "$(json .version "$OUTPUT")"
+}
+
+# @tag f006
+test_the_status_gives_where_setup_stands_and_the_next_step() {
+  local setup='{"harnesses":["claude"],"pending":["context"]}'
+  hey codes:explain HEY-SETUP --json
+  local next
+  next=$(json .next "$OUTPUT")
+  hey status:show --json
+  assert_same '{"harnesses":[],"pending":[]}' "$(json .setup "$OUTPUT")"
+  assert_same "$next" "$(json .next "$OUTPUT")"
+  edit_settings ".state.setup = $setup"
+  hey status:show --json
+  assert_same "$setup" "$(json .setup "$OUTPUT")"
+  assert_same HEY-CONTEXT "$(json .status "$OUTPUT")"
+}
+
+# @tag f006
+test_the_status_names_the_files_every_session_gets() {
+  local rule=OWN_RULE.md
+  printf -- '---\nname: x\ndescription: x\ntype: rule\n---\n\nx\n' > "$DOTHEY/$rule"
+  printf -- '---\nname: x\ndescription: x\n---\n\nx\n' > "$DOTHEY/USER.md"
+  hey status:show --json
+  assert_same 1 "$(json "[.context.rules[] | select(endswith(\"/$rule\"))] | length" "$OUTPUT")"
+  assert_same 0 "$(json '[.context.rules[] | select(endswith("/PRODUCT.md"))] | length' "$OUTPUT")"
+  assert_same true "$(json '.context.preferences | endswith("/USER.md")' "$OUTPUT")"
+  rm "$DOTHEY/USER.md"
+  hey status:show --json
+  assert_same null "$(printf '%s' "$OUTPUT" | jq -c .context.preferences)"
+}
+
 test_the_interface_settings_are_off_until_turned_on_one_by_one() {
   hey status:show --json
   assert_same '[{"toasts":false,"promptLine":false},{"log":false}]' "$(json '[.ui, .metrics]' "$OUTPUT")"

@@ -12,7 +12,7 @@ import { handle } from './listeners/index.js'
 import { initial, labelOf } from './listeners/progress.js'
 import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
-import { currentStep, indicator, nothing, reply, reportCard, statusPanel, stepList } from './lib/components.js'
+import { currentStep, indicator, nothing, overviewPanel, reply, reportCard, statusPanel, stepList } from './lib/components.js'
 import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
@@ -119,6 +119,8 @@ const repliesCards = new Map()
 // settings keep the mod's settings hook events from it.
 const health = createHealth()
 let isReserved = false
+// The folder Claude Code keeps its auto memory in, when the settings set one.
+let memoryFolder = ''
 // The state last kept for the session, as JSON.
 let kept = ''
 // The prompt cache about to expire, and the timer that looks at it again.
@@ -353,6 +355,22 @@ async function readReserved($) {
   } catch {
     isReserved = false
   }
+}
+
+// The auto-memory folder the settings set, from the project's root when
+// inside it; nothing when none is set or the settings can't be read.
+async function readMemoryFolder($) {
+  try {
+    const folder = await $.settings.read({ key: 'autoMemoryDirectory' })
+    memoryFolder = typeof folder === 'string' ? fromRoot(folder) : ''
+  } catch {
+    memoryFolder = ''
+  }
+}
+
+// <path> from the project's root when inside it, as it is otherwise.
+function fromRoot(path) {
+  return root && path.startsWith(root + '/') ? path.slice(root.length + 1) : path
 }
 
 // Says when the prompt cache is about to expire, while Claude isn't working,
@@ -632,6 +650,7 @@ export function register(on) {
     await readDeclarations($)
     const isPaneWanted = await restore($)
     await readReserved($)
+    await readMemoryFolder($)
     await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
     try {
       await $.command.register({ name: 'hey', description: 'Run a dotHey command (bash hey …) without a turn', argumentHint: '<command> [args]', immediate: true })
@@ -655,6 +674,7 @@ export function register(on) {
 
   on('classic.InstructionsLoaded', async ($, e, next) => {
     instructions.add(e.file_path)
+    if (isPaneOpen) $.ui.invalidate('ui.render')
     return next(e)
   })
 
@@ -822,7 +842,10 @@ export function register(on) {
     if (e.viewport?.columns) columns = e.viewport.columns
     if (e.requestId !== PANE) return next(e)
     const now = await $.clock.now()
-    return statusPanel($.ui.resolve(e), compiled.stages, stages, status, { isWorking, frame, spent: meter.stages(), total: meter.total(), measures: measureLines(meter.latest(), now), notices: noticesAt(now) })
+    const el = $.ui.resolve(e)
+    const isUnderWay = Boolean(stages.current) && stages.current !== DONE
+    if (!isUnderWay) return overviewPanel(el, status, { loaded: [...instructions].map(fromRoot), memory: memoryFolder, notices: noticesAt(now) })
+    return statusPanel(el, compiled.stages, stages, status, { isWorking, frame, spent: meter.stages(), total: meter.total(), measures: measureLines(meter.latest(), now), notices: noticesAt(now) })
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

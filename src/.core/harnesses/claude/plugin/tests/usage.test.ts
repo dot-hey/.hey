@@ -32,9 +32,10 @@ const edited = (file: string, added: number, removed: number) => ({ filePath: fi
 
 // Golden
 
-test('the panel shows the cost, the context and the limits, as they change', async ($, on) => {
+test('the panel shows the cost, the context and the limits while work is under way, as they change', async ($, on) => {
   const clock = session(on)
   await start($)
+  await emit($, 'hey.work.stage.started stage=coding')
   const resetsAt = new Date(clock.now() + 2 * HOUR + 10 * MINUTE).toISOString()
   await $.session.measure({ context: { window: 200000, tokens: 22000, percent: 11 }, cost: { usd: 1.1 }, rateLimits: [{ kind: 'five_hour', percentUsed: 23.5, resetsAt }, { kind: 'seven_day', percentUsed: 7 }], changed: ['cost', 'context', 'rateLimits'] })
   for (const text of [/1\.10 USD/, /11%/, /23\.5%.*2 h 10 min/, /^7%/]) expect(await onPanel($, text)).toBe(true)

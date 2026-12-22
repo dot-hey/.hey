@@ -78,6 +78,8 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 
 The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the last test run, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
 
+The status panel opens with the session. While a process is under way, it displays the workflow's stages, with the time and cost of each one and the session's cost, context, and limits. Otherwise it displays dotHey itself: the version, the status, whether setup is done and the context is ready, the next step while dotHey isn't ready, and the files in the agent's context: the project's rules and the user's preferences that every session receives, the instruction files Claude Code loaded, and the auto-memory folder when one is set.
+
 | Command | Result |
 |---|---|
 | `/hey <command>` | Runs a `bash hey` command without using the model |

@@ -45,6 +45,7 @@ export const ROLES = {
 // The frames of the spinner on the stage in progress.
 export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 
-// The borders of the results card and the panel.
+// The results card's border, and the panel's spacing: the panel is never
+// framed.
 export const CARD = { borderStyle: 'round', paddingX: 1 }
-export const PANEL = { borderStyle: 'single', paddingX: 1 }
+export const PANEL = { paddingX: 1 }

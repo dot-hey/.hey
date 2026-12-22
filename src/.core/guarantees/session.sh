@@ -19,22 +19,17 @@ SESSION_USER_LIMIT=1536
 # Sets GUARANTEE_CONTEXT to the context for a <kind> (session or agent), and
 # adds a warning for each file left out or misread.
 core.guarantees.session::block() {
-  local kind="$1" file name type description rules="" preferences="" index="" status="" version
-  for file in "$DOTHEY_ROOT"/*.md; do
-    [ -f "$file" ] && framework.helpers.frontmatter::exists "$file" || continue
-    [ "$(framework.helpers.frontmatter::field "$file" ignore)" != true ] || continue
-    name="${file##*/}"
+  local kind="$1" role file type description rules="" preferences="" index="" status="" version
+  while IFS=$'\t' read -r role file; do
     type=$(framework.helpers.frontmatter::field "$file" type)
     description=$(framework.helpers.frontmatter::field "$file" description)
-    [ -z "$type" ] || [ "$type" = rule ] || GUARANTEE_WARNINGS+=("dotHey read $name as context: its type is \"$type\", and only \"rule\" makes it a rule.")
-    if [ "$type" = rule ]; then
-      rules="$rules- $(hey::relative "$file")${description:+: $description}"$'\n'
-    elif [ "$file" = "$USER_FILE" ]; then
-      [ "$kind" = agent ] || { core.guarantees.session::preferences "$file"; preferences="$SESSION_PREFERENCES"; }
-    elif [ -n "$description" ]; then
-      index="$index- $(hey::relative "$file"): $description"$'\n'
-    fi
-  done
+    [ -z "$type" ] || [ "$type" = rule ] || GUARANTEE_WARNINGS+=("dotHey read ${file##*/} as context: its type is \"$type\", and only \"rule\" makes it a rule.")
+    case "$role" in
+      rule) rules="$rules- $(hey::relative "$file")${description:+: $description}"$'\n' ;;
+      preferences) [ "$kind" = agent ] || { core.guarantees.session::preferences "$file"; preferences="$SESSION_PREFERENCES"; } ;;
+      index) [ -z "$description" ] || index="$index- $(hey::relative "$file"): $description"$'\n' ;;
+    esac
+  done < <(core.guarantees.session::files)
   if [ "$kind" != agent ]; then
     status=$(core.guarantees.codes::line "$(core.guarantees.session::status)")
   fi
@@ -48,6 +43,24 @@ core.guarantees.session::block() {
     topics "$(awk '/^## / { topic = tolower(substr($0, 4)); gsub(/[^a-z0-9]+/, "-", topic); gsub(/^-|-$/, "", topic); printf "%s%s", sep, topic; sep = ", " }' "$SESSION_REFERENCE" "$SESSION_REPLIES")"
   core.guarantees.session::index "$(core.guarantees.session::render "$@" index "")" "${index%$'\n'}"
   GUARANTEE_CONTEXT=$(core.guarantees.session::render "$@" index "$SESSION_INDEX")
+}
+
+# The top-level context files, one "<role>\t<path>" line each: rule (marked
+# type: rule), preferences (USER.md), or index (any other). Files with no
+# frontmatter, or marked ignore, are left out.
+core.guarantees.session::files() {
+  local file role
+  for file in "$DOTHEY_ROOT"/*.md; do
+    [ -f "$file" ] && framework.helpers.frontmatter::exists "$file" || continue
+    [ "$(framework.helpers.frontmatter::field "$file" ignore)" != true ] || continue
+    role=index
+    if [ "$(framework.helpers.frontmatter::field "$file" type)" = rule ]; then
+      role=rule
+    elif [ "$file" = "$USER_FILE" ]; then
+      role=preferences
+    fi
+    printf '%s\t%s\n' "$role" "$file"
+  done
 }
 
 # dotHey's imperatives: the session regions of DOTHEY.md, and of REPLIES.md
