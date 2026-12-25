@@ -1,21 +1,38 @@
 // Project: dotHey and the project at a glance (f011).
 import { expect, test } from 'claude-code/testing'
 import { session, start } from '../session.ts'
-import { DIRS, LISTING, MEMORY, NEWER, PLUGINS, READY, SAME, answering, loaded, onTab, shown } from './panel.ts'
+import { DIRS, LISTING, MEMORY, NEWER, PLUGINS, READY, SAME, SETTING_UP, answering, loaded, onTab, shown } from './panel.ts'
 
 const HOUR = 60 * 60000
 const escaped = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
 // Golden
 
-test('Project shows the version, the status, and a check for setup, context and the mod', async ($, on) => {
+test('Project shows the version and its update button, and nothing more while dotHey is ready', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
   await loaded($, '/work/AGENTS.md')
   const pane = await onTab($, 'project')
   expect(await shown(pane, escaped(READY.version))).toBe(true)
-  expect(await shown(pane, READY.status)).toBe(true)
-  for (const check of [/setup/i, /context/i, /mod/i]) expect(await shown(pane, check)).toBe(true)
+  expect((await pane.find({ key: 'update:check' }))?.props.label).toBe('↗')
+  for (const text of [READY.status, 'setup', 'mod']) expect(await shown(pane, text)).toBe(false)
+})
+
+test('while something is missing, Project shows the status and every check', async ($, on) => {
+  session(on, { status: () => SETTING_UP, answers: answering() })
+  await start($)
+  await loaded($, '/work/AGENTS.md')
+  const pane = await onTab($, 'project')
+  for (const text of [SETTING_UP.status, 'setup', 'context', 'mod', SETTING_UP.next]) expect(await shown(pane, text)).toBe(true)
+})
+
+test("dotHey's tips come from its TIPS.md, under their own header", async ($, on) => {
+  const first = 'A tip of the project.'
+  session(on, { status: () => READY, answers: answering(), files: { '/work/.hey/.core/TIPS.md': '# Tips\n\n- ' + first + '\n- Another.\n' } })
+  await start($)
+  const pane = await onTab($, 'project')
+  expect((await pane.find({ key: 'tip' }))?.text).toBe(first)
+  expect(await shown(pane, /┄ Tips/)).toBe(true)
 })
 
 test('the files given by the hooks open in place from their count', async ($, on) => {

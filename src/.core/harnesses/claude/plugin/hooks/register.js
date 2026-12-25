@@ -14,6 +14,7 @@ import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
 import { READY, currentStep, indicator, nothing, reply, reportCard, stepList } from './lib/components.js'
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
+import { MOD_TIPS, tipsOf } from './lib/tips.js'
 import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
@@ -36,6 +37,8 @@ const UPDATE_EVERY = 60 * 60000
 const IMPORTED = ['include', 'nested_traversal', 'path_glob_match']
 // Claude Code's own folders of the project's skills and agents.
 const SKILLS = '/.claude/skills'
+// dotHey's tips, in its folder.
+const TIPS_FILE = '/.core/TIPS.md'
 const AGENTS = '/.claude/agents'
 // The band's button presses on this digit, typed alone in an empty prompt.
 const HOTKEY = '0'
@@ -138,6 +141,7 @@ let memoryFolder = ''
 let tab = FIRST_TAB
 const expanded = new Set()
 let tip = 0
+let tips = MOD_TIPS
 // What the panel reads of the project and the session: bash hey's listing of
 // the context, the plugins, the last update check, the files of the memory
 // folder, the counts of skills and agents, the files Claude Code imported,
@@ -431,6 +435,18 @@ async function readListing($) {
   if (isPaneOpen) $.ui.invalidate('ui.render')
 }
 
+// dotHey's tips, read from its folder, then the mod's own; the mod's alone
+// when the file can't be read.
+async function readTips($) {
+  if (!contextListing?.dir) return
+  try {
+    const text = await $.fs.read(root + '/' + contextListing.dir + TIPS_FILE)
+    tips = [...tipsOf(typeof text === 'string' ? text : ''), ...MOD_TIPS]
+  } catch {
+    tips = MOD_TIPS
+  }
+}
+
 // Asks bash hey whether a newer dotHey is out, keeping the last answer when
 // it can't tell: an offline session is no failure, so it's no notice.
 async function checkUpdate($) {
@@ -500,14 +516,12 @@ function showRestored($, id, answer) {
 const isLoaded = () => [...instructions].some((file) => file.startsWith(root + '/') && INSTRUCTIONS.test(file.slice(root.length)))
 
 // What the status panel says of the session itself: the cache about to
-// expire, and whether dotHey's instructions were loaded, once Claude Code
-// told of any. The mod is there, as it draws this.
+// expire, and dotHey's instructions not loaded, once Claude Code told of any.
+// Nothing is said of what works.
 function noticesAt(now) {
   const notices = [...(expiring ? [{ role: 'warning', icon: '!', text: cacheText(expiring, now) }] : []), ...health.notices(), ...(isReserved ? [{ role: 'warning', icon: '!', text: RESERVED }] : [])]
-  if (!instructions.size) return notices
-  return [...notices, isLoaded()
-    ? { role: 'success', icon: '✓', text: 'Instructions and mod loaded' }
-    : { role: 'error', icon: '✗', text: "Instructions not loaded: run bash hey link, then start a new session" }]
+  if (!instructions.size || isLoaded()) return notices
+  return [...notices, { role: 'error', icon: '✗', text: "Instructions not loaded: run bash hey link, then start a new session" }]
 }
 
 // What the panel's tabs show at <now> (lib/tabs.js).
@@ -517,7 +531,7 @@ function viewAt(now) {
     tab,
     status,
     notices: noticesAt(now),
-    project: { isLoaded: isLoaded(), imports: display(imports), memory: memoryFiles, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tip, expanded },
+    project: { isLoaded: isLoaded(), imports: display(imports), memory: memoryFiles, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tips, tip, expanded },
     context: { listing: contextListing, expanded },
     wip: { stages: compiled.stages, state: stages, isWorking, frame, spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
     usage: { latest: meter.latest(), now, startedAt, samples: history.samples(), stages: compiled.stages, spent: meter.stages(), total: meter.total(), tokens: meter.tokens(), model },
@@ -791,6 +805,7 @@ export function register(on) {
     await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
     await readListing($)
     await readFolders($)
+    await readTips($)
     checkUpdate($)
     $.clock.every(UPDATE_EVERY, () => checkUpdate($))
     try {

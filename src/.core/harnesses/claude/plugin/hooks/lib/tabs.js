@@ -3,14 +3,14 @@
 // drawing takes the elements a render site resolved (`el`) and the view the
 // mod put together, and returns a tree.
 
-import { ICONS, PANEL } from './theme.js'
+import { FILL, ICONS, PANEL } from './theme.js'
 import { READY, bar, line, span, stepper } from './components.js'
 import { indexOf, labelOf } from '../listeners/progress.js'
 import { plainText } from './card.js'
 import { changesText } from './changes.js'
 import { clip, cost, duration } from './format.js'
 import { THRESHOLD, cacheShare, forecasts, limitLabel, spentText } from './usage.js'
-import { tipAt, TIPS } from './tips.js'
+import { tipAt } from './tips.js'
 
 export const TABS = [
   { id: 'project', label: 'Project' },
@@ -27,6 +27,9 @@ const BAR_WIDTH = 16
 const RULE_WIDTH = 20
 const RELEASE = /^\d+\.\d+\.\d+$/
 const SETUP_ITEM = 'context'
+// The marks of a list that opens in place, closed and open.
+const CLOSED = '▾'
+const OPEN = '▴'
 
 // The rows of the Usage tab's meters: what each says to do past THRESHOLD.
 const ADVICE = {
@@ -40,10 +43,15 @@ function rule(el, title) {
   return span(el, 'muted', '┄ ' + title + ' ' + dots)
 }
 
-// The row of tabs: each a button with its digit, the open one marked.
+// A button on a filled background, as a tab or a small control is drawn.
+function filled(el, button, isFilled = true) {
+  return el.Box({ ...(isFilled ? FILL : {}), paddingX: 1, children: [button] })
+}
+
+// The row of tabs: each a button with its digit, the open one filled.
 function tabRow(el, open, pick) {
-  const buttons = TABS.map((tab, index) => el.Button({ key: 'tab:' + tab.id, label: tab.label, hotkey: String(index + 1), plain: true, variant: tab.id === open ? 'primary' : 'secondary', dimColor: tab.id !== open, onPress: () => pick(tab.id) }))
-  return line(el, buttons, { flexWrap: 'nowrap' })
+  const tabs = TABS.map((tab, index) => filled(el, el.Button({ key: 'tab:' + tab.id, label: tab.label, hotkey: String(index + 1), plain: true, variant: tab.id === open ? 'primary' : 'secondary', dimColor: tab.id !== open, onPress: () => pick(tab.id) }), tab.id === open))
+  return line(el, tabs, { flexWrap: 'nowrap', columnGap: 0 })
 }
 
 // The session's <notices> ({ role, icon, text }), one line each.
@@ -69,15 +77,18 @@ const check = (el, label, isDone) => [span(el, 'text', label), span(el, isDone ?
 function projectTab(el, view, on) {
   const { status, project } = view
   const children = []
+  const isReady = status?.status === READY
   const heading = [span(el, 'brand', ICONS.brand + ' dotHey')]
   if (status?.version) heading.push(span(el, 'muted', 'v' + status.version))
-  if (status?.status) heading.push(span(el, status.status === READY ? 'success' : 'warning', status.status))
+  heading.push(filled(el, el.Button({ key: 'update:check', label: '↗', plain: true, onPress: on.check })))
+  // READY says nothing: only what's missing shows
+  if (status?.status && !isReady) heading.push(span(el, 'warning', status.status))
   children.push(line(el, heading))
-  if (status) children.push(line(el, [...check(el, 'setup', isSetUp(status.setup)), ...check(el, 'context', status.status === READY), ...check(el, 'mod', project.isLoaded)]))
-  if (status?.status && status.status !== READY && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
   const update = project.update
-  const updateParts = update?.isNewer && RELEASE.test(update.latest?.version || '') ? [span(el, 'next', '↑'), span(el, 'text', 'v' + update.latest.version + ' is out: bash hey upgrade')] : []
-  children.push(line(el, [...updateParts, el.Button({ key: 'update:check', label: 'check', plain: true, dimColor: true, onPress: on.check })]))
+  if (update?.isNewer && RELEASE.test(update.latest?.version || '')) children.push(line(el, [span(el, 'next', '↑'), span(el, 'text', 'v' + update.latest.version + ' is out: bash hey upgrade')]))
+  const checks = [['setup', isSetUp(status?.setup)], ['context', isReady], ['mod', project.isLoaded]]
+  if (status && checks.some(([, isDone]) => !isDone)) children.push(line(el, checks.flatMap(([label, isDone]) => check(el, label, isDone))))
+  if (status?.status && !isReady && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
 
   const groups = [rule(el, 'Context')]
   const given = [...(status?.context?.rules || []), ...(status?.context?.preferences ? [status.context.preferences] : [])]
@@ -85,7 +96,7 @@ function projectTab(el, view, on) {
   for (const [name, files] of lists) {
     if (!files || (name !== 'hooks' && !files.length)) continue
     const key = 'expand:' + name
-    groups.push(toggle(el, key, name + '  ' + files.length + (files.length === 1 ? ' file' : ' files') + (project.expanded.has(key) ? ' ‹' : ' ›'), on.expand))
+    groups.push(toggle(el, key, name + '  ' + files.length + (files.length === 1 ? ' file' : ' files') + (project.expanded.has(key) ? ' ' + OPEN : ' ' + CLOSED), on.expand))
     if (project.expanded.has(key)) groups.push(...files.map((file) => span(el, 'path', '  ' + recordText(file))))
   }
   children.push(el.Box({ flexDirection: 'column', children: groups }))
@@ -93,8 +104,10 @@ function projectTab(el, view, on) {
   const counts = Object.entries({ ...(project.counts || {}), skills: project.skills, agents: project.agents, plugins: project.plugins }).filter(([, count]) => typeof count === 'number')
   if (counts.length) children.push(el.Box({ flexDirection: 'column', children: [rule(el, 'Project'), el.Box({ flexDirection: 'row', flexWrap: 'wrap', columnGap: 2, children: counts.map(([kind, count]) => el.Box({ key: 'count:' + kind, children: [span(el, 'text', count + ' ' + kind)] })) })] }))
 
-  const tip = tipAt(project.tip)
-  children.push(line(el, [el.Button({ key: 'tip:prev', label: '‹', plain: true, dimColor: true, onPress: () => on.tip(-1) }), span(el, 'muted', tip.number + '/' + TIPS.length), el.Button({ key: 'tip:next', label: '›', plain: true, dimColor: true, onPress: () => on.tip(1) })]), el.Box({ key: 'tip', children: [span(el, 'note', tip.text)] }))
+  if (!project.tips.length) return children
+  const tip = tipAt(project.tips, project.tip)
+  const moves = line(el, [el.Button({ key: 'tip:prev', label: '‹', plain: true, dimColor: true, onPress: () => on.tip(-1) }), span(el, 'muted', tip.number + '/' + project.tips.length), el.Button({ key: 'tip:next', label: '›', plain: true, dimColor: true, onPress: () => on.tip(1) })])
+  children.push(el.Box({ flexDirection: 'column', children: [rule(el, 'Tips'), el.Box({ key: 'tip', children: [span(el, 'note', tip.text)] }), moves] }))
   return children
 }
 
@@ -105,7 +118,7 @@ function recordGroup(el, title, key, rows, expanded, expand) {
   const isOpen = expanded.has(key)
   const shown = isOpen ? rows : rows.slice(0, FIRST)
   const children = [line(el, [span(el, 'title', title), span(el, 'muted', String(rows.length))]), ...shown.map((text) => span(el, 'text', recordText(text)))]
-  if (rows.length > FIRST) children.push(toggle(el, key, isOpen ? 'less ‹' : '+' + (rows.length - FIRST) + ' more ›', expand))
+  if (rows.length > FIRST) children.push(toggle(el, key, isOpen ? 'less ' + OPEN : '+' + (rows.length - FIRST) + ' more ' + CLOSED, expand))
   return el.Box({ flexDirection: 'column', children })
 }
 

@@ -82,12 +82,12 @@ The status panel has four tabs, chosen with their digit (1–4) while it has the
 
 | Tab | Displays |
 |---|---|
-| Project | dotHey's version and status, checks for setup, context and the mod, a newer version when one is out, the files the hooks give every session, the files Claude Code imported and the memory folder's files, the counts of records, skills, agents and plugins, and tips |
+| Project | dotHey's version, with a ↗ button that checks for updates; while something is missing, the status and checks for setup, context and the mod; a newer version when one is out; the files the hooks give every session, the files Claude Code imported and the memory folder's files, the counts of records, skills, agents and plugins, and tips from `.core/TIPS.md` |
 | Context | The rules and context files, and the active features, decisions and xrays with their status, kept up to date as the files change |
 | WIP | The workflow's stages with the time and cost of each, the current step, the files changed and the last test run; once the work is done, what it came to |
 | Usage | The session's cost and spend per hour, the context and each plan limit with what to do past 80%, when they run out at this pace, the cost of each stage, the share of input read from the cache, and the model |
 
-The panel opens with every session until dotHey is ready. After that, it opens when a piece of work starts, on WIP; a tab picked or the panel closed during the work stays so until the next one. Notices, such as instructions that didn't load, show on every tab.
+The panel opens with every session until dotHey is ready. After that, it opens when a piece of work starts, on WIP; a tab picked or the panel closed during the work stays so until the next one. Notices, such as instructions that didn't load, show on every tab; what works is no notice.
 
 | Command | Result |
 |---|---|

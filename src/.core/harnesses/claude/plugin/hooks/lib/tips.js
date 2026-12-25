@@ -1,21 +1,18 @@
-// The tips the panel's Project tab goes through, one at a time, to learn
-// dotHey by. Short: each fits a line or two of the narrowest panel.
+// The tips the panel's Project tab goes through, one at a time: dotHey's own,
+// from .core/TIPS.md (one "- " line each), then those only this mod's
+// commands make true.
 
-export const TIPS = [
-  '/hey runs a bash hey command without a turn.',
-  '/hey-mode picks how much of the work shows.',
-  'Add --x to a message to discuss it in an xray.',
-  'Add --s to a message for the shortest reply.',
-  'bash hey decisions:impact <d> lists what a decision touches.',
-  'bash hey frontmatter:show Features surveys the features cheaply.',
-  'Describe a feature to have it specified, planned, tested and built.',
-  'Correct the agent once: hey-learn keeps it for every session.',
-  'bash hey tasks:create tracks work for later.',
-  'bash hey upgrade:check says whether a newer dotHey is out.',
-]
+export const MOD_TIPS = ['/hey runs a bash hey command without a turn.', '/hey-mode picks how much of the work shows.']
+const ITEM = /^- (.+)$/
 
-// The tip at <index>, wrapping either way, with its number: { number, text }.
-export function tipAt(index) {
-  const at = ((index % TIPS.length) + TIPS.length) % TIPS.length
-  return { number: at + 1, text: TIPS[at] }
+// The tips of TIPS.md's <text>, its list items in order.
+export function tipsOf(text) {
+  return String(text || '').split('\n').map((row) => ITEM.exec(row.trim())?.[1]).filter(Boolean)
+}
+
+// The tip of <tips> at <index>, wrapping either way, with its number:
+// { number, text }.
+export function tipAt(tips, index) {
+  const at = ((index % tips.length) + tips.length) % tips.length
+  return { number: at + 1, text: tips[at] }
 }

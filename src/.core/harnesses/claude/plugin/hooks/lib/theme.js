@@ -45,6 +45,10 @@ export const ROLES = {
 // The frames of the spinner on the stage in progress.
 export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 
+// The background of the panel's open tab and of its buttons (f011), from
+// Claude Code's own palette, so every theme keeps it readable.
+export const FILL = { backgroundColor: 'userMessageBackground' }
+
 // The results card's border, and the panel's spacing: the panel is never
 // framed.
 export const CARD = { borderStyle: 'round', paddingX: 1 }

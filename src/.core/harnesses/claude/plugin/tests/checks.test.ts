@@ -88,7 +88,7 @@ test("the panel says dotHey's instructions are there, or what to run", async ($,
   expect(await onPanel($, /bash hey link/)).toBe(true)
   await loaded($, '/work/AGENTS.md')
   expect(await onPanel($, /bash hey link/)).toBe(false)
-  expect(await onPanel($, /Instructions/)).toBe(true)
+  expect(await onPanel($, /Instructions/)).toBe(false)
 })
 
 // Edge
