@@ -16,6 +16,7 @@ import { READY, currentStep, indicator, nothing, reply, reportCard, stepList } f
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { MOD_TIPS, tipsOf } from './lib/tips.js'
 import { PANEL } from './lib/theme.js'
+import { chordsFrom } from './lib/keys.js'
 import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
@@ -41,8 +42,8 @@ const SKILLS = '/.claude/skills'
 // dotHey's tips, in its folder.
 const TIPS_FILE = '/.core/TIPS.md'
 const AGENTS = '/.claude/agents'
-// The band's button presses on this digit, typed alone in an empty prompt.
-const HOTKEY = '0'
+// The action of the chords that open and close the status panel.
+const PANEL_ACTION = 'command:hey-status'
 const SOURCE = { harness: 'claude' }
 // The events whose result comes as a stream: a request to the model, with a
 // hook of its own, and a process another mod runs, whose
@@ -998,6 +999,15 @@ export function register(on) {
     return {}
   })
 
+  // The chords hey.json binds (keybindings), where their context says: taken.
+  // Any other key goes on at once, as every key comes through here. A chord
+  // Claude Code binds itself never comes, so a binding of the person's wins
+  on('ui.key', ($, e, next) => {
+    const action = chordsFrom(status?.keybindings, e.component).get(String(e.key || '').toLowerCase())
+    if (action !== PANEL_ACTION) return next(e)
+    return toggleStatus($).then(() => ({}))
+  })
+
   on('command.run', { command: 'hey-mode' }, async ($, e) => {
     if (!compiled.rules.length) return { text: "dotHey's events can't be read, so the mode stays " + OFF + '.' }
     const chosen = choose(mode, (e.args || '').trim())
@@ -1027,8 +1037,7 @@ export function register(on) {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.viewport?.columns) columns = e.viewport.columns
     if (!hasPromptLine()) return next(e)
-    const toggle = () => toggleStatus($)
-    return indicator($.ui.resolve(e), compiled.stages, stages, status, { isWorking, frame, toggle, hotkey: HOTKEY })
+    return indicator($.ui.resolve(e), compiled.stages, stages, status, { isWorking, frame })
   })
 
   // The current step in place of Claude Code's spinner; nothing while a

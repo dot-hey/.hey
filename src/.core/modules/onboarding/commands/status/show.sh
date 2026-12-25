@@ -20,10 +20,11 @@ Options:
   --json       Print {"status", "message", "next", "version", "setup":
                {"harnesses", "pending"}, "context": {"rules", "preferences"},
                "feature": {"id", "name", "stage"} | null, "ui": {"toasts",
-               "promptLine"}, "metrics": {"log"}, "tests": {"commands"}};
+               "promptLine"}, "keybindings": [{"context", "bindings"}],
+               "metrics": {"log"}, "tests": {"commands"}};
                "message" is the status with its meaning and next step, "next"
                the step alone, "version" the release installed or null,
-               "context" the files every session gets, the last three the
+               "context" the files every session gets, the last four the
                settings the interface follows.
   -h, --help   Show this help.
 EOF2
@@ -80,10 +81,12 @@ context_files() {
   printf '{"rules":%s,"preferences":%s}' "$(printf '%s' "$rules" | list_of_lines)" "$(string_or_null "$preferences")"
 }
 
-# The project's test commands, as a JSON list.
-test_commands() {
+# The setting's list at <path>, as JSON; [] when it isn't one. Gives the
+# project's test commands, and the interface's keybindings, laid out as
+# Claude Code's keybindings.json lays its "bindings".
+setting_list() {
   local list
-  list=$(hey::setting tests.commands "[]" 2>/dev/null) || list="[]"
+  list=$(hey::setting "$1" "[]" 2>/dev/null) || list="[]"
   case "$list" in "["*) printf '%s' "$list" ;; *) printf '[]' ;; esac
 }
 
@@ -98,10 +101,10 @@ handle() {
       "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(core.modules.onboarding.service::stage_of "$file")")")
   fi
   if $HEY_JSON; then
-    printf '{"status":%s,"message":%s,"next":%s,"version":%s,"setup":{"harnesses":%s,"pending":%s},"context":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"metrics":{"log":%s},"tests":{"commands":%s}}\n' \
+    printf '{"status":%s,"message":%s,"next":%s,"version":%s,"setup":{"harnesses":%s,"pending":%s},"context":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"keybindings":%s,"metrics":{"log":%s},"tests":{"commands":%s}}\n' \
       "$(framework.helpers.json::string "$status")" "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" \
       "$(string_or_null "$(next_step "$status")")" "$(string_or_null "$(hey::version)")" "$(state_list setup.harnesses)" "$(state_list setup.pending)" \
-      "$(context_files)" "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(switch metrics.log)" "$(test_commands)"
+      "$(context_files)" "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(setting_list keybindings)" "$(switch metrics.log)" "$(setting_list tests.commands)"
   elif [ "$feature" = null ]; then
     printf '%s\n' "$status"
   else

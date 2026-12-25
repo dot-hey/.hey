@@ -11,6 +11,9 @@
     "toasts": false,
     "promptLine": false
   },
+  "keybindings": [
+    { "context": "Global", "bindings": { "ctrl+x s": "command:hey-status" } }
+  ],
   "metrics": {
     "log": false,
     "path": ".core/metrics"

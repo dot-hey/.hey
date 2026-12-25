@@ -92,7 +92,7 @@ The panel opens with every session until dotHey is ready. After that, it opens w
 | Command | Result |
 |---|---|
 | `/hey <command>` | Runs a `bash hey` command without using the model |
-| `/hey-status` | Shows or hides the status panel. While the line above the prompt is enabled, the `0` key in an empty prompt has the same effect |
+| `/hey-status` | Shows or hides the status panel. `ctrl+x s` does the same, at the prompt or in the panel; the [`keybindings`](../configuration/settings.md) setting changes the keys |
 | `/hey-mode <mode>` | Selects how much of the work is displayed. Without a mode, it displays the current one |
 
 | Mode | Displays |
@@ -104,7 +104,7 @@ The panel opens with every session until dotHey is ready. After that, it opens w
 
 Notices and the line above the prompt are disabled by default; in VS Code, the line above the prompt is displayed above the prompt box. To enable them, use the `ui.toasts` and `ui.promptLine` [settings](../configuration/settings.md).
 
-To assign a custom shortcut to the status panel, add `"ctrl+x s": "command:hey-status"` to a `Chat` block in `~/.claude/keybindings.json`.
+dotHey binds its keys itself, from the `keybindings` setting in `hey.json`, with nothing written to `~/.claude/keybindings.json`. A chord bound there keeps its own action.
 
 The extension requires Claude Code 2.1.287 or later; the results card's row in the transcript, 2.1.314 or later. Where an organization's managed settings apply, Claude Code passes over some of the extension's events, and the status panel says which notices aren't available.
 

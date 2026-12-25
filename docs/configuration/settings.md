@@ -14,6 +14,7 @@ You can configure dotHey in `.hey/hey.json`. Include only the settings that you 
   "general": { "timezone": "Europe/Madrid" },
   "guards":  { "gitDir": true, "remoteExec": true, "http": true },
   "ui":      { "toasts": false, "promptLine": false },
+  "keybindings": [{ "context": "Global", "bindings": { "ctrl+x s": "command:hey-status" } }],
   "metrics": { "log": false, "path": ".core/metrics" },
   "tests":   { "commands": ["./check.sh"] },
   "tasks":   { "service": "file", "githubRepo": "" },
@@ -30,6 +31,7 @@ You can configure dotHey in `.hey/hey.json`. Include only the settings that you 
 | `guards.gitDir`, `guards.remoteExec`, `guards.http` | Enable or disable the [guards](../concepts/guarantees.md#guards), which are enabled by default. Agents can't change them |
 | `ui.toasts` | Displays short notices, such as a new stage or a new record, in the [Claude Code interface](../concepts/guarantees.md#claude-code-interface). Disabled by default |
 | `ui.promptLine` | Displays a line above the prompt with the status, the current stage, and the feature. Disabled by default |
+| `keybindings` | The keys of the [Claude Code interface](../concepts/guarantees.md#claude-code-interface), in the syntax of the `bindings` list of Claude Code's `keybindings.json`: blocks of `context` (`Global` everywhere, `Chat` at the prompt only) and `bindings`, each chord mapped to an action, or to `null` to remove it. The action `command:hey-status` shows or hides the status panel; by default `ctrl+x s` everywhere. In the terminal only. A chord that Claude Code binds itself, or that you bind in `~/.claude/keybindings.json`, keeps its own action |
 | `metrics.log` | Records all activity of Claude Code, unfiltered, in the [activity log](../concepts/guarantees.md#activity-log). Disabled by default. Run `bash hey link` after you change it |
 | `metrics.path` | The folder of the activity log, as an absolute path or relative to `.hey/`. The default is `.core/metrics` |
 | `tests.commands` | The commands that run the tests of your project, without files or filters. The interfaces use them to recognize a test run. `bash hey setup:tests` sets them, and agents fill them in when they prepare the context of the project. Common test runners are recognized without this setting |

@@ -153,8 +153,8 @@ export function bar(el, done, total, width = 16) {
   return line(el, [span(el, 'next', '━'.repeat(filled)), span(el, 'muted', '─'.repeat(width - filled))], { columnGap: 0 })
 }
 
-// The one-line indicator above the prompt, with the panel's toggle.
-export function indicator(el, stages, state, status, { isWorking = false, frame = 0, toggle, hotkey = '0' } = {}) {
+// The one-line indicator above the prompt.
+export function indicator(el, stages, state, status, { isWorking = false, frame = 0 } = {}) {
   const parts = [span(el, 'brand', ICONS.brand + ' dotHey')]
   if (status?.status) parts.push(span(el, status.status === READY ? 'success' : 'warning', status.status))
   if (state.current) {
@@ -163,6 +163,5 @@ export function indicator(el, stages, state, status, { isWorking = false, frame 
     parts.push(span(el, 'muted', ICONS.separator), span(el, 'next', bullet), span(el, 'title', current + 1 + '/' + stages.length + ' ' + stages[current].label))
   }
   if (status?.feature) parts.push(span(el, 'muted', ICONS.separator), span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name))
-  if (toggle) parts.push(span(el, 'muted', ICONS.separator), el.Button({ key: 'status', label: 'status', hotkey, plain: true, dimColor: true, onPress: toggle }))
   return line(el, parts, { flexWrap: 'nowrap' })
 }

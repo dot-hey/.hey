@@ -170,20 +170,15 @@ test('the status panel shows the stages, the current one spinning while Claude w
   expect(await pane.find({ type: 'Text', text: 'Coding' })).toMatchObject({ props: { dimColor: true } })
 })
 
-test('the band shows the status, the stage and the feature, with the panel toggle', async ($, on) => {
-  const opens: any[] = []
-  session(on, { opens })
+test('the band shows the status, the stage and the feature, and no button', async ($, on) => {
+  session(on)
   await start($)
   await emit($, 'hey.work.stage.started stage=coding')
   const band = await $.ui.mount(site('AbovePrompt', BAND))
   expect(await band.find({ type: 'Text', text: 'READY' })).toBeDefined()
   expect(await band.find({ type: 'Text', text: /^4\/8 Coding$/ })).toBeDefined()
   expect(await band.find({ type: 'Text', text: 'f006' })).toBeDefined()
-  expect(await band.find({ key: 'status' })).toMatchObject({ props: { hotkey: '0' } })
-  expect(opens).toHaveLength(1)
-  await band.press({ key: 'status' })
-  await band.press({ key: 'status' })
-  expect(opens.at(-1)).toMatchObject({ id: 'dothey-status', columns: 40 })
+  expect(await band.findAll({ type: 'Button' })).toEqual([])
 })
 
 test('a stage change is toasted while the panel is closed', async ($, on) => {

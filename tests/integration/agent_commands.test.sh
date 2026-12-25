@@ -192,6 +192,19 @@ test_a_crafted_record_name_is_escaped() {
   assert_same 'a"b' "$(json '.decisions[0].name' "$OUTPUT")"
 }
 
+# @tag f011
+test_the_status_gives_the_keybindings_as_set_or_the_default() {
+  local own='[{"context":"Chat","bindings":{"ctrl+x p":"command:hey-status"}}]'
+  hey status:show --json
+  assert_same "$(jq -c .keybindings "$SOURCE_DIR/.core/hey.defaults.json")" "$(json .keybindings "$OUTPUT")"
+  settings "\"keybindings\": $own"
+  hey status:show --json
+  assert_same "$own" "$(json .keybindings "$OUTPUT")"
+  settings '"keybindings": {"ctrl+x p": "command:hey-status"}'
+  hey status:show --json
+  assert_same '[]' "$(json .keybindings "$OUTPUT")"
+}
+
 test_the_interface_settings_are_off_until_turned_on_one_by_one() {
   hey status:show --json
   assert_same '[{"toasts":false,"promptLine":false},{"log":false}]' "$(json '[.ui, .metrics]' "$OUTPUT")"
