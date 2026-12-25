@@ -17,6 +17,7 @@ import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { MOD_TIPS, tipsOf } from './lib/tips.js'
 import { PANEL } from './lib/theme.js'
 import { chordsFrom } from './lib/keys.js'
+import { namedIn } from './lib/context.js'
 import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
@@ -155,6 +156,10 @@ let memoryFiles = null
 let skillCount = null
 let agentCount = null
 const imports = new Set()
+// dotHey's session context as it reached Claude, and how: in the system
+// prompt (the mod's own copy) or as the SessionStart hook's attachment; null
+// until it did. The panel lists only what this text names.
+let delivered = null
 let model = ''
 let startedAt = 0
 const history = createHistory()
@@ -463,6 +468,14 @@ async function checkUpdate($) {
   if (isPaneOpen) $.ui.invalidate('ui.render')
 }
 
+// Notes that dotHey's session context reached Claude as <text>, <via> the
+// system prompt or the hook.
+function deliver($, text, via) {
+  if (delivered?.text === text && delivered.via === via) return
+  delivered = { text, via }
+  if (isPaneOpen) $.ui.invalidate('ui.render')
+}
+
 // Whether a piece of work is under way: a stage reached, and not done.
 const isUnderWay = (state) => Boolean(state.current) && state.current !== DONE
 
@@ -534,7 +547,7 @@ function viewAt(now, columns) {
     columns,
     status,
     notices: noticesAt(now),
-    project: { isLoaded: isLoaded(), imports: display(imports), memory: memoryFiles, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tips, tip, expanded },
+    project: { isLoaded: isLoaded(), delivered: delivered && { via: delivered.via, ...namedIn(delivered.text) }, loaded: display([...instructions].filter((file) => !imports.has(file))), imports: display(imports), memory: memoryFiles, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tips, tip, expanded },
     context: { listing: contextListing, expanded },
     wip: { stages: compiled.stages, state: stages, isWorking, frame, spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
     usage: { latest: meter.latest(), now, startedAt, samples: history.samples(), stages: compiled.stages, spent: meter.stages(), total: meter.total(), tokens: meter.tokens(), model },
@@ -880,6 +893,7 @@ export function register(on) {
     if (typeof e.model === 'string') model = e.model
     const composed = await next(e)
     if (!context) return composed
+    deliver($, context, 'system prompt')
     return { ...composed, sections: [...composed.sections, { id: 'dothey:session', text: context, scope: 'session' }] }
   })
 
@@ -921,7 +935,9 @@ export function register(on) {
   on('prompt.attachment', async ($, e, next) => {
     const attached = await next(e)
     const fromHook = e.origin?.kind === 'hook' && e.origin?.event === 'SessionStart'
-    if (context && fromHook && typeof attached.text === 'string' && attached.text.includes(SESSION_HEADER)) return { text: null }
+    const isDotHey = fromHook && typeof attached.text === 'string' && attached.text.includes(SESSION_HEADER)
+    if (context && isDotHey) return { text: null }
+    if (isDotHey) deliver($, attached.text, 'hook')
     return attached
   })
 

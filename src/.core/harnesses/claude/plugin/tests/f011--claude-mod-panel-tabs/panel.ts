@@ -6,7 +6,7 @@ export const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 
 export const PANE_ID = 'dothey-status'
 export const TABS = ['project', 'context', 'wip', 'usage']
 
-export const READY = { ...STATUS, version: '0.1.11', next: 'Work as usual.', setup: { harnesses: ['claude'], pending: [] }, context: { rules: ['.hey/RULES.md', '.hey/SECURITY.md'], preferences: '.hey/USER.md' } }
+export const READY = { ...STATUS, version: '0.1.11', next: 'Work as usual.', setup: { harnesses: ['claude'], pending: [] } }
 export const SETTING_UP = { ...READY, status: 'HEY-CONTEXT', next: 'Run the hey-context skill.', setup: { harnesses: ['claude'], pending: ['context'] } }
 
 const feature = (n: number) => ({ id: 'f00' + n, name: 'feature-' + n, stage: n === 5 ? 'planned' : 'built' })

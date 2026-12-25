@@ -18,14 +18,12 @@ Usage:
 
 Options:
   --json       Print {"status", "message", "next", "version", "setup":
-               {"harnesses", "pending"}, "context": {"rules", "preferences"},
-               "feature": {"id", "name", "stage"} | null, "ui": {"toasts",
+               {"harnesses", "pending"}, "feature": {"id", "name", "stage"} | null, "ui": {"toasts",
                "promptLine"}, "keybindings": [{"context", "bindings"}],
                "metrics": {"log"}, "tests": {"commands"}};
                "message" is the status with its meaning and next step, "next"
-               the step alone, "version" the release installed or null,
-               "context" the files every session gets, the last four the
-               settings the interface follows.
+               the step alone, "version" the release installed or null, the last four
+               the settings the interface follows.
   -h, --help   Show this help.
 EOF2
 }
@@ -47,13 +45,6 @@ string_or_null() {
   if [ -n "$1" ]; then framework.helpers.json::string "$1"; else printf 'null'; fi
 }
 
-# Lines on stdin as a JSON list of strings.
-list_of_lines() {
-  local items
-  items=$(framework.helpers.json::lines | paste -sd ',' -)
-  printf '[%s]' "$items"
-}
-
 # The state's list at <path>, as JSON; [] when it isn't one.
 state_list() {
   local list
@@ -66,19 +57,6 @@ next_step() {
   local row
   row=$(core.guarantees.codes::row "$1") || return 0
   printf '%s' "${row#*$'\t'}"
-}
-
-# The files every session gets, as {"rules", "preferences"}: the project's
-# rules and the user's preferences, by path from the project's root.
-context_files() {
-  local role file rules="" preferences=""
-  while IFS=$'\t' read -r role file; do
-    case "$role" in
-      rule) rules="$rules$(hey::relative "$file")"$'\n' ;;
-      preferences) preferences=$(hey::relative "$file") ;;
-    esac
-  done < <(core.guarantees.session::files)
-  printf '{"rules":%s,"preferences":%s}' "$(printf '%s' "$rules" | list_of_lines)" "$(string_or_null "$preferences")"
 }
 
 # The setting's list at <path>, as JSON; [] when it isn't one. Gives the
@@ -101,10 +79,10 @@ handle() {
       "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(core.modules.onboarding.service::stage_of "$file")")")
   fi
   if $HEY_JSON; then
-    printf '{"status":%s,"message":%s,"next":%s,"version":%s,"setup":{"harnesses":%s,"pending":%s},"context":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"keybindings":%s,"metrics":{"log":%s},"tests":{"commands":%s}}\n' \
+    printf '{"status":%s,"message":%s,"next":%s,"version":%s,"setup":{"harnesses":%s,"pending":%s},"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"keybindings":%s,"metrics":{"log":%s},"tests":{"commands":%s}}\n' \
       "$(framework.helpers.json::string "$status")" "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" \
       "$(string_or_null "$(next_step "$status")")" "$(string_or_null "$(hey::version)")" "$(state_list setup.harnesses)" "$(state_list setup.pending)" \
-      "$(context_files)" "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(setting_list keybindings)" "$(switch metrics.log)" "$(setting_list tests.commands)"
+      "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(setting_list keybindings)" "$(switch metrics.log)" "$(setting_list tests.commands)"
   elif [ "$feature" = null ]; then
     printf '%s\n' "$status"
   else

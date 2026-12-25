@@ -32,6 +32,8 @@ const METER_LABEL_WIDTH = 13
 const LINE_WIDTH = 30
 // A record's status drawn as a mark: done ones checked, planned ones waiting.
 const MARKS = { built: ICONS.done, accepted: ICONS.done, planned: '⏱' }
+// How the session context reached Claude, in words.
+const VIA = { 'system prompt': 'in the system prompt', hook: 'from the SessionStart hook' }
 const RELEASE = /^\d+\.\d+\.\d+$/
 const SETUP_ITEM = 'context'
 // The marks of a list that opens in place, closed and open.
@@ -106,6 +108,33 @@ const isSetUp = (setup) => Boolean(setup?.harnesses?.length) && (setup.pending |
 
 const check = (el, label, isDone) => [span(el, 'text', label), span(el, isDone ? 'success' : 'warning', isDone ? ICONS.done : ICONS.pending)]
 
+// A count of <files>, under <label>, that opens its list in place (<id>).
+function fileList(el, id, label, files, project, on) {
+  const key = 'expand:' + id
+  const isOpen = project.expanded.has(key)
+  const rows = [toggle(el, key, label + '  ' + files.length + (files.length === 1 ? ' file' : ' files') + ' ' + (isOpen ? OPEN : CLOSED), on.expand)]
+  if (isOpen) rows.push(...files.map((file) => span(el, 'path', '  ' + recordText(file))))
+  return rows
+}
+
+// What is in the agent's context, as it came, never as the disk has it:
+// whether dotHey's session context reached Claude and how, the files it
+// names, the instruction files Claude Code loaded and imported, and the
+// memory folder's files.
+function contextRows(el, project, on) {
+  const delivered = project.delivered
+  const rows = [line(el, delivered
+    ? [span(el, 'success', ICONS.done), span(el, 'text', 'session context, ' + (VIA[delivered.via] || delivered.via))]
+    : [span(el, 'warning', ICONS.pending), span(el, 'text', 'session context not sent yet')])]
+  if (delivered?.rules.length) rows.push(...fileList(el, 'rules', 'rules', delivered.rules, project, on))
+  if (delivered?.index.length) rows.push(...fileList(el, 'index', 'index', delivered.index, project, on))
+  if (delivered?.hasPreferences) rows.push(span(el, 'text', 'preferences, in full'))
+  if (project.loaded.length) rows.push(...fileList(el, 'loaded', 'loaded', project.loaded, project, on))
+  if (project.imports.length) rows.push(...fileList(el, 'imports', 'imports', project.imports, project, on))
+  if (project.memory?.length) rows.push(...fileList(el, 'memory', 'memory folder', project.memory, project, on))
+  return rows
+}
+
 // Project: dotHey and the project at a glance.
 function projectTab(el, view, on) {
   const { status, project } = view
@@ -125,16 +154,7 @@ function projectTab(el, view, on) {
   if (status && checks.some(([, isDone]) => !isDone)) children.push(line(el, checks.flatMap(([label, isDone]) => check(el, label, isDone))))
   if (status?.status && !isReady && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
 
-  const groups = []
-  const given = [...(status?.context?.rules || []), ...(status?.context?.preferences ? [status.context.preferences] : [])]
-  const lists = [['hooks', given], ['imports', project.imports], ['memory', project.memory]]
-  for (const [name, files] of lists) {
-    if (!files || (name !== 'hooks' && !files.length)) continue
-    const key = 'expand:' + name
-    groups.push(toggle(el, key, name + '  ' + files.length + (files.length === 1 ? ' file' : ' files') + (project.expanded.has(key) ? ' ' + OPEN : ' ' + CLOSED), on.expand))
-    if (project.expanded.has(key)) groups.push(...files.map((file) => span(el, 'path', '  ' + recordText(file))))
-  }
-  children.push(section(el, 'Context', groups))
+  children.push(section(el, 'Context', contextRows(el, project, on)))
 
   const counts = Object.entries({ ...(project.counts || {}), skills: project.skills, agents: project.agents, plugins: project.plugins }).filter(([, count]) => typeof count === 'number')
   if (counts.length) children.push(section(el, 'Project', [el.Box({ flexDirection: 'row', flexWrap: 'wrap', columnGap: 2, children: counts.map(([kind, count]) => el.Box({ key: 'count:' + kind, children: [span(el, 'text', count + ' ' + kind)] })) })]))

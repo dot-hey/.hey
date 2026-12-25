@@ -1,9 +1,13 @@
 // Project: dotHey and the project at a glance (f011).
 import { expect, test } from 'claude-code/testing'
-import { session, start } from '../session.ts'
+import { COMPOSE, session, start } from '../session.ts'
 import { DIRS, LISTING, MEMORY, NEWER, PLUGINS, READY, SAME, SETTING_UP, answering, loaded, onTab, shown } from './panel.ts'
 
 const HOUR = 60 * 60000
+// A session context as hooks:run gives it, naming one rule and one context file.
+const SENT_RULES = ['.hey/RULES.md']
+const SENT_INDEX = ['.hey/DESIGN.md']
+const SENT = ['# dotHey session context', "## The project's rules: read before your first change", '- ' + SENT_RULES[0] + ': Hard rules.', "## The user's preferences", '- Be brief.', '## Context files: read on demand', '- ' + SENT_INDEX[0] + ': The design.'].join('\n')
 const escaped = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
 // Golden
@@ -35,13 +39,42 @@ test("dotHey's tips come from its TIPS.md, under their own header", async ($, on
   expect(await shown(pane, /─ Tips/)).toBe(true)
 })
 
-test('the files given by the hooks open in place from their count', async ($, on) => {
-  session(on, { status: () => READY, answers: answering() })
+test('the session context is listed only once it reached Claude, with the files it names', async ($, on) => {
+  session(on, { status: () => READY, answers: answering(), context: SENT })
+  on('prompt.compose', () => ({ sections: [] }))
   await start($)
+  const before = await onTab($, 'project')
+  expect(await shown(before, /not sent yet/)).toBe(true)
+  expect(await before.find({ key: 'expand:rules' })).toBeUndefined()
+  await before.unmount()
+  await $.prompt.compose({ ...COMPOSE, sections: [] })
   const pane = await onTab($, 'project')
-  expect(await shown(pane, READY.context.rules[0])).toBe(false)
-  await pane.press({ key: 'expand:hooks' })
-  for (const file of [...READY.context.rules, READY.context.preferences]) expect(await shown(pane, file)).toBe(true)
+  expect(await shown(pane, /in the system prompt/)).toBe(true)
+  await pane.press({ key: 'expand:rules' })
+  await pane.press({ key: 'expand:index' })
+  for (const file of [...SENT_RULES, ...SENT_INDEX]) expect(await shown(pane, file)).toBe(true)
+  expect(await shown(pane, /preferences, in full/)).toBe(true)
+})
+
+test("the session context that came as the SessionStart hook's attachment is listed as such", async ($, on) => {
+  session(on, { status: () => READY, answers: answering(), failOn: ['hooks:run'] })
+  on('prompt.attachment', ($, e) => ({ text: e.text }))
+  await start($)
+  await $.prompt.attachment({ text: SENT, origin: { kind: 'hook', event: 'SessionStart' } })
+  const pane = await onTab($, 'project')
+  expect(await shown(pane, /from the SessionStart hook/)).toBe(true)
+  await pane.press({ key: 'expand:rules' })
+  expect(await shown(pane, SENT_RULES[0])).toBe(true)
+})
+
+test('files on disk that the session context does not name are not listed', async ($, on) => {
+  session(on, { status: () => READY, answers: answering(), context: SENT })
+  on('prompt.compose', () => ({ sections: [] }))
+  await start($)
+  await $.prompt.compose({ ...COMPOSE, sections: [] })
+  const pane = await onTab($, 'project')
+  await pane.press({ key: 'expand:rules' })
+  expect(await shown(pane, '.hey/SECURITY.md')).toBe(false)
 })
 
 test('the files Claude Code imported are counted apart from those it loaded at the start', async ($, on) => {

@@ -19,11 +19,11 @@ export const USAGE = { startedAt: 0, context: { window: 200000 }, rateLimits: []
 // person's own hooks answer an event. <failOn> are the commands whose runs
 // fail, <places> the rows placed in the transcript (drawn only with
 // <isPlaced>), <raw> what a command prints as it is, <rejectOn> the commands
-// whose runs never end (rejected as a timeout), <policy> the managed settings, <settings> the merged ones, <saved> the mod's $.state
+// whose runs never end (rejected as a timeout), <policy> the managed settings, <context> the session context hooks:run gives, <settings> the merged ones, <saved> the mod's $.state
 // snapshot as a session holds it, and <written> each one it writes.
-type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); failOn?: string[]; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[]; raw?: Record<string, string>; rejectOn?: string[]; places?: unknown[]; isPlaced?: boolean; policy?: () => unknown; settings?: () => unknown; dirs?: Record<string, unknown[]>; files?: Record<string, string>; saved?: unknown; written?: unknown[] }
+type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); failOn?: string[]; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[]; raw?: Record<string, string>; rejectOn?: string[]; places?: unknown[]; isPlaced?: boolean; policy?: () => unknown; context?: string; settings?: () => unknown; dirs?: Record<string, unknown[]>; files?: Record<string, string>; saved?: unknown; written?: unknown[] }
 
-export function session(on, { surfaces = ['terminal'], fail = false, failOn = [], toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [], raw = {}, rejectOn = [], places = [], isPlaced = true, policy = () => ({}), settings = () => ({}), dirs = {}, files = {}, saved, written = [] }: Options = {}) {
+export function session(on, { surfaces = ['terminal'], fail = false, failOn = [], toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [], raw = {}, rejectOn = [], places = [], isPlaced = true, policy = () => ({}), context = CONTEXT, settings = () => ({}), dirs = {}, files = {}, saved, written = [] }: Options = {}) {
   const clock = mock.clock(on)
   on('ui.place', ($, e) => {
     places.push(e)
@@ -76,7 +76,7 @@ export function session(on, { surfaces = ['terminal'], fail = false, failOn = []
     const named = typeof given === 'function' ? given() : given
     if (named) return { value: { exitCode: 0, stdout: JSON.stringify(named), stderr: '' } }
     const answer = e.argv.includes('events:rules') ? { core, plugins: [] }
-      : e.argv.includes('hooks:run') ? { hookSpecificOutput: { additionalContext: CONTEXT } }
+      : e.argv.includes('hooks:run') ? { hookSpecificOutput: { additionalContext: context } }
       : e.argv.includes('status:show') ? await status() : null
     // What the panel reads, with nothing to say unless a test gives it
     if (!answer && QUIET.some((command) => e.argv.includes(command))) return { value: { exitCode: 0, stdout: '', stderr: '' } }
