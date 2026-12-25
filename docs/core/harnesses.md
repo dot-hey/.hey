@@ -43,7 +43,7 @@ Some harnesses require additional files:
 | `skills.sh` | Makes the skills available to the harness |
 | `agents.sh` | Makes the agents available to the harness |
 | `hooks.sh` | Registers dotHey's guarantees in the harness's settings |
-| `permissions.sh` | Allows dotHey's own commands to run without asking, in the harness's settings |
+| `permissions.sh` | Makes the plugins' commands ask before they run, in the harness's settings; allows nothing |
 | `replies.sh` | Provides dotHey's reply format as an output style |
 | `mod.sh` | Makes dotHey's extension of the harness's interface available |
 

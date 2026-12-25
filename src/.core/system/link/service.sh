@@ -1137,7 +1137,7 @@ core.system.link.service::plan() {
   [ -n "$LINK_ONLY_GROUP" ] || core.system.link.service::plan_hooks
 }
 
-# dotHey's hook entries, and the allow rules for its own commands, in the
+# dotHey's hook entries, and the ask rules for the plugins' commands, in the
 # settings of every harness that declares hooks: in for the harnesses setup
 # chose, out for the rest. A settings file that isn't JSON is left as it is,
 # and so are permissions of another shape, with a notice.
@@ -1162,7 +1162,7 @@ core.system.link.service::plan_hooks() {
     if allowed=$(core.harnesses.capabilities.permissions::merge "$id" "$merged" "$mode"); then
       merged="$allowed"
     else
-      LINK_NOTICES+=("Left the permissions in $(hey::relative "$path") as they are: they aren't written as the harness reads them, so dotHey's own commands will ask before they run.")
+      LINK_NOTICES+=("Left the permissions in $(hey::relative "$path") as they are: they aren't written as the harness reads them, so the plugins' commands may run without asking.")
     fi
     [ "$(framework.helpers.json::encoded "$merged" .)" != "$(framework.helpers.json::encoded "$document" .)" ] || continue
     LINK_HOOK_PATHS+=("$path")
@@ -1194,11 +1194,17 @@ core.system.link.service::apply_hooks() {
   done
 }
 
-# Only what plugins no longer installed leave behind: their entries dropped
-# from the links, their broken links removed (those of @pluginsSkills and
-# @pluginsAgents too), and what they appended taken out. Nothing without a
-# links map, which then holds none of theirs.
+# Only what plugins no longer installed leave behind: their links and
+# appends, and the ask rules of their commands.
 core.system.link.service::plan_sweep() {
+  core.system.link.service::plan_swept_links
+  core.system.link.service::plan_hooks
+}
+
+# Their entries dropped from the links, their broken links removed (those of
+# @pluginsSkills and @pluginsAgents too), and what they appended taken out.
+# Nothing without a links map, which then holds none of theirs.
+core.system.link.service::plan_swept_links() {
   local origin destination
   core.system.link.service::has_map || return 0
   core.system.link.service::prepare_map ""

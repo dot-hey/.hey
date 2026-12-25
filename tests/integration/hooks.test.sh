@@ -64,10 +64,10 @@ test_the_hook_after_a_call_runs_before_the_guards_ever_watched_one() {
 }
 
 # @tag f009
-test_dotheys_commands_are_allowed_in_the_settings_claude_reads() {
+test_no_allow_rule_is_written_in_the_settings_claude_reads() {
   outcome_of claude claude
-  assert_contains "Bash(bash hey tasks:list *)" "$(json_in '.permissions.allow[]' "$PROJECT/$SETTINGS")"
   assert_not_empty "$(registered PreToolUse)"
+  assert_same null "$(jq -c '.permissions.allow' "$PROJECT/$SETTINGS")"
 }
 
 # @tag f009

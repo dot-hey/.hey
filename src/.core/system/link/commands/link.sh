@@ -81,11 +81,16 @@ offer_merge() {
   framework.console.output::success "Merged them in $(hey::relative "$SETTINGS_FILE")."
 }
 
+# The links in hey.json, and the ask rules of the plugins' commands in the
+# harnesses' settings, so adding or updating a plugin makes its commands ask.
 map_only() {
   local confirmed="$1" refresh="$2" note
   core.system.link.service::prepare_map "$refresh" true
+  core.system.link.service::plan_hooks
   core.system.link.console::print_errors
   if [ ${#LINK_MAP_NOTES[@]} -eq 0 ]; then
+    core.system.link.service::apply_hooks
+    core.system.link.console::print_errors
     framework.console.output::success "The links are up to date."
     return 0
   fi
@@ -99,6 +104,7 @@ map_only() {
     framework.console.prompt::confirm_or_exit "Do you want to write $(hey::relative "$SETTINGS_FILE")?" y "bash hey link --settings-only"
   fi
   core.system.link.service::save_map
+  core.system.link.service::apply_hooks
   core.system.link.console::print_errors
   [ "$LINK_FAILURES" -eq 0 ]
 }

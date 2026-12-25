@@ -136,7 +136,7 @@ bash hey metrics:show
 
 For Claude Code, setup adds dotHey's hooks and output style to `.claude/settings.json`, and preserves the existing content of the file. The hooks are removed when you deselect Claude Code in [setup](../getting-started/setup.md).
 
-Setup also adds permission rules that allow dotHey's own commands to run without asking you. The `release` commands and the commands of plugins are not included. Your own rules are preserved, and take priority when they deny a command or require confirmation.
+dotHey adds no rule that allows a command to run without asking you: Claude Code asks before each of dotHey's commands until you allow it. When you add or update a plugin, dotHey adds an ask rule for each of the plugin's commands, so they always ask, and removes the rules when the commands are gone. Your own rules are preserved. `bash hey migrate` removes the allow rules that earlier releases added.
 
 ## Without hooks
 

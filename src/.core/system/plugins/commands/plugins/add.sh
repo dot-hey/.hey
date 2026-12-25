@@ -40,6 +40,8 @@ Notes:
   - Plugins aren't vetted by anyone: only add one whose source you trust.
   - Its commands run as bash hey <owner>:<command>. A plugin whose owner is a
     dotHey command name, or whose commands are taken, is refused.
+  - Its commands always ask before they run: an ask rule for each goes in the
+    settings of the harnesses you linked, and goes when the command does.
   - Private repos need gh signed in, or HEY_GH_TOKEN in $(hey::relative "$HOST_ENV_FILE").
   - Adding links nothing: its links wait under "inactive" in the links.
     Only the user takes them (bash hey plugins:link <owner>/<name>, which

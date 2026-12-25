@@ -1,61 +1,90 @@
 # shellcheck shell=bash
 
-# Permissions: allow rules for dotHey's own commands in a harness's settings
-# file, so they run without asking (d001). One rule per command, its name
-# whole: a plugin's commands are third-party code, and a rule on bash hey
-# itself would cover them. The person's rules stay as they are, and theirs that
-# ask or deny win, as the harness checks those first. Data: .permissions
-# {rule (with {command})}; the rules go in .hooks.file, under
-# permissions.allow.
+# Permissions: ask rules for the plugins' commands in a harness's settings
+# file, so a plugin's command never runs unasked (d001). dotHey grants nothing:
+# it writes no allow rule, and its own commands ask until the person allows
+# them. One rule per command, by every name it answers to. Link keeps no
+# record, so an ask rule in the harness's shape that names no command of
+# dotHey's own is dotHey's: the person's rules on dotHey's commands, and every
+# other rule, stay as they are. Data: .permissions {rule (with {command})};
+# the rules go in .hooks.file, under permissions.ask.
 
 hey::use framework.helpers.json core.harnesses.harness
 
-# dotHey's commands that run without asking, one per line: the listed ones, and
-# the hidden ones agents are told to run (FOR_AGENTS=true); never one that
-# reaches beyond the project (NEEDS_PERMISSION=true). With --all, those of the
-# modules a feature flag turns off too.
+PERMISSIONS_COMMAND_PLACEHOLDER="{command}"
+PERMISSIONS_COMMAND_NAME='^[a-z0-9-]+(:[a-z0-9-]+)*$'
+
+# The plugins' commands, one name per line: each as bash hey lists it, and as
+# <owner>:<command> too when its owner runs unprefixed.
 core.harnesses.capabilities.permissions::commands() {
-  local name file
+  local name file relative owner command
   while IFS='|' read -r name file; do
-    ! grep -q '^NEEDS_PERMISSION=true$' "$file" || continue
-    ! kernel::is_hidden "$file" || grep -q '^FOR_AGENTS=true$' "$file" || continue
+    case "$file" in "$PLUGINS_DIR"/*) ;; *) continue ;; esac
     printf '%s\n' "$name"
-  done < <(kernel::core_commands "$@")
+    relative="${file#"$PLUGINS_DIR"/}"
+    owner="${relative%%/*}"
+    command="${relative#*/*/"$MODULE_COMMANDS_DIR"/}"
+    command="${command%.sh}"
+    printf '%s\n' "$owner:${command//\//:}"
+  done < <(kernel::commands) | awk '!seen[$0]++'
 }
 
 # The rules of <id> for those commands, each a JSON string.
 core.harnesses.capabilities.permissions::rules() {
   local id="$1" rule name
-  shift
   rule=$(core.harnesses.harness::data "$id" .permissions.rule)
   [ -n "$rule" ] || return 0
   while IFS= read -r name; do
-    printf '"%s"\n' "${rule//\{command\}/$name}"
-  done < <(core.harnesses.capabilities.permissions::commands "$@")
+    printf '"%s"\n' "${rule//"$PERMISSIONS_COMMAND_PLACEHOLDER"/$name}"
+  done < <(core.harnesses.capabilities.permissions::commands)
+}
+
+# Whether <rule>, a JSON string, is one of dotHey's for <id>: in its shape,
+# naming a command whose first part isn't one of dotHey's own (<reserved>,
+# one name per line).
+core.harnesses.capabilities.permissions::is_own() {
+  local rule="$1" shape="$2" reserved="$3" prefix suffix name
+  prefix="\"${shape%%"$PERMISSIONS_COMMAND_PLACEHOLDER"*}"
+  suffix="${shape#*"$PERMISSIONS_COMMAND_PLACEHOLDER"}\""
+  case "$rule" in "$prefix"*"$suffix") ;; *) return 1 ;; esac
+  name="${rule#"$prefix"}"
+  name="${name%"$suffix"}"
+  [[ "$name" =~ $PERMISSIONS_COMMAND_NAME ]] || return 1
+  ! grep -qxF -- "${name%%:*}" <<< "$reserved"
+}
+
+# <rules>, JSON strings one per line, without dotHey's for <id>.
+core.harnesses.capabilities.permissions::others() {
+  local id="$1" rules="$2" shape reserved rule
+  shape=$(core.harnesses.harness::data "$id" .permissions.rule)
+  reserved=$(kernel::reserved_names)
+  while IFS= read -r rule; do
+    [ -n "$rule" ] || continue
+    [ -n "$shape" ] && core.harnesses.capabilities.permissions::is_own "$rule" "$shape" "$reserved" && continue
+    printf '%s\n' "$rule"
+  done <<< "$rules"
 }
 
 # <document> with dotHey's rules for <id> in (on) or out (off), the rest as
-# written; fails on a document that isn't JSON, or whose permissions have
-# another shape. Pretty when <document> is new (empty).
+# written; fails on a document that isn't JSON, or whose permissions or ask
+# have another shape. Pretty when <document> is new (empty).
 core.harnesses.capabilities.permissions::merge() {
-  local id="$1" document="$2" mode="$3" format=--keep-format before kept rules
+  local id="$1" document="$2" mode="$3" format=--keep-format before rules
   [ -n "$document" ] || { document="{}"; format=""; }
   case "$(framework.helpers.json::encoded "$document" .permissions)" in "{"* | null) ;; *) return 1 ;; esac
-  case "$(framework.helpers.json::encoded "$document" .permissions.allow)" in "["* | null) ;; *) return 1 ;; esac
-  before=$(framework.helpers.json::encoded "$document" '.permissions.allow[]')
-  kept=$(grep -vxF -f <(core.harnesses.capabilities.permissions::rules "$id" --all) <<< "$before" || true)
-  rules="$kept"
-  [ "$mode" = off ] || rules=$(printf '%s\n' "$kept" "$(core.harnesses.capabilities.permissions::rules "$id")" | sed '/^$/d')
-  if [ "$rules" != "$before" ]; then
-    if [ -n "$rules" ]; then
-      [ "$(framework.helpers.json::encoded "$document" .permissions)" != null ] \
-        || document=$(framework.helpers.json::set "$document" .permissions '{}' $format) || return 1
-      document=$(framework.helpers.json::set "$document" .permissions.allow "$(core.harnesses.capabilities.permissions::list "$rules")" $format) || return 1
-    else
-      document=$(framework.helpers.json::delete "$document" .permissions.allow $format) || return 1
-      [ "$(framework.helpers.json::encoded "$document" .permissions)" != "{}" ] \
-        || document=$(framework.helpers.json::delete "$document" .permissions $format) || return 1
-    fi
+  case "$(framework.helpers.json::encoded "$document" .permissions.ask)" in "["* | null) ;; *) return 1 ;; esac
+  before=$(framework.helpers.json::encoded "$document" '.permissions.ask[]')
+  rules=$(core.harnesses.capabilities.permissions::others "$id" "$before")
+  [ "$mode" = off ] || rules=$(printf '%s\n' "$rules" "$(core.harnesses.capabilities.permissions::rules "$id")" | sed '/^$/d')
+  [ "$rules" != "$before" ] || { printf '%s\n' "$document"; return 0; }
+  if [ -n "$rules" ]; then
+    [ "$(framework.helpers.json::encoded "$document" .permissions)" != null ] \
+      || document=$(framework.helpers.json::set "$document" .permissions '{}' $format) || return 1
+    document=$(framework.helpers.json::set "$document" .permissions.ask "$(core.harnesses.capabilities.permissions::list "$rules")" $format) || return 1
+  else
+    document=$(framework.helpers.json::delete "$document" .permissions.ask $format) || return 1
+    [ "$(framework.helpers.json::encoded "$document" .permissions)" != "{}" ] \
+      || document=$(framework.helpers.json::delete "$document" .permissions $format) || return 1
   fi
   printf '%s\n' "$document"
 }
