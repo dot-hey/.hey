@@ -12,7 +12,7 @@ test('Context lists the rules, the context files, and the records with their sta
   session(on, { status: () => READY, answers: answering() })
   await start($)
   const pane = await onTab($, 'context')
-  for (const text of [/RULES/, /SECURITY/, /PRODUCT/, /feature-5/, /planned/, /d003/, /accepted/, /x007/, /3 🛎️/]) expect(await shown(pane, text)).toBe(true)
+  for (const text of [/RULES/, /SECURITY/, /PRODUCT/, /feature-5 ⏱/, /feature-4 ✓/, /d003 guarantees ✓/, /x007/, /3 🛎️/]) expect(await shown(pane, text)).toBe(true)
 })
 
 test('a long group shows its first records, and the rest open in place', async ($, on) => {
@@ -49,7 +49,7 @@ test('a group with nothing in it is not drawn', async ($, on) => {
   session(on, { status: () => READY, answers: answering({ 'context:list --json': { ...LISTING, xrays: [] } }) })
   await start($)
   const pane = await onTab($, 'context')
-  expect(await shown(pane, /^Xrays/)).toBe(false)
+  expect(await shown(pane, /Xrays/)).toBe(false)
 })
 
 test('a file changed elsewhere reads nothing again', async ($, on) => {

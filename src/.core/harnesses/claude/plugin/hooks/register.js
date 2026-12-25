@@ -15,6 +15,7 @@ import { changesText, withChanges } from './lib/changes.js'
 import { READY, currentStep, indicator, nothing, reply, reportCard, stepList } from './lib/components.js'
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { MOD_TIPS, tipsOf } from './lib/tips.js'
+import { PANEL } from './lib/theme.js'
 import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
@@ -524,11 +525,12 @@ function noticesAt(now) {
   return [...notices, { role: 'error', icon: '✗', text: "Instructions not loaded: run bash hey link, then start a new session" }]
 }
 
-// What the panel's tabs show at <now> (lib/tabs.js).
-function viewAt(now) {
+// What the panel's tabs show at <now>, <columns> wide inside (lib/tabs.js).
+function viewAt(now, columns) {
   const display = (paths) => [...paths].map(fromRoot)
   return {
     tab,
+    columns,
     status,
     notices: noticesAt(now),
     project: { isLoaded: isLoaded(), imports: display(imports), memory: memoryFiles, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tips, tip, expanded },
@@ -1018,7 +1020,8 @@ export function register(on) {
     if (e.viewport?.columns) columns = e.viewport.columns
     if (e.requestId !== PANE) return next(e)
     const now = await $.clock.now()
-    return statusTabs($.ui.resolve(e), viewAt(now), panelActions($))
+    const inside = (e.props?.bodyColumns || 0) - 2 * (PANEL.paddingX || 0)
+    return statusTabs($.ui.resolve(e), viewAt(now, inside), panelActions($))
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

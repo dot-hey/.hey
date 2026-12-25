@@ -14,7 +14,7 @@ test('Project shows the version and its update button, and nothing more while do
   await loaded($, '/work/AGENTS.md')
   const pane = await onTab($, 'project')
   expect(await shown(pane, escaped(READY.version))).toBe(true)
-  expect((await pane.find({ key: 'update:check' }))?.props.label).toBe('↗')
+  expect((await pane.find({ key: 'update:check' }))?.props.label).toBe('↺')
   for (const text of [READY.status, 'setup', 'mod']) expect(await shown(pane, text)).toBe(false)
 })
 

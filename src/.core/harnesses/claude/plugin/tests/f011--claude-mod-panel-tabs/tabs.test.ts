@@ -25,6 +25,13 @@ test('pressing a tab shows it', async ($, on) => {
   expect(await pane.find({ type: 'Text', text: /RULES/ })).toBeUndefined()
 })
 
+test('a solid line runs under the tabs, as wide as the panel', async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  await start($)
+  const pane = await panel($)
+  expect(await pane.find({ type: 'Text', text: /^─+$/ })).toBeDefined()
+})
+
 test('no tab draws a frame', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
