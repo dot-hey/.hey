@@ -49,9 +49,12 @@ export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', 
 // Claude Code's own palette, so every theme keeps it readable.
 export const FILL = { backgroundColor: 'userMessageBackground' }
 
-// The panel's tabs: dark gray, and black for the open one and the one under
-// the pointer.
-export const TAB = { idle: '#3a3a3a', active: '#000000' }
+// The panel's tabs, as a web page's: a closed one gray on dark gray, the open
+// one and the one under the pointer white on black, the open one bold.
+export const TAB = {
+  idle: { backgroundColor: '#3a3a3a', color: '#b0b0b0' },
+  active: { backgroundColor: '#000000', color: '#ffffff' },
+}
 
 // The results card's border, and the panel's spacing: the panel is never
 // framed.

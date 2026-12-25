@@ -62,26 +62,22 @@ function row(el, label, value, role = 'text') {
   return line(el, [el.Box({ width: LABEL_WIDTH, children: [span(el, 'title', label)] }), span(el, role, value)])
 }
 
-// A button on a filled background, as a tab or a small control is drawn,
-// with a column of room on each side.
-function filled(el, button, isFilled = true) {
-  return el.Box({ ...(isFilled ? FILL : {}), paddingX: 1, children: [button] })
+// A button of one character: a column of room on each side, inside the
+// button, so what the pointer and the focus light is wider than the glyph.
+// <label> names it; <isFilled> draws it on a filled background.
+function small(el, key, label, onPress, { isFilled = false, ...extra } = {}) {
+  const button = el.Button({ key, label, plain: true, onPress, ...extra, children: [' ' + label + ' '] })
+  return isFilled ? el.Box({ ...FILL, children: [button] }) : button
 }
 
-// A button of one character, with a column of room on each side.
-function small(el, key, label, onPress, extra = {}) {
-  return el.Box({ paddingX: 1, children: [el.Button({ key, label, plain: true, onPress, ...extra })] })
-}
-
-// The row of tabs over a solid line: each on dark gray, black while open or
-// under the pointer, its room on either side lighting with it.
+// The row of tabs over a solid line, styled as TAB says; the whole tab,
+// its room on either side too, lights under the pointer.
 function tabRow(el, open, pick, columns) {
   const tabs = TABS.map((tab, index) => {
     const isOpen = tab.id === open
-    const hover = { scope: 'tab:' + tab.id, backgroundColor: TAB.active }
-    const room = () => el.Text({ hover, children: [' '] })
-    const button = el.Button({ key: 'tab:' + tab.id, label: tab.label, hotkey: String(index + 1), plain: true, variant: isOpen ? 'primary' : 'secondary', dimColor: !isOpen, hover, onPress: () => pick(tab.id) })
-    return el.Box({ flexDirection: 'row', backgroundColor: isOpen ? TAB.active : TAB.idle, children: [room(), button, room()] })
+    const look = isOpen ? TAB.active : TAB.idle
+    const button = el.Button({ key: 'tab:' + tab.id, label: tab.label, hotkey: String(index + 1), plain: true, variant: isOpen ? 'primary' : 'secondary', hover: { scope: 'tab:' + tab.id, ...TAB.active }, onPress: () => pick(tab.id), children: [el.Text({ color: look.color, weight: isOpen ? 'bold' : undefined, children: [' ' + tab.label + ' '] })] })
+    return el.Box({ backgroundColor: look.backgroundColor, children: [button] })
   })
   const width = columns > 0 ? columns : LINE_WIDTH
   return el.Box({ flexDirection: 'column', children: [line(el, tabs, { flexWrap: 'nowrap', columnGap: 0 }), span(el, 'muted', '─'.repeat(width))] })
@@ -113,7 +109,7 @@ function projectTab(el, view, on) {
   const isReady = status?.status === READY
   const heading = [span(el, 'brand', 'dotHey')]
   if (status?.version) heading.push(span(el, 'muted', 'v' + status.version))
-  heading.push(filled(el, el.Button({ key: 'update:check', label: '↺', plain: true, onPress: on.check })))
+  heading.push(small(el, 'update:check', '↺', on.check, { isFilled: true }))
   // READY says nothing: only what's missing shows
   if (status?.status && !isReady) heading.push(span(el, 'warning', status.status))
   children.push(line(el, heading))
@@ -253,7 +249,9 @@ const DRAW = { project: projectTab, context: contextTab, wip: wipTab, usage: usa
 // buttons do: pick(tab), expand(key), tip(step), check().
 export function statusTabs(el, view, on) {
   const draw = DRAW[view.tab] || projectTab
-  const children = [tabRow(el, view.tab, on.pick, view.columns), noticeLines(el, view.notices), ...draw(el, view, on)].filter(Boolean)
+  const content = el.Box({ flexDirection: 'column', rowGap: 1, overflowY: 'scroll', children: draw(el, view, on).filter(Boolean) })
+  // The tabs and the notices stay at the top: only the open tab scrolls
+  const children = [tabRow(el, view.tab, on.pick, view.columns), noticeLines(el, view.notices), content].filter(Boolean)
   return el.Box({ ...PANEL, flexDirection: 'column', rowGap: 1, children })
 }
 

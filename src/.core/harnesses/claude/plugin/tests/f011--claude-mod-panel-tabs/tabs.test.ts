@@ -1,6 +1,7 @@
 // Four tabs lead the panel, none of them framed, the notices on each (f011).
 import { expect, test } from 'claude-code/testing'
 import { session, start } from '../session.ts'
+import { TAB } from '../../hooks/lib/theme.js'
 import { READY, TABS, answering, onTab, panel } from './panel.ts'
 
 // The narrowest the panel is opened at.
@@ -54,6 +55,34 @@ test('a notice shows on every tab', async ($, on) => {
     await pane.unmount()
   }
   expect(seen).toEqual([true, true, true, true])
+})
+
+test('the open tab reads white and bold on black, the others gray on dark gray', async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  await start($)
+  const pane = await panel($)
+  const label = async (tab) => (await pane.find({ type: 'Text', text: ' ' + tab + ' ' }))?.props
+  expect(await label('Project')).toMatchObject({ color: TAB.active.color, weight: 'bold' })
+  expect(await label('Usage')).toMatchObject({ color: TAB.idle.color })
+  const fills = (await pane.findAll({ type: 'Box' })).map((box) => box.props.backgroundColor)
+  expect(fills).toEqual(expect.arrayContaining([TAB.active.backgroundColor, TAB.idle.backgroundColor]))
+})
+
+test('the tabs stay at the top: only the open tab scrolls', async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  await start($)
+  const pane = await panel($)
+  const scrolling = (await pane.findAll({ type: 'Box' })).filter((box) => box.props.overflowY === 'scroll')
+  expect(scrolling).toHaveLength(1)
+  expect(scrolling[0].text).not.toMatch(/ Usage /)
+  expect(scrolling[0].text).toMatch(/─ Tips/)
+})
+
+test('a button of one character has a column of room on each side', async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  await start($)
+  const pane = await onTab($, 'project')
+  for (const key of ['update:check', 'tip:prev', 'tip:next']) expect((await pane.find({ key }))?.text).toMatch(/^ \S $/)
 })
 
 // Edge
