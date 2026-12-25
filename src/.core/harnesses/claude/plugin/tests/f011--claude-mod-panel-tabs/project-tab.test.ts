@@ -32,7 +32,7 @@ test("dotHey's tips come from its TIPS.md, under their own header", async ($, on
   await start($)
   const pane = await onTab($, 'project')
   expect((await pane.find({ key: 'tip' }))?.text).toBe(first)
-  expect(await shown(pane, /┄ Tips/)).toBe(true)
+  expect(await shown(pane, /─ Tips/)).toBe(true)
 })
 
 test('the files given by the hooks open in place from their count', async ($, on) => {

@@ -3,7 +3,7 @@
 // drawing takes the elements a render site resolved (`el`) and the view the
 // mod put together, and returns a tree.
 
-import { FILL, ICONS, PANEL } from './theme.js'
+import { FILL, ICONS, PANEL, TAB } from './theme.js'
 import { READY, bar, line, span, stepper } from './components.js'
 import { indexOf, labelOf } from '../listeners/progress.js'
 import { plainText } from './card.js'
@@ -44,10 +44,10 @@ const ADVICE = {
   limit: 'Close to the limit: lighter turns until it resets',
 }
 
-// A dotted rule with <title> in it: every tab's sections start with one.
+// A rule with <title> in it: every tab's sections start with one.
 function rule(el, title) {
-  const dots = '┄'.repeat(Math.max(2, RULE_WIDTH - title.length))
-  return span(el, 'muted', '┄ ' + title + ' ' + dots)
+  const dots = '─'.repeat(Math.max(2, RULE_WIDTH - title.length))
+  return span(el, 'muted', '─ ' + title + ' ' + dots)
 }
 
 // A section of a tab: its rule, then <rows>; nothing when it has none.
@@ -73,13 +73,18 @@ function small(el, key, label, onPress, extra = {}) {
   return el.Box({ paddingX: 1, children: [el.Button({ key, label, plain: true, onPress, ...extra })] })
 }
 
-// The row of tabs, as tabs: the closed ones filled, the open one joining the
-// tab under it, each between upright lines, over a solid line.
+// The row of tabs over a solid line: each on dark gray, black while open or
+// under the pointer, its room on either side lighting with it.
 function tabRow(el, open, pick, columns) {
-  const edge = () => span(el, 'muted', '│')
-  const tabs = TABS.flatMap((tab, index) => [edge(), filled(el, el.Button({ key: 'tab:' + tab.id, label: tab.label, hotkey: String(index + 1), plain: true, variant: tab.id === open ? 'primary' : 'secondary', dimColor: tab.id !== open, onPress: () => pick(tab.id) }), tab.id !== open)])
+  const tabs = TABS.map((tab, index) => {
+    const isOpen = tab.id === open
+    const hover = { scope: 'tab:' + tab.id, backgroundColor: TAB.active }
+    const room = () => el.Text({ hover, children: [' '] })
+    const button = el.Button({ key: 'tab:' + tab.id, label: tab.label, hotkey: String(index + 1), plain: true, variant: isOpen ? 'primary' : 'secondary', dimColor: !isOpen, hover, onPress: () => pick(tab.id) })
+    return el.Box({ flexDirection: 'row', backgroundColor: isOpen ? TAB.active : TAB.idle, children: [room(), button, room()] })
+  })
   const width = columns > 0 ? columns : LINE_WIDTH
-  return el.Box({ flexDirection: 'column', children: [line(el, [...tabs, edge()], { flexWrap: 'nowrap', columnGap: 0 }), span(el, 'muted', '─'.repeat(width))] })
+  return el.Box({ flexDirection: 'column', children: [line(el, tabs, { flexWrap: 'nowrap', columnGap: 0 }), span(el, 'muted', '─'.repeat(width))] })
 }
 
 // The session's <notices> ({ role, icon, text }), one line each.
