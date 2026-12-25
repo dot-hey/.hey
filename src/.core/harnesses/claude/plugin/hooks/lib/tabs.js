@@ -112,9 +112,11 @@ function projectTab(el, view, on) {
   heading.push(small(el, 'update:check', '↺', on.check, { isFilled: true }))
   // READY says nothing: only what's missing shows
   if (status?.status && !isReady) heading.push(span(el, 'warning', status.status))
-  children.push(line(el, heading))
+  // A newer dotHey is said right under the version, with no gap
   const update = project.update
-  if (update?.isNewer && RELEASE.test(update.latest?.version || '')) children.push(span(el, 'title', '(v' + update.latest.version + ' is out: run bash hey upgrade)'))
+  const isNewer = update?.isNewer && RELEASE.test(update.latest?.version || '')
+  const newer = isNewer ? span(el, 'title', '(v' + update.latest.version + ' is out: run bash hey upgrade)') : null
+  children.push(el.Box({ flexDirection: 'column', children: [line(el, heading), newer].filter(Boolean) }))
   const checks = [['setup', isSetUp(status?.setup)], ['context', isReady], ['mod', project.isLoaded]]
   if (status && checks.some(([, isDone]) => !isDone)) children.push(line(el, checks.flatMap(([label, isDone]) => check(el, label, isDone))))
   if (status?.status && !isReady && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
