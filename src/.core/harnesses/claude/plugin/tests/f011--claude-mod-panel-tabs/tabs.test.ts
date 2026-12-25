@@ -2,6 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { session, start } from '../session.ts'
 import { TAB } from '../../hooks/lib/theme.js'
+import { TABS as LABELS } from '../../hooks/lib/tabs.js'
 import { READY, TABS, answering, onTab, panel } from './panel.ts'
 
 // The narrowest the panel is opened at.
@@ -9,12 +10,13 @@ const NARROWEST = 28
 
 // Golden
 
-test('four tabs lead the panel, each a button with its digit', async ($, on) => {
+test('four tabs lead the panel, each a button named by its label alone', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
   const pane = await panel($)
   const buttons = await Promise.all(TABS.map((tab) => pane.find({ key: 'tab:' + tab })))
-  expect(buttons.map((button) => button?.props.hotkey)).toEqual(['1', '2', '3', '4'])
+  expect(buttons.map((button) => button?.text)).toEqual(LABELS.map((tab) => ' ' + tab.label + ' '))
+  expect(buttons.map((button) => button?.props.hotkey)).toEqual([undefined, undefined, undefined, undefined])
 })
 
 test('pressing a tab shows it', async ($, on) => {

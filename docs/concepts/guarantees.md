@@ -78,7 +78,7 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 
 The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the last test run, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
 
-The status panel has four tabs, chosen with their digit (1–4) while it has the focus:
+The status panel has four tabs:
 
 | Tab | Displays |
 |---|---|

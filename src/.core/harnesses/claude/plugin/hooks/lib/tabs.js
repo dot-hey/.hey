@@ -73,14 +73,18 @@ function small(el, key, label, onPress, { isFilled = false, ...extra } = {}) {
 // The row of tabs over a solid line, styled as TAB says; the whole tab,
 // its room on either side too, lights under the pointer.
 function tabRow(el, open, pick, columns) {
-  const tabs = TABS.map((tab, index) => {
+  // Between the tabs and at their ends, a column of the panel's own
+  // background: a fixed edge that never lights
+  const edge = () => el.Text({ children: [' '] })
+  const tabs = TABS.map((tab) => {
     const isOpen = tab.id === open
     const look = isOpen ? TAB.active : TAB.idle
-    const button = el.Button({ key: 'tab:' + tab.id, label: tab.label, hotkey: String(index + 1), plain: true, variant: isOpen ? 'primary' : 'secondary', hover: { scope: 'tab:' + tab.id, ...TAB.active }, onPress: () => pick(tab.id), children: [el.Text({ color: look.color, weight: isOpen ? 'bold' : undefined, children: [' ' + tab.label + ' '] })] })
+    const button = el.Button({ key: 'tab:' + tab.id, label: tab.label, plain: true, variant: isOpen ? 'primary' : 'secondary', hover: { scope: 'tab:' + tab.id, ...TAB.active }, onPress: () => pick(tab.id), children: [el.Text({ color: look.color, weight: isOpen ? 'bold' : undefined, children: [' ' + tab.label + ' '] })] })
     return el.Box({ backgroundColor: look.backgroundColor, children: [button] })
   })
   const width = columns > 0 ? columns : LINE_WIDTH
-  return el.Box({ flexDirection: 'column', children: [line(el, tabs, { flexWrap: 'nowrap', columnGap: 0 }), span(el, 'muted', '─'.repeat(width))] })
+  const row = tabs.flatMap((tab) => [edge(), tab])
+  return el.Box({ flexDirection: 'column', children: [line(el, [...row, edge()], { flexWrap: 'nowrap', columnGap: 0 }), span(el, 'muted', '─'.repeat(width))] })
 }
 
 // The session's <notices> ({ role, icon, text }), one line each.
