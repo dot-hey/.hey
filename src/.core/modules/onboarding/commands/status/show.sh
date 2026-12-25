@@ -5,7 +5,7 @@ HIDDEN=true
 FOR_AGENTS=true
 JSON=true
 
-hey::use framework.console.output framework.helpers.json core.guarantees.codes core.guarantees.session
+hey::use framework.console.output framework.helpers.json core.guarantees.codes core.guarantees.session core.modules.onboarding.service
 
 usage() {
   cat <<EOF2
@@ -31,24 +31,9 @@ EOF2
 
 # The newest fNNN--<slug>.md record in Features/.
 newest_feature() {
-  local file newest=""
-  for file in "$FEATURES_DIR"/"$FEATURE_PREFIX"[0-9][0-9][0-9]--*.md; do
-    [ -f "$file" ] || continue
-    [ -z "$newest" ] || [ "$file" -nt "$newest" ] || continue
-    newest="$file"
-  done
+  local newest
+  newest=$(core.modules.onboarding.service::newest_first "$FEATURES_DIR" "$FEATURE_PREFIX" | head -n 1)
   [ -n "$newest" ] && printf '%s\n' "$newest"
-}
-
-# A record's stage from its sections: built (a File Map, no plan), planned
-# (a plan), or documented.
-stage_of() {
-  awk '
-    /^## / { section = substr($0, 4); next }
-    section == "Implementation Plan" && /[^[:space:]]/ && $0 != "None" { plan = 1 }
-    section == "File Map" && /[^[:space:]]/ && $0 != "None" { map = 1 }
-    END { print (plan ? "planned" : (map ? "built" : "documented")) }
-  ' "$1"
 }
 
 # Whether the setting <path> is on: only true turns it on.
@@ -110,7 +95,7 @@ handle() {
     name="${file##*/}"
     name="${name%.md}"
     feature=$(printf '{"id":%s,"name":%s,"stage":%s}' "$(framework.helpers.json::string "${name%%--*}")" \
-      "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(stage_of "$file")")")
+      "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(core.modules.onboarding.service::stage_of "$file")")")
   fi
   if $HEY_JSON; then
     printf '{"status":%s,"message":%s,"next":%s,"version":%s,"setup":{"harnesses":%s,"pending":%s},"context":%s,"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"metrics":{"log":%s},"tests":{"commands":%s}}\n' \
@@ -120,6 +105,6 @@ handle() {
   elif [ "$feature" = null ]; then
     printf '%s\n' "$status"
   else
-    printf '%s · %s %s · %s\n' "$status" "${name%%--*}" "${name#*--}" "$(stage_of "$file")"
+    printf '%s · %s %s · %s\n' "$status" "${name%%--*}" "${name#*--}" "$(core.modules.onboarding.service::stage_of "$file")"
   fi
 }

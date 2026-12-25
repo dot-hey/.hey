@@ -1,0 +1,55 @@
+// The status panel's tabs (f011): what bash hey and Claude Code answer, and
+// how a test opens a tab and reads it.
+import { STATUS, site } from '../session.ts'
+
+export const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} }
+export const PANE_ID = 'dothey-status'
+export const TABS = ['project', 'context', 'wip', 'usage']
+
+export const READY = { ...STATUS, version: '0.1.11', next: 'Work as usual.', setup: { harnesses: ['claude'], pending: [] }, context: { rules: ['.hey/RULES.md', '.hey/SECURITY.md'], preferences: '.hey/USER.md' } }
+export const SETTING_UP = { ...READY, status: 'HEY-CONTEXT', next: 'Run the hey-context skill.', setup: { harnesses: ['claude'], pending: ['context'] } }
+
+const feature = (n: number) => ({ id: 'f00' + n, name: 'feature-' + n, stage: n === 5 ? 'planned' : 'built' })
+export const LISTING = {
+  dir: '.hey',
+  rules: [{ path: '.hey/RULES.md', name: 'RULES.md' }, { path: '.hey/SECURITY.md', name: 'SECURITY.md' }],
+  files: [{ path: '.hey/PRODUCT.md', name: 'PRODUCT.md' }],
+  features: [5, 4, 3, 2, 1].map(feature),
+  decisions: [{ id: 'd003', name: 'guarantees', status: 'accepted' }],
+  xrays: [{ id: 'x007', name: 'status-panel', status: 'open', waiting: 3 }],
+  counts: { decisions: 3, features: 5, notes: 2, tasks: null, xrays: 1 },
+}
+export const PLUGINS = [{ name: 'acme/lint', origin: 'acme/lint', ref: 'main', commit: 'abc' }, { name: 'acme/more', origin: 'acme/more', ref: 'main', commit: 'def' }]
+export const NEWER = { installed: { version: '0.1.11', commit: 'a'.repeat(40) }, latest: { version: '0.1.12', commit: 'b'.repeat(40) }, isNewer: true }
+export const SAME = { ...NEWER, latest: NEWER.installed, isNewer: false }
+
+// bash hey's answers for a panel: <more> on top.
+export const answering = (more = {}) => ({ 'context:list --json': LISTING, 'plugins:list --json': PLUGINS, 'upgrade:check --json': SAME, ...more })
+
+// The project's skills and agents, as Claude Code's folders list them.
+export const DIRS = {
+  '/work/.claude/skills': [{ name: 'hey-tools', kind: 'dir' }, { name: 'hey-learn', kind: 'dir' }, { name: 'hey-xray', kind: 'dir' }],
+  '/work/.claude/agents': [{ name: 'reviewer.md', kind: 'file' }],
+  '/work/.hey/AI/Claude/Memory': [{ name: 'MEMORY.md', kind: 'file' }, { name: 'be-brief.md', kind: 'file' }],
+}
+export const MEMORY = { autoMemoryDirectory: '/work/.hey/AI/Claude/Memory' }
+
+export const panel = ($) => $.ui.mount(site('Pane', PANE, PANE_ID))
+export const shown = async (pane, text) => (await pane.find({ type: 'Text', text })) !== undefined
+
+// The panel on <tab>, picked by its button.
+export async function onTab($, tab) {
+  const pane = await panel($)
+  await pane.press({ key: 'tab:' + tab })
+  return pane
+}
+
+// Whether <text> shows on <tab>.
+export async function tabShows($, tab, text) {
+  const pane = await onTab($, tab)
+  const isShown = await shown(pane, text)
+  await pane.unmount()
+  return isShown
+}
+
+export const loaded = ($, file_path, load_reason = 'session_start') => $.classic.InstructionsLoaded({ file_path, memory_type: 'Project', load_reason })

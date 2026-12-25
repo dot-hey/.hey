@@ -78,7 +78,16 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 
 The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the last test run, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
 
-The status panel opens with the session. While a process is under way, it displays the workflow's stages, with the time and cost of each one and the session's cost, context, and limits. Otherwise it displays dotHey itself: the version, the status, whether setup is done and the context is ready, the next step while dotHey isn't ready, and the files in the agent's context: the project's rules and the user's preferences that every session receives, the instruction files Claude Code loaded, and the auto-memory folder when one is set.
+The status panel has four tabs, chosen with their digit (1–4) while it has the focus:
+
+| Tab | Displays |
+|---|---|
+| Project | dotHey's version and status, checks for setup, context and the mod, a newer version when one is out, the files the hooks give every session, the files Claude Code imported and the memory folder's files, the counts of records, skills, agents and plugins, and tips |
+| Context | The rules and context files, and the active features, decisions and xrays with their status, kept up to date as the files change |
+| WIP | The workflow's stages with the time and cost of each, the current step, the files changed and the last test run; once the work is done, what it came to |
+| Usage | The session's cost and spend per hour, the context and each plan limit with what to do past 80%, when they run out at this pace, the cost of each stage, the share of input read from the cache, and the model |
+
+The panel opens with every session until dotHey is ready. After that, it opens when a piece of work starts, on WIP; a tab picked or the panel closed during the work stays so until the next one. Notices, such as instructions that didn't load, show on every tab.
 
 | Command | Result |
 |---|---|

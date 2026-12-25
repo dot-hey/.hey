@@ -8,17 +8,21 @@ export const STATUS = { status: 'READY', message: 'READY: Work as usual.', featu
 export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] }
 
 // What Claude Code measures of a session with no answer yet.
+// The commands only the panel runs, which answer nothing unless a test says.
+const QUIET = ['context:list', 'plugins:list', 'upgrade:check']
+
 export const USAGE = { startedAt: 0, context: { window: 200000 }, rateLimits: [] }
 
-// <answers> are what bash hey <arguments> prints as JSON, and <hooks> what the
+// <answers> are what bash hey <arguments> prints as JSON (a function: asked
+// again at each run), <dirs> what each folder lists ($.fs.list), and <hooks> what the
 // person's own hooks answer an event. <failOn> are the commands whose runs
 // fail, <places> the rows placed in the transcript (drawn only with
 // <isPlaced>), <raw> what a command prints as it is, <rejectOn> the commands
 // whose runs never end (rejected as a timeout), <policy> the managed settings, <settings> the merged ones, <saved> the mod's $.state
 // snapshot as a session holds it, and <written> each one it writes.
-type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); failOn?: string[]; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[]; raw?: Record<string, string>; rejectOn?: string[]; places?: unknown[]; isPlaced?: boolean; policy?: () => unknown; settings?: () => unknown; saved?: unknown; written?: unknown[] }
+type Options = { surfaces?: string[]; fail?: boolean | (() => boolean); failOn?: string[]; toasts?: string[]; logs?: string[]; runs?: string[][]; opens?: unknown[]; statuses?: string[]; stored?: string[]; status?: () => unknown; id?: () => string; tool?: (e: any) => any; usage?: () => unknown; answers?: Record<string, unknown>; hooks?: Record<string, unknown>; suggestions?: unknown[]; raw?: Record<string, string>; rejectOn?: string[]; places?: unknown[]; isPlaced?: boolean; policy?: () => unknown; settings?: () => unknown; dirs?: Record<string, unknown[]>; saved?: unknown; written?: unknown[] }
 
-export function session(on, { surfaces = ['terminal'], fail = false, failOn = [], toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [], raw = {}, rejectOn = [], places = [], isPlaced = true, policy = () => ({}), settings = () => ({}), saved, written = [] }: Options = {}) {
+export function session(on, { surfaces = ['terminal'], fail = false, failOn = [], toasts = [], logs = [], runs = [], opens = [], statuses = [], stored = [], status =() => STATUS, id = () => 'one', tool, usage = () => USAGE, answers = {}, hooks = {}, suggestions = [], raw = {}, rejectOn = [], places = [], isPlaced = true, policy = () => ({}), settings = () => ({}), dirs = {}, saved, written = [] }: Options = {}) {
   const clock = mock.clock(on)
   on('ui.place', ($, e) => {
     places.push(e)
@@ -36,6 +40,9 @@ export function session(on, { surfaces = ['terminal'], fail = false, failOn = []
   on('classic.Stop', () => hooks.Stop ?? {})
   on('classic.PostToolUse', () => hooks.PostToolUse ?? {})
   on('classic.InstructionsLoaded', () => ({}))
+  on('classic.SessionStart', () => ({}))
+  on('classic.FileChanged', () => ({}))
+  on('fs.list', ($, e) => (dirs[e.path] ? { value: dirs[e.path] } : { deny: 'no such folder' }))
   on('session.start', () => ({ cwd: '/work' }))
   on('session.root', () => ({ value: '/work' }))
   on('session.surfaces', () => ({ value: surfaces }))
@@ -63,11 +70,14 @@ export function session(on, { surfaces = ['terminal'], fail = false, failOn = []
     if (rejectOn.includes(e.argv[2])) return { deny: 'timed out after 20000 ms' }
     if (raw[e.argv.slice(2).join(' ')] !== undefined) return { value: { exitCode: 0, stdout: raw[e.argv.slice(2).join(' ')], stderr: '' } }
     if ((typeof fail === 'function' ? fail() : fail) || failOn.includes(e.argv[2])) return { value: { exitCode: 1, stdout: '', stderr: 'boom' } }
-    const named = answers[e.argv.slice(2).join(' ')]
+    const given = answers[e.argv.slice(2).join(' ')]
+    const named = typeof given === 'function' ? given() : given
     if (named) return { value: { exitCode: 0, stdout: JSON.stringify(named), stderr: '' } }
     const answer = e.argv.includes('events:rules') ? { core, plugins: [] }
       : e.argv.includes('hooks:run') ? { hookSpecificOutput: { additionalContext: CONTEXT } }
       : e.argv.includes('status:show') ? await status() : null
+    // What the panel reads, with nothing to say unless a test gives it
+    if (!answer && QUIET.some((command) => e.argv.includes(command))) return { value: { exitCode: 0, stdout: '', stderr: '' } }
     return { value: { exitCode: 0, stdout: answer ? JSON.stringify(answer) : 'ran ' + e.argv.slice(2).join(' '), stderr: '' } }
   })
   return clock

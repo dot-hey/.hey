@@ -93,3 +93,44 @@ test_the_activity_log_is_not_listed_as_unknown() {
   assert_contains .core/mine.txt "$OUTPUT"
   assert_not_contains .core/metrics "$OUTPUT"
 }
+
+# --- The update check (f011)
+
+# @tag f011
+test_the_latest_release_and_commit_are_read_from_the_downloaded_ref() {
+  local commit version=9.8.7
+  commit=$(upstream_with "{\"state\": {\"version\": \"$version\"}}")
+  git -C "$UPSTREAM" update-ref refs/dothey/new "$commit"
+  update 'core.system.update.service::latest_of refs/dothey/new; echo "$UPDATE_LATEST_COMMIT $UPDATE_LATEST_RELEASE"'
+  assert_same "$commit $version" "$OUTPUT"
+}
+
+# @tag f011
+test_a_latest_that_is_no_release_is_read_as_none() {
+  local commit
+  commit=$(upstream_with '{"state": {"version": "$(touch pwned) <b>9.9.9</b>"}}')
+  git -C "$UPSTREAM" update-ref refs/dothey/new "$commit"
+  update 'core.system.update.service::latest_of refs/dothey/new; echo "[$UPDATE_LATEST_RELEASE]"'
+  assert_same "[]" "$OUTPUT"
+  assert_absent "$PROJECT/pwned"
+}
+
+# @tag f011
+test_a_ref_that_is_not_there_fails_the_check() {
+  upstream_with '{}' > /dev/null
+  update 'core.system.update.service::latest_of refs/dothey/new'
+  assert_status 1
+}
+
+# @tag f011
+test_the_check_says_newer_only_when_the_latest_commit_differs() {
+  local commit
+  commit=$(upstream_with '{"state": {"version": "9.8.7"}}')
+  git -C "$UPSTREAM" update-ref refs/dothey/new "$commit"
+  given core 'hey::save_state commit "\"$1\""; hey::save_state version "\"1.0.0\""' "$commit"
+  update 'core.system.update.service::latest_of refs/dothey/new; core.system.update.service::check_json'
+  assert_same '{"installed":{"version":"1.0.0","commit":"'"$commit"'"},"latest":{"version":"9.8.7","commit":"'"$commit"'"},"isNewer":false}' "$OUTPUT"
+  given core 'hey::save_state commit "\"$1\""' "$(printf '0%.0s' $(seq 40))"
+  update 'core.system.update.service::latest_of refs/dothey/new; core.system.update.service::check_json'
+  assert_same true "$(json .isNewer "$OUTPUT")"
+}

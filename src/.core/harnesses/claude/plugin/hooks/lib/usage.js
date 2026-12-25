@@ -27,6 +27,7 @@ export function createMeter() {
   let latest = {}
   let usd = null
   let turn = blank()
+  const session = blank()
   let stages = new Map()
   // What was spent since the last flush, and since when time counts (null
   // while Claude doesn't work)
@@ -51,8 +52,12 @@ export function createMeter() {
     },
     request(usage, stage) {
       if (!usage) return
-      spend(stage, { tokens: { read: usage.cache_read_input_tokens, written: usage.cache_creation_input_tokens, new: usage.input_tokens, output: usage.output_tokens } })
+      const tokens = { read: usage.cache_read_input_tokens, written: usage.cache_creation_input_tokens, new: usage.input_tokens, output: usage.output_tokens }
+      add(session, { tokens })
+      spend(stage, { tokens })
     },
+    // Every token the session's requests counted, whatever the stage.
+    tokens: () => session.tokens,
     startTurn(now) {
       turn = blank()
       since = now
@@ -89,18 +94,6 @@ export function spentText({ ms, usd, tokens }) {
   return [duration(ms), usd === null ? '' : cost(usd), count ? amount(count) + ' tokens' : ''].filter(Boolean).join(' · ')
 }
 
-// The session's measures as [label, value] lines, those Claude Code gives.
-export function measureLines({ context, rateLimits = [], cost: total }, now) {
-  const lines = []
-  if (typeof total?.usd === 'number') lines.push(['Cost', cost(total.usd)])
-  if (typeof context?.percent === 'number') lines.push(['Context', context.percent + '% full'])
-  for (const { kind, percentUsed, resetsAt } of rateLimits) {
-    const left = Date.parse(resetsAt) - now
-    lines.push([LIMITS[kind] || kind, percentUsed + '% used' + (left > 0 ? ' · resets in ' + duration(left, { isLong: true }) : '')])
-  }
-  return lines
-}
-
 // When the prompt cache needs looking at again, in milliseconds from <now>,
 // and whether it's about to expire: { isDue, wait }; null with no warm cache.
 export function cacheDue(cache, now) {
@@ -114,3 +107,69 @@ export function cacheText(cache, now) {
   const tokens = cache.recacheTokens ? ': ' + amount(cache.recacheTokens) + ' tokens would be sent again at full price' : ''
   return 'The prompt cache expires in ' + duration(Math.max(0, cache.expiresAt - now)) + tokens
 }
+
+// How many measures the forecasts keep, and the percent from which a meter
+// says what to do.
+const HISTORY = 20
+export const THRESHOLD = 80
+const FULL = 100
+const HOUR = 60 * MINUTE
+
+// The session's measures over time, for the Usage tab's rates and forecasts
+// (f011): each { at, usd, context, limits } as measured.
+export function createHistory() {
+  let samples = []
+  return {
+    add({ context, rateLimits = [], cost: total }, at) {
+      const limits = Object.fromEntries(rateLimits.filter((limit) => typeof limit.percentUsed === 'number').map((limit) => [limit.kind, limit]))
+      samples = [...samples, { at, usd: typeof total?.usd === 'number' ? total.usd : null, context: typeof context?.percent === 'number' ? context.percent : null, limits }].slice(-HISTORY)
+    },
+    samples: () => samples,
+  }
+}
+
+// The first and last of <samples> that know <read>'s value, with the value.
+function span(samples, read) {
+  const known = samples.filter((sample) => read(sample) !== null && read(sample) !== undefined)
+  if (known.length < 2) return null
+  const first = known[0]
+  const last = known.at(-1)
+  const hours = (last.at - first.at) / HOUR
+  return hours > 0 ? { first: read(first), last: read(last), hours, at: last.at } : null
+}
+
+// When a percent rising as it did from <first> to <last> reaches full, in ms
+// from the last sample; null when it doesn't rise.
+function untilFull({ first, last, hours }) {
+  const perHour = (last - first) / hours
+  return perHour > 0 ? ((FULL - last) / perHour) * HOUR : null
+}
+
+// The rates and forecasts <samples> allow, at <now>: the spend per hour, when
+// the context and each limit run out at this pace (a limit only when that's
+// before its reset). What can't be told is left out.
+export function forecasts(samples, now) {
+  const spend = span(samples, (sample) => sample.usd)
+  const result = { perHour: spend ? Math.max(0, spend.last - spend.first) / spend.hours : null, context: null, limits: [] }
+  const context = span(samples, (sample) => sample.context)
+  if (context) result.context = untilFull(context)
+  const kinds = new Set(samples.flatMap((sample) => Object.keys(sample.limits)))
+  for (const kind of kinds) {
+    const limit = span(samples, (sample) => sample.limits[kind]?.percentUsed ?? null)
+    const left = limit ? untilFull(limit) : null
+    if (left === null) continue
+    const resetsAt = Date.parse(samples.at(-1).limits[kind]?.resetsAt)
+    if (Number.isFinite(resetsAt) && limit.at + left >= resetsAt) continue
+    result.limits.push({ kind, label: limitLabel(kind), left: Math.max(0, left - (now - limit.at)) })
+  }
+  return result
+}
+
+// The share of the input read from the cache, in whole percent; null with no
+// input counted.
+export function cacheShare({ read = 0, written = 0, new: fresh = 0 } = {}) {
+  const input = read + written + fresh
+  return input > 0 ? Math.round((read / input) * FULL) : null
+}
+
+export const limitLabel = (kind) => LIMITS[kind] || kind

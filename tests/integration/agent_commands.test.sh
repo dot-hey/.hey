@@ -128,6 +128,70 @@ test_the_status_names_the_files_every_session_gets() {
   assert_same null "$(printf '%s' "$OUTPUT" | jq -c .context.preferences)"
 }
 
+# --- context:list (f011)
+
+# A record <dir>/<name>.md with the frontmatter <status>, as its newest when
+# written last.
+record() {
+  mkdir -p "$DOTHEY/$1"
+  printf -- '---\nname: x\ndescription: x\n%s---\n\nx\n' "${3:+status: $3$'\n'}" > "$DOTHEY/$1/$2.md"
+}
+
+# @tag f011
+test_context_lists_rules_and_files_and_leaves_out_ignored_ones() {
+  local rule=OWN_RULE.md hidden=HIDDEN.md
+  printf -- '---\nname: x\ndescription: x\ntype: rule\n---\n\nx\n' > "$DOTHEY/$rule"
+  printf -- '---\nname: x\ndescription: x\nignore: true\n---\n\nx\n' > "$DOTHEY/$hidden"
+  hey context:list --json
+  assert_succeeded
+  assert_same 1 "$(json "[.rules[] | select(.path | endswith(\"/$rule\"))] | length" "$OUTPUT")"
+  assert_same 0 "$(json "[.files[], .rules[] | select(.path | endswith(\"/$hidden\"))] | length" "$OUTPUT")"
+  assert_same "$(basename "$DOTHEY")" "$(json .dir "$OUTPUT")"
+}
+
+# @tag f011
+test_context_lists_active_records_newest_first_with_their_status() {
+  record Decisions d001--old accepted
+  touch -t 202601010001 "$DOTHEY/Decisions/d001--old.md"
+  record Decisions d002--gone superseded
+  record Decisions d003--new proposed
+  touch -t 202601010003 "$DOTHEY/Decisions/d003--new.md"
+  record Xrays x001--talk open
+  printf '1. 🤖 🛎️ a\n2. 🤖 🛎️ b\n' >> "$DOTHEY/Xrays/x001--talk.md"
+  record Xrays x002--settled decided
+  feature_record f001--built "" "- **Owns:** src/"
+  hey context:list --json
+  assert_same '["d003","d001"]' "$(json '[.decisions[].id]' "$OUTPUT")"
+  assert_same proposed "$(json '.decisions[0].status' "$OUTPUT")"
+  assert_same '[{"id":"x001","name":"talk","status":"open","waiting":2}]' "$(json .xrays "$OUTPUT")"
+  assert_same '[{"id":"f001","name":"built","stage":"built"}]' "$(json .features "$OUTPUT")"
+}
+
+# @tag f011
+test_context_counts_every_record_of_each_kind() {
+  record Decisions d001--a accepted
+  record Decisions d002--b superseded
+  record Notes n001--a
+  settings '"tasks": {"service": "file"}'
+  hey tasks:create "One task"
+  hey context:list --json
+  assert_same '{"decisions":2,"features":0,"notes":1,"tasks":1,"xrays":0}' "$(json .counts "$OUTPUT")"
+}
+
+# @tag f011
+test_tasks_kept_elsewhere_are_not_counted() {
+  settings '"tasks": {"service": "github"}'
+  hey context:list --json
+  assert_same null "$(printf '%s' "$OUTPUT" | jq -c .counts.tasks)"
+}
+
+# @tag f011
+test_a_crafted_record_name_is_escaped() {
+  record Decisions 'd001--a"b' accepted
+  hey context:list --json
+  assert_same 'a"b' "$(json '.decisions[0].name' "$OUTPUT")"
+}
+
 test_the_interface_settings_are_off_until_turned_on_one_by_one() {
   hey status:show --json
   assert_same '[{"toasts":false,"promptLine":false},{"log":false}]' "$(json '[.ui, .metrics]' "$OUTPUT")"

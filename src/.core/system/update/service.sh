@@ -23,6 +23,8 @@ UPDATE_EDITED=()
 UPDATE_UNKNOWN=()
 UPDATE_UNCHANGED=0
 UPDATE_FAILURES=()
+UPDATE_LATEST_COMMIT=""
+UPDATE_LATEST_RELEASE=""
 
 core.system.update.service::git() {
   git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c protocol.allow=never -c protocol.https.allow=always \
@@ -41,6 +43,41 @@ core.system.update.service::download() {
   git init -q -- "$UPDATE_REPOSITORY"
   GIT_TERMINAL_PROMPT=0 core.system.update.service::git fetch -q --depth 1 --no-tags "$repository" "+refs/heads/$branch:$UPDATE_NEW_REF"
   [ -z "$old" ] || GIT_TERMINAL_PROMPT=0 core.system.update.service::git fetch -q --depth 1 --no-tags "$repository" "+$old:$UPDATE_OLD_REF" || true
+}
+
+# The latest dotHey on the remote: downloads its branch (and the installed
+# <old> commit, when given), then reads it as latest_of does. Fails 1 when the
+# download fails, 2 when it holds no commit.
+core.system.update.service::latest() {
+  core.system.update.service::download "${1-}" || return 1
+  core.system.update.service::latest_of "$UPDATE_NEW_REF" || return 2
+}
+
+# The commit at <ref> and the release it ships, into UPDATE_LATEST_COMMIT and
+# UPDATE_LATEST_RELEASE (empty when it ships none, or anything but N.N.N).
+# Fails when <ref> holds no commit.
+core.system.update.service::latest_of() {
+  core.system.update.service::has_commit "$1" || return 1
+  UPDATE_LATEST_COMMIT=$(core.system.update.service::git rev-parse --verify "$1^{commit}")
+  UPDATE_LATEST_RELEASE=$(core.system.update.service::release_of "$UPDATE_LATEST_COMMIT" "$UPDATE_SOURCE")
+}
+
+# What is installed and what latest_of read, as JSON: {"installed",
+# "latest"} ({"version", "commit"}, each null when unknown) and "isNewer",
+# true when the latest commit is another than the installed one.
+core.system.update.service::check_json() {
+  local installed newer=false
+  hey::use framework.helpers.json
+  installed=$(core.system.update.service::installed_commit)
+  [ -z "$UPDATE_LATEST_COMMIT" ] || [ "$UPDATE_LATEST_COMMIT" = "$installed" ] || newer=true
+  printf '{"installed":{"version":%s,"commit":%s},"latest":{"version":%s,"commit":%s},"isNewer":%s}\n' \
+    "$(core.system.update.service::json_or_null "$(hey::version)")" "$(core.system.update.service::json_or_null "$installed")" \
+    "$(core.system.update.service::json_or_null "$UPDATE_LATEST_RELEASE")" "$(core.system.update.service::json_or_null "$UPDATE_LATEST_COMMIT")" "$newer"
+}
+
+# <text> as a JSON string, or null when it's empty.
+core.system.update.service::json_or_null() {
+  if [ -n "$1" ]; then framework.helpers.json::string "$1"; else printf 'null'; fi
 }
 
 core.system.update.service::has_commit() {

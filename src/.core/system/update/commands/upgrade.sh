@@ -107,8 +107,8 @@ handle() {
   framework.helpers.fs::make_temp_dir UPDATE_WORKSPACE || framework.console.output::fail "Couldn't create a temporary directory; please check free space and \$TMPDIR."
   UPDATE_REPOSITORY="$UPDATE_WORKSPACE/repository"
   framework.ui.spinner::run "Downloading dotHey…" core.system.update.service::download "$old" || framework.console.output::fail "The download didn't work, so nothing changed."
-  core.system.update.service::has_commit "$UPDATE_NEW_REF" || framework.console.output::fail "The download doesn't look like dotHey (it has no commit), so nothing changed."
-  new=$(core.system.update.service::git rev-parse --verify "$UPDATE_NEW_REF^{commit}")
+  core.system.update.service::latest_of "$UPDATE_NEW_REF" || framework.console.output::fail "The download doesn't look like dotHey (it has no commit), so nothing changed."
+  new="$UPDATE_LATEST_COMMIT"
   if [ -n "$old" ] && ! core.system.update.service::has_commit "$UPDATE_OLD_REF"; then
     framework.console.output::warn "The installed version ${old:0:7} isn't in the public repo, so nothing will be deleted; files the latest no longer has are listed instead."
     old=""

@@ -15,7 +15,14 @@ const has = async ($, component, props, id, text) => {
   await drawn.unmount()
   return isShown
 }
-const onPanel = ($, text) => has($, 'Pane', PANE, 'dothey-status', text)
+// Whether <text> shows on the panel's Usage tab.
+const onPanel = async ($, text) => {
+  const drawn = await $.ui.mount(site('Pane', PANE, 'dothey-status'))
+  await drawn.press({ key: 'tab:usage' })
+  const isShown = (await drawn.find({ type: 'Text', text })) !== undefined
+  await drawn.unmount()
+  return isShown
+}
 // The line under the answer of the turn that ends.
 const complete = async ($, durationMs = 1000, more = {}) => (await $.turn.complete({ turnId: 't', answer: REPORT, durationMs, isAborted: false, usage: null, ...more })).text
 // A whole request to the model, read to its end.

@@ -167,3 +167,22 @@ Notes:
     is deleted: the files the latest no longer has are listed instead.
   - Plugins update with bash hey plugins:update.
 ```
+
+## `upgrade:check`
+
+Check whether a newer dotHey is out.
+
+```text
+Asks https://github.com/dot-hey/.hey.git (main) for its latest dotHey
+and compares it with the one installed. Changes nothing. bash hey upgrade
+reaches the remote the same way, and the status panel runs it every hour.
+
+Usage:
+  bash hey upgrade:check [--json]
+
+Options:
+  --json       Optional. Print {"installed": {"version", "commit"}, "latest":
+               {"version", "commit"}, "isNewer"}; a version or commit that
+               isn't known is null.
+  -h, --help   Show this help.
+```

@@ -2,7 +2,7 @@
 // resolved (`el`, from $.ui.resolve(e)) and plain data, and returns a tree,
 // so every drawing goes through the same tokens (theme.js).
 
-import { CARD, ICONS, PANEL, ROLES, SPINNER } from './theme.js'
+import { CARD, ICONS, ROLES, SPINNER } from './theme.js'
 import { indexOf } from '../listeners/progress.js'
 import { DEFAULT_TITLE, linkPieces } from './card.js'
 import { clip } from './format.js'
@@ -22,10 +22,8 @@ const ACTION = 'Action:'
 // A card is a quick report: this many rows and heads-ups at most, one line each.
 const CARD_ROWS = 6
 const CARD_HEADS_UP = 3
-// The status that means dotHey is ready, and the setup item that is the
-// context's, not setup's.
-const READY = 'READY'
-const CONTEXT_ITEM = 'context'
+// The status that means dotHey is ready.
+export const READY = 'READY'
 
 // A piece of text in one of the theme's roles.
 export function span(el, role, text, extra = {}) {
@@ -153,68 +151,6 @@ export function stepper(el, stages, state, { isWorking = false, frame = 0, spent
 export function bar(el, done, total, width = 16) {
   const filled = total > 0 ? Math.round((Math.max(done, 0) / total) * width) : 0
   return line(el, [span(el, 'next', '━'.repeat(filled)), span(el, 'muted', '─'.repeat(width - filled))], { columnGap: 0 })
-}
-
-// The panel's first line: dotHey, its version and its status code, each when
-// known.
-function panelHeading(el, status) {
-  const version = status?.version ? span(el, 'muted', 'v' + status.version) : null
-  const code = status?.status ? span(el, status.status === READY ? 'success' : 'warning', status.status) : null
-  return line(el, [span(el, 'brand', ICONS.brand + ' dotHey'), version, code])
-}
-
-// The session's <notices> ({ role, icon, text }), one line each.
-function noticeLines(el, notices) {
-  return el.Box({ flexDirection: 'column', children: notices.map(({ role, icon, text }) => line(el, [span(el, role, icon), span(el, 'text', text)])) })
-}
-
-// A titled list of paths, or nothing when there are none.
-function pathList(el, title, paths) {
-  if (!paths.length) return null
-  return el.Box({ flexDirection: 'column', children: [span(el, 'title', title), ...paths.map((path) => span(el, 'path', path))] })
-}
-
-// A [label, done, text] check line of the overview.
-function checkLine(el, label, isDone, text) {
-  return line(el, [span(el, 'title', label), span(el, isDone ? 'success' : 'warning', isDone ? ICONS.done : ICONS.pending), span(el, 'text', text)])
-}
-
-// Whether setup is done: a harness linked, and nothing left but the context.
-const isSetUp = (setup) => Boolean(setup?.harnesses?.length) && (setup.pending || []).every((item) => item === CONTEXT_ITEM)
-
-// The panel while no work is under way: dotHey itself. Its version, status,
-// setup and context, the next step while it isn't READY, and the files in the
-// agent's context: those dotHey gives every session (<status>.context), the
-// <loaded> instructions Claude Code reported, and the <memory> folder.
-export function overviewPanel(el, status, { loaded = [], memory = '', notices = [] } = {}) {
-  const children = [panelHeading(el, status)]
-  if (status?.setup) {
-    const harnesses = status.setup.harnesses || []
-    children.push(el.Box({ flexDirection: 'column', children: [
-      checkLine(el, 'Setup', isSetUp(status.setup), harnesses.length ? harnesses.join(', ') : 'not finished'),
-      checkLine(el, 'Context', status.status === READY, status.status === READY ? 'ready' : 'not ready'),
-    ] }))
-  }
-  if (status?.status && status.status !== READY && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
-  const given = [...(status?.context?.rules || []), ...(status?.context?.preferences ? [status.context.preferences] : [])]
-  children.push(pathList(el, 'Every session', given), pathList(el, 'Loaded by Claude Code', loaded), pathList(el, 'Memory', memory ? [memory] : []))
-  if (notices.length) children.push(noticeLines(el, notices))
-  return el.Box({ ...PANEL, flexDirection: 'column', rowGap: 1, children: children.filter(Boolean) })
-}
-
-// The panel while a piece of work is under way: the feature, the bar, the
-// stepper with what each stage <spent> and their <total>, the session's
-// <measures> ([label, value] lines), and its <notices> ({ role, icon, text }).
-export function statusPanel(el, stages, state, status, options = {}) {
-  const children = [panelHeading(el, status)]
-  if (status?.feature) children.push(line(el, [span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name)]))
-  children.push(bar(el, indexOf(stages, state.current) + 1, stages.length))
-  children.push(state.current ? stepper(el, stages, state, options) : span(el, 'muted', 'Nothing in progress yet.'))
-  const { spent, total, measures = [], notices = [] } = options
-  if (spent?.size) children.push(line(el, [span(el, 'title', 'Total'), span(el, 'text', spentText(total))]))
-  if (measures.length) children.push(el.Box({ flexDirection: 'column', children: measures.map(([label, value]) => line(el, [span(el, 'title', label), span(el, 'text', value)])) }))
-  if (notices.length) children.push(noticeLines(el, notices))
-  return el.Box({ ...PANEL, flexDirection: 'column', rowGap: 1, children })
 }
 
 // The one-line indicator above the prompt, with the panel's toggle.

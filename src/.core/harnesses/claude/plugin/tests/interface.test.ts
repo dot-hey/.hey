@@ -22,11 +22,9 @@ const isDim = async ($, id, text) => {
 
 // Golden
 
-test('the status panel opens with the session, and verbose is the mode', async ($, on) => {
-  const opens: any[] = []
-  session(on, { opens })
+test('a session starts in verbose', async ($, on) => {
+  session(on)
   await start($)
-  expect(opens).toMatchObject([{ id: 'dothey-status' }])
   expect((await $.command.run({ command: 'hey-mode', args: '' })).text).toMatch(/^The mode is verbose\./)
 })
 
@@ -192,6 +190,7 @@ test('a stage change is toasted while the panel is closed', async ($, on) => {
   const toasts: string[] = []
   session(on, { toasts })
   await start($)
+  await emit($, 'hey.work.stage.started stage=planning')
   await $.command.run({ command: 'hey-status', args: '' })
   await emit($, 'hey.work.stage.started stage=writing-tests')
   expect(toasts).toEqual(['dotHey: 3/8 Writing tests'])

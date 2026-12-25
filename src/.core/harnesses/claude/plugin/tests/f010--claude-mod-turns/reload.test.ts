@@ -29,6 +29,7 @@ test('the panel closed is saved for the session', async ($, on) => {
   session(on, { written })
   await start($)
   await $.command.run({ command: 'hey-status', args: '' })
+  await $.command.run({ command: 'hey-status', args: '' })
   expect(written.at(-1)).toMatchObject({ isPaneOpen: false })
 })
 
@@ -53,11 +54,10 @@ test('after a reload a panel that was closed stays closed', async ($, on) => {
 
 // Edge
 
-test('with nothing saved, as after /clear, the session starts over: verbose, the panel open', async ($, on) => {
-  const opens: unknown[] = []
-  session(on, { opens })
+test('with nothing saved, as after /clear, the session starts over: verbose, no work', async ($, on) => {
+  session(on)
   await start($)
-  expect(opens).toHaveLength(1)
+  expect(await holds($, 'AbovePrompt', BAND, /\/8 /, 'band')).toBe(false)
   expect((await $.command.run({ command: 'hey-mode', args: '' })).text).toMatch(/^The mode is verbose\./)
 })
 
@@ -71,6 +71,6 @@ test('a saved snapshot of the wrong shape is ignored', async ($, on) => {
   const opens: unknown[] = []
   session(on, { saved: 'not a snapshot', opens })
   await start($)
-  expect(opens).toHaveLength(1)
+  expect(opens).toEqual([])
   expect(await holds($, 'AbovePrompt', BAND, /\/8 /, 'band')).toBe(false)
 })

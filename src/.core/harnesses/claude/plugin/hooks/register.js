@@ -12,7 +12,8 @@ import { handle } from './listeners/index.js'
 import { initial, labelOf } from './listeners/progress.js'
 import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
-import { currentStep, indicator, nothing, overviewPanel, reply, reportCard, statusPanel, stepList } from './lib/components.js'
+import { READY, currentStep, indicator, nothing, reply, reportCard, stepList } from './lib/components.js'
+import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
@@ -22,10 +23,20 @@ import { argumentsOf } from './lib/shell.js'
 import { layout, partsOf, restoredIn, stateOf } from './lib/steps.js'
 import { commandRows, recordRows, sourceOf, typedIn } from './lib/suggest.js'
 import { CHAT, PROCESS, called, initial as noTurn, isTakenOver, processFinished, processStarted, turnStarted as nextTurn } from './lib/turns.js'
-import { cacheDue, cacheText, createMeter, measureLines } from './lib/usage.js'
+import { cacheDue, cacheText, createHistory, createMeter } from './lib/usage.js'
 
 const SESSION_HEADER = '# dotHey session context'
 const PANE = 'dothey-status'
+// The panel's tabs (f011): the one it opens on, the one work brings up, how
+// often it asks for a newer dotHey, and the reasons Claude Code loads an
+// instruction file that make it an import.
+const FIRST_TAB = 'project'
+const WORK_TAB = 'wip'
+const UPDATE_EVERY = 60 * 60000
+const IMPORTED = ['include', 'nested_traversal', 'path_glob_match']
+// Claude Code's own folders of the project's skills and agents.
+const SKILLS = '/.claude/skills'
+const AGENTS = '/.claude/agents'
 // The band's button presses on this digit, typed alone in an empty prompt.
 const HOTKEY = '0'
 const SOURCE = { harness: 'claude' }
@@ -121,6 +132,28 @@ const health = createHealth()
 let isReserved = false
 // The folder Claude Code keeps its auto memory in, when the settings set one.
 let memoryFolder = ''
+// The panel's tab, what its lists show opened, and the tip it shows. Work
+// brings WIP up only as it starts, so a tab picked or a panel closed during it
+// stays so until the next piece of work.
+let tab = FIRST_TAB
+const expanded = new Set()
+let tip = 0
+// What the panel reads of the project and the session: bash hey's listing of
+// the context, the plugins, the last update check, the files of the memory
+// folder, the counts of skills and agents, the files Claude Code imported,
+// the model, and when the session started.
+let contextListing = null
+let pluginCount = null
+let update = null
+let memoryFiles = null
+let skillCount = null
+let agentCount = null
+const imports = new Set()
+let model = ''
+let startedAt = 0
+const history = createHistory()
+// The last finished work's results card, for WIP once it's over.
+let lastCard = null
 // The state last kept for the session, as JSON.
 let kept = ''
 // The prompt cache about to expire, and the timer that looks at it again.
@@ -296,6 +329,7 @@ function lineOf(durationMs, usd) {
 // process's facts then start over.
 async function showCard($) {
   const card = cardOf(facts.read(), finish, spent)
+  lastCard = card
   facts.reset()
   spent = { ms: 0, usd: null }
   finish = null
@@ -317,7 +351,7 @@ async function showCard($) {
 
 // What the mod keeps for the session, so a reload finds it as it was.
 async function persist($) {
-  const snapshot = { mode, stages, process: turn.isProcess, isPaneOpen }
+  const snapshot = { mode, stages, process: turn.isProcess, isPaneOpen, tab }
   const json = JSON.stringify(snapshot)
   if (json === kept) return
   try {
@@ -329,20 +363,22 @@ async function persist($) {
 }
 
 // The state the session kept before a reload, each part only when it's one
-// the mod could have written. Gives whether the status panel is wanted open.
+// the mod could have written. Gives whether the status panel was open, or
+// null when nothing was kept.
 async function restore($) {
   let saved
   try {
     saved = (await $.state.get(SNAPSHOT)).value
   } catch {
-    return true
+    return null
   }
-  if (!saved || typeof saved !== 'object') return true
+  if (!saved || typeof saved !== 'object') return null
+  if (TAB_IDS.includes(saved.tab)) tab = saved.tab
   if (MODES.includes(saved.mode) && compiled.rules.length) mode = saved.mode
   const isStages = typeof saved.stages?.current === 'string' && Array.isArray(saved.stages.reached) && saved.stages.reached.every((id) => typeof id === 'string')
   if (isStages) stages = { current: saved.stages.current, reached: [...saved.stages.reached] }
   if (saved.process === true) turn = processStarted(noTurn())
-  return saved.isPaneOpen !== false
+  return saved.isPaneOpen === true
 }
 
 // Whether the organization's managed settings are there: then Claude Code
@@ -357,15 +393,73 @@ async function readReserved($) {
   }
 }
 
-// The auto-memory folder the settings set, from the project's root when
-// inside it; nothing when none is set or the settings can't be read.
+// The auto-memory folder the settings set, a relative one from the
+// project's root; nothing when none is set or the settings can't be read.
 async function readMemoryFolder($) {
   try {
     const folder = await $.settings.read({ key: 'autoMemoryDirectory' })
-    memoryFolder = typeof folder === 'string' ? fromRoot(folder) : ''
+    memoryFolder = typeof folder === 'string' && folder ? (folder.startsWith('/') ? folder : root + '/' + folder) : ''
   } catch {
     memoryFolder = ''
   }
+}
+
+// The names in the folder <path>, hidden ones left out; null when it can't be
+// listed.
+async function namesIn($, path) {
+  try {
+    const entries = await $.fs.list(path)
+    return entries.map((entry) => entry.name).filter((name) => !name.startsWith('.'))
+  } catch {
+    return null
+  }
+}
+
+// What the Project tab counts on disk: the memory folder's files, and the
+// project's skills and agents, in Claude Code's own folders.
+async function readFolders($) {
+  memoryFiles = memoryFolder ? await namesIn($, memoryFolder) : null
+  skillCount = (await namesIn($, root + SKILLS))?.length ?? null
+  agentCount = (await namesIn($, root + AGENTS))?.length ?? null
+}
+
+// bash hey's listing of the project's context, and the plugins it has.
+async function readListing($) {
+  contextListing = (await heyJson($, ['context:list', '--json'])) ?? contextListing
+  const plugins = await heyJson($, ['plugins:list', '--json'])
+  pluginCount = Array.isArray(plugins) ? plugins.length : null
+  if (isPaneOpen) $.ui.invalidate('ui.render')
+}
+
+// Asks bash hey whether a newer dotHey is out, keeping the last answer when
+// it can't tell: an offline session is no failure, so it's no notice.
+async function checkUpdate($) {
+  try {
+    const run = await hey($, ['upgrade:check', '--json'])
+    if (run.exitCode !== 0) return
+    const answer = JSON.parse(run.stdout)
+    if (answer && typeof answer === 'object') update = answer
+  } catch {
+    return
+  }
+  if (isPaneOpen) $.ui.invalidate('ui.render')
+}
+
+// Whether a piece of work is under way: a stage reached, and not done.
+const isUnderWay = (state) => Boolean(state.current) && state.current !== DONE
+
+// Opens the panel on <id>, as the person picked it; WIP when work brings it up.
+async function showTab($, id) {
+  tab = id
+  $.ui.invalidate('ui.render')
+  await persist($)
+}
+
+// A piece of work began: WIP comes up, opening the panel, until the person
+// picks another tab or closes it.
+async function workStarted($) {
+  tab = WORK_TAB
+  if (!isPaneOpen) await toggleStatus($).catch(() => {})
 }
 
 // <path> from the project's root when inside it, as it is otherwise.
@@ -402,16 +496,53 @@ function showRestored($, id, answer) {
   return answer
 }
 
+// Whether Claude Code loaded dotHey's instructions.
+const isLoaded = () => [...instructions].some((file) => file.startsWith(root + '/') && INSTRUCTIONS.test(file.slice(root.length)))
+
 // What the status panel says of the session itself: the cache about to
 // expire, and whether dotHey's instructions were loaded, once Claude Code
 // told of any. The mod is there, as it draws this.
 function noticesAt(now) {
   const notices = [...(expiring ? [{ role: 'warning', icon: '!', text: cacheText(expiring, now) }] : []), ...health.notices(), ...(isReserved ? [{ role: 'warning', icon: '!', text: RESERVED }] : [])]
   if (!instructions.size) return notices
-  const isLoaded = [...instructions].some((file) => file.startsWith(root + '/') && INSTRUCTIONS.test(file.slice(root.length)))
-  return [...notices, isLoaded
+  return [...notices, isLoaded()
     ? { role: 'success', icon: '✓', text: 'Instructions and mod loaded' }
     : { role: 'error', icon: '✗', text: "Instructions not loaded: run bash hey link, then start a new session" }]
+}
+
+// What the panel's tabs show at <now> (lib/tabs.js).
+function viewAt(now) {
+  const display = (paths) => [...paths].map(fromRoot)
+  return {
+    tab,
+    status,
+    notices: noticesAt(now),
+    project: { isLoaded: isLoaded(), imports: display(imports), memory: memoryFiles, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tip, expanded },
+    context: { listing: contextListing, expanded },
+    wip: { stages: compiled.stages, state: stages, isWorking, frame, spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
+    usage: { latest: meter.latest(), now, startedAt, samples: history.samples(), stages: compiled.stages, spent: meter.stages(), total: meter.total(), tokens: meter.tokens(), model },
+  }
+}
+
+// What the panel's buttons do.
+function panelActions($) {
+  const redraw = async () => {
+    $.ui.invalidate('ui.render')
+    await persist($)
+  }
+  return {
+    pick: (id) => showTab($, id),
+    expand: (key) => {
+      if (expanded.has(key)) expanded.delete(key)
+      else expanded.add(key)
+      return redraw()
+    },
+    tip: (step) => {
+      tip += step
+      return redraw()
+    },
+    check: () => checkUpdate($),
+  }
 }
 
 // What bash hey answers to <args>, read once; again when it couldn't be.
@@ -527,7 +658,11 @@ async function publish($, events, { isWaiting = false } = {}) {
   const stage = stageNow()
   if (events.some((event) => event.name.startsWith('hey.records.'))) listed.clear()
   const effects = handle(compiled, events, { stages: compiled.stages, state: stages, steps: compiled.steps, isPanelOpen: isPaneOpen }, reactionTo)
+  // The stage that starts a piece of work opens the panel, so it's no toast
+  const moved = effects.findLast((effect) => effect.type === 'stage')?.state
+  const isStarting = Boolean(moved) && isUnderWay(moved) && (!isUnderWay(before) || !before.reached.every((id) => moved.reached.includes(id)))
   for (const effect of effects) {
+    if (isStarting && effect.type === 'toast') continue
     if (effect.type === 'stage') stages = effect.state
     else if (effect.type === 'toast') {
       if (hasToasts()) await $.ui.toast(effect.text)
@@ -549,6 +684,7 @@ async function publish($, events, { isWaiting = false } = {}) {
     // A stage reached before and not any more: another piece of work began
     if (!before.reached.every((id) => stages.reached.includes(id))) meter.startOver()
   }
+  if (isStarting) await workStarted($)
   $.ui.invalidate('ui.render')
   if (!needsRefresh) return
   const reading = refresh($).catch(() => {})
@@ -648,10 +784,15 @@ export function register(on) {
     conversation = await $.session.id()
     await measure($)
     await readDeclarations($)
-    const isPaneWanted = await restore($)
+    const wasOpen = await restore($)
+    startedAt = await $.clock.now()
     await readReserved($)
     await readMemoryFolder($)
     await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
+    await readListing($)
+    await readFolders($)
+    checkUpdate($)
+    $.clock.every(UPDATE_EVERY, () => checkUpdate($))
     try {
       await $.command.register({ name: 'hey', description: 'Run a dotHey command (bash hey …) without a turn', argumentHint: '<command> [args]', immediate: true })
       await $.command.register({ name: 'hey-status', description: "Show or hide dotHey's status panel", immediate: true })
@@ -659,7 +800,8 @@ export function register(on) {
     } catch {
       // A name already taken: dotHey works without it
     }
-    // The status panel opens with the session, unless it was closed in it
+    // After a reload the panel is as it was; else it opens until dotHey is ready
+    const isPaneWanted = wasOpen ?? (Boolean(status?.status) && status.status !== READY)
     if (isPaneWanted && !isPaneOpen) await toggleStatus($).catch(() => {})
     return next(e)
   })
@@ -667,6 +809,7 @@ export function register(on) {
   // The session's measures, as they change
   on('session.measure', async ($, e, next) => {
     meter.measure(e, stageNow())
+    history.add(e, await $.clock.now())
     await watchCache($)
     if (isPaneOpen) $.ui.invalidate('ui.render')
     return next(e)
@@ -674,7 +817,24 @@ export function register(on) {
 
   on('classic.InstructionsLoaded', async ($, e, next) => {
     instructions.add(e.file_path)
+    if (IMPORTED.includes(e.load_reason)) imports.add(e.file_path)
     if (isPaneOpen) $.ui.invalidate('ui.render')
+    return next(e)
+  })
+
+  // Claude Code watches dotHey's folder, so the Context tab follows its files
+  on('classic.SessionStart', async ($, e, next) => {
+    const answer = (await next(e)) || {}
+    if (!root) root = await $.session.root()
+    if (!contextListing) await readListing($)
+    if (!contextListing?.dir) return answer
+    return { ...answer, watchPaths: [...(answer.watchPaths || []), root + '/' + contextListing.dir] }
+  })
+
+  // A file of dotHey's folder changed: its listing is read again
+  on('classic.FileChanged', async ($, e, next) => {
+    const dir = contextListing?.dir ? root + '/' + contextListing.dir + '/' : ''
+    if (dir && String(e.file_path || '').startsWith(dir)) await readListing($)
     return next(e)
   })
 
@@ -699,6 +859,7 @@ export function register(on) {
 
   // dotHey's session context in the system prompt
   on('prompt.compose', async ($, e, next) => {
+    if (typeof e.model === 'string') model = e.model
     const composed = await next(e)
     if (!context) return composed
     return { ...composed, sections: [...composed.sections, { id: 'dothey:session', text: context, scope: 'session' }] }
@@ -842,10 +1003,7 @@ export function register(on) {
     if (e.viewport?.columns) columns = e.viewport.columns
     if (e.requestId !== PANE) return next(e)
     const now = await $.clock.now()
-    const el = $.ui.resolve(e)
-    const isUnderWay = Boolean(stages.current) && stages.current !== DONE
-    if (!isUnderWay) return overviewPanel(el, status, { loaded: [...instructions].map(fromRoot), memory: memoryFolder, notices: noticesAt(now) })
-    return statusPanel(el, compiled.stages, stages, status, { isWorking, frame, spent: meter.stages(), total: meter.total(), measures: measureLines(meter.latest(), now), notices: noticesAt(now) })
+    return statusTabs($.ui.resolve(e), viewAt(now), panelActions($))
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

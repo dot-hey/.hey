@@ -93,8 +93,8 @@ test('toasts and the line above the prompt turn on each on its own', async ($, o
   let ui = { toasts: false, promptLine: true }
   session(on, { toasts, status: () => withUi(ui) })
   await start($)
-  await $.command.run({ command: 'hey-status', args: '' })
   await emit($, 'hey.work.stage.started stage=coding')
+  await $.command.run({ command: 'hey-status', args: '' })
   expect(toasts).toEqual([])
   expect(await shows($, 'READY', 'AbovePrompt', BAND)).toBe(true)
   ui = { toasts: true, promptLine: false }
