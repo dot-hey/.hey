@@ -118,7 +118,7 @@ function projectTab(el, view, on) {
   if (status?.status && !isReady) heading.push(span(el, 'warning', status.status))
   children.push(line(el, heading))
   const update = project.update
-  if (update?.isNewer && RELEASE.test(update.latest?.version || '')) children.push(line(el, [span(el, 'next', '↑'), span(el, 'text', 'v' + update.latest.version + ' is out: bash hey upgrade')]))
+  if (update?.isNewer && RELEASE.test(update.latest?.version || '')) children.push(span(el, 'title', '(v' + update.latest.version + ' is out: run bash hey upgrade)'))
   const checks = [['setup', isSetUp(status?.setup)], ['context', isReady], ['mod', project.isLoaded]]
   if (status && checks.some(([, isDone]) => !isDone)) children.push(line(el, checks.flatMap(([label, isDone]) => check(el, label, isDone))))
   if (status?.status && !isReady && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
