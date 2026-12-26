@@ -3,11 +3,13 @@
     "timezone": ""
   },
   "guards": {
+    "_description": "Deterministic safety checks on agents' actions.",
     "gitDir": true,
     "remoteExec": true,
     "http": true
   },
   "ui": {
+    "_description": "Optional UI elements in Claude Code's interface.",
     "toasts": false,
     "promptLine": false
   },
@@ -15,17 +17,21 @@
     { "context": "Global", "bindings": { "ctrl+x s": "command:hey-status" } }
   ],
   "metrics": {
+    "_description": "Whether to activate and store raw logs of each session.",
     "log": false,
     "path": ".core/metrics"
   },
   "tests": {
+    "_description": "Commands that run your project's tests. dotHey uses these to spot and show them properly.",
     "commands": []
   },
   "tasks": {
+    "_description": "Where your tasks live: as files in the project, or as issues in a GitHub repo.",
     "service": "file",
     "githubRepo": ""
   },
   "plugins": {
+    "_description": "Limits on plugins: which owners' commands need no prefix, and which files plugins may never link.",
     "unprefixedCommandOwners": [],
     "denyLinkOrigin": [],
     "denyLinkDestination": ["@hey:AGENTS.md", "@hey:RULES.md", "@hey:SECURITY.md", "@hey:USER.md", "AGENTS.md", ".claude/settings.json"]
@@ -37,6 +43,7 @@
     "inactive": {}
   },
   "release": {
+    "_description": "Settings for release:create, which builds a signed release commit and pushes it to the remotes listed here.",
     "signingKey": "",
     "authorName": "",
     "authorEmail": "",

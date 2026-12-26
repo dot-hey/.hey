@@ -17,7 +17,7 @@ import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { MOD_TIPS, tipsOf } from './lib/tips.js'
 import { PANEL } from './lib/theme.js'
 import { chordsFrom } from './lib/keys.js'
-import { namedIn } from './lib/context.js'
+import { groupedByLoad, holds, NO_FILES, sentFiles } from './lib/context.js'
 import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
@@ -37,7 +37,10 @@ const PANE = 'dothey-status'
 const FIRST_TAB = 'project'
 const WORK_TAB = 'wip'
 const UPDATE_EVERY = 60 * 60000
-const IMPORTED = ['include', 'nested_traversal', 'path_glob_match']
+// How Claude Code loads an instruction file during the session, on demand.
+const ON_DEMAND = ['nested_traversal', 'path_glob_match']
+// The attachment that carries an on-demand instruction file to the model.
+const NESTED_MEMORY = 'nested_memory'
 // Claude Code's own folders of the project's skills and agents.
 const SKILLS = '/.claude/skills'
 // dotHey's tips, in its folder.
@@ -136,8 +139,6 @@ const repliesCards = new Map()
 // settings keep the mod's settings hook events from it.
 const health = createHealth()
 let isReserved = false
-// The folder Claude Code keeps its auto memory in, when the settings set one.
-let memoryFolder = ''
 // The panel's tab, what its lists show opened, and the tip it shows. Work
 // brings WIP up only as it starts, so a tab picked or a panel closed during it
 // stays so until the next piece of work.
@@ -146,20 +147,19 @@ const expanded = new Set()
 let tip = 0
 let tips = MOD_TIPS
 // What the panel reads of the project and the session: bash hey's listing of
-// the context, the plugins, the last update check, the files of the memory
-// folder, the counts of skills and agents, the files Claude Code imported,
-// the model, and when the session started.
+// the context, the plugins, the last update check, the counts of skills and
+// agents, the model, and when the session started.
 let contextListing = null
 let pluginCount = null
 let update = null
-let memoryFiles = null
 let skillCount = null
 let agentCount = null
-const imports = new Set()
-// dotHey's session context as it reached Claude, and how: in the system
-// prompt (the mod's own copy) or as the SessionStart hook's attachment; null
-// until it did. The panel lists only what this text names.
-let delivered = null
+// The instruction files Claude Code confirms it sent, by how they were loaded
+// (lib/context.js); and the on-demand ones it reported loading, with the
+// attachments sent in the main conversation, which confirm them.
+let sent = NO_FILES
+const onDemand = new Set()
+const nestedTexts = []
 let model = ''
 let startedAt = 0
 const history = createHistory()
@@ -404,17 +404,6 @@ async function readReserved($) {
   }
 }
 
-// The auto-memory folder the settings set, a relative one from the
-// project's root; nothing when none is set or the settings can't be read.
-async function readMemoryFolder($) {
-  try {
-    const folder = await $.settings.read({ key: 'autoMemoryDirectory' })
-    memoryFolder = typeof folder === 'string' && folder ? (folder.startsWith('/') ? folder : root + '/' + folder) : ''
-  } catch {
-    memoryFolder = ''
-  }
-}
-
 // The names in the folder <path>, hidden ones left out; null when it can't be
 // listed.
 async function namesIn($, path) {
@@ -426,10 +415,9 @@ async function namesIn($, path) {
   }
 }
 
-// What the Project tab counts on disk: the memory folder's files, and the
-// project's skills and agents, in Claude Code's own folders.
+// What the Project tab counts on disk: the project's skills and agents, in
+// Claude Code's own folders.
 async function readFolders($) {
-  memoryFiles = memoryFolder ? await namesIn($, memoryFolder) : null
   skillCount = (await namesIn($, root + SKILLS))?.length ?? null
   agentCount = (await namesIn($, root + AGENTS))?.length ?? null
 }
@@ -468,13 +456,30 @@ async function checkUpdate($) {
   if (isPaneOpen) $.ui.invalidate('ui.render')
 }
 
-// Notes that dotHey's session context reached Claude as <text>, <via> the
-// system prompt or the hook.
-function deliver($, text, via) {
-  if (delivered?.text === text && delivered.via === via) return
-  delivered = { text, via }
+// Forgets every confirmed file: the conversation's context is built anew.
+function forgetContext($) {
+  sent = NO_FILES
+  onDemand.clear()
+  nestedTexts.length = 0
   if (isPaneOpen) $.ui.invalidate('ui.render')
 }
+
+// Takes the files prompt.context's <answer> sends, given <asked>, as the
+// conversation's whole context.
+function confirmContext($, asked, answer) {
+  forgetContext($)
+  sent = groupedByLoad(sentFiles(asked, answer))
+}
+
+// Keeps <text>, an on-demand file's attachment as sent in the main
+// conversation, which confirms the files it holds.
+function confirmOnDemand($, text) {
+  nestedTexts.push(text)
+  if (isPaneOpen) $.ui.invalidate('ui.render')
+}
+
+// The on-demand files both reported loaded and held by a sent attachment.
+const onDemandSent = () => [...onDemand].filter((path) => nestedTexts.some((text) => holds(text, path)))
 
 // Whether a piece of work is under way: a stage reached, and not done.
 const isUnderWay = (state) => Boolean(state.current) && state.current !== DONE
@@ -542,12 +547,13 @@ function noticesAt(now) {
 // What the panel's tabs show at <now>, <columns> wide inside (lib/tabs.js).
 function viewAt(now, columns) {
   const display = (paths) => [...paths].map(fromRoot)
+  const files = (group) => group.map((file) => ({ path: fromRoot(file.path), ...(file.parent ? { parent: fromRoot(file.parent) } : {}) }))
   return {
     tab,
     columns,
     status,
     notices: noticesAt(now),
-    project: { isLoaded: isLoaded(), delivered: delivered && { via: delivered.via, ...namedIn(delivered.text) }, loaded: display([...instructions].filter((file) => !imports.has(file))), imports: display(imports), memory: memoryFiles, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tips, tip, expanded },
+    project: { isLoaded: isLoaded(), files: { start: files(sent.start), imports: files(sent.imports), memory: files(sent.memory), demand: display(onDemandSent()) }, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tips, tip, expanded },
     context: { listing: contextListing, expanded },
     wip: { stages: compiled.stages, state: stages, isWorking, frame, spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
     usage: { latest: meter.latest(), now, startedAt, samples: history.samples(), stages: compiled.stages, spent: meter.stages(), total: meter.total(), tokens: meter.tokens(), model },
@@ -817,7 +823,6 @@ export function register(on) {
     const wasOpen = await restore($)
     startedAt = await $.clock.now()
     await readReserved($)
-    await readMemoryFolder($)
     await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
     await readListing($)
     await readFolders($)
@@ -848,7 +853,7 @@ export function register(on) {
 
   on('classic.InstructionsLoaded', async ($, e, next) => {
     instructions.add(e.file_path)
-    if (IMPORTED.includes(e.load_reason)) imports.add(e.file_path)
+    if (ON_DEMAND.includes(e.load_reason) && typeof e.file_path === 'string') onDemand.add(e.file_path)
     if (isPaneOpen) $.ui.invalidate('ui.render')
     return next(e)
   })
@@ -893,7 +898,6 @@ export function register(on) {
     if (typeof e.model === 'string') model = e.model
     const composed = await next(e)
     if (!context) return composed
-    deliver($, context, 'system prompt')
     return { ...composed, sections: [...composed.sections, { id: 'dothey:session', text: context, scope: 'session' }] }
   })
 
@@ -926,18 +930,28 @@ export function register(on) {
   // A compacted conversation is rebuilt, so its next message says the status
   on('session.compact', async ($, e, next) => {
     const compacted = await next(e)
-    if (!e.agentId) told.delete(await $.session.id())
+    if (e.agentId) return compacted
+    told.delete(await $.session.id())
+    forgetContext($)
     return compacted
+  })
+
+  // The instruction files the conversation's context sends, as Claude Code
+  // confirms them: only these are listed as in the context
+  on('prompt.context', async ($, e, next) => {
+    const answer = await next(e)
+    confirmContext($, e, answer)
+    return answer
   })
 
   // The SessionStart hook's copy, dropped while the system prompt has one
   // (Claude Code frames it as "SessionStart hook additional context: …")
   on('prompt.attachment', async ($, e, next) => {
     const attached = await next(e)
+    if (e.type === NESTED_MEMORY && !e.agentId && typeof attached?.text === 'string') confirmOnDemand($, attached.text)
     const fromHook = e.origin?.kind === 'hook' && e.origin?.event === 'SessionStart'
     const isDotHey = fromHook && typeof attached.text === 'string' && attached.text.includes(SESSION_HEADER)
     if (context && isDotHey) return { text: null }
-    if (isDotHey) deliver($, attached.text, 'hook')
     return attached
   })
 

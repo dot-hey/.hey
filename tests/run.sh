@@ -3,7 +3,7 @@
 # Runs the tests with bashunit (lib/bashunit), whose options it takes as they
 # are:
 #
-#   bash tests/run.sh                        every suite
+#   bash tests/run.sh --run-full-test-suite  every suite
 #   bash tests/run.sh --suite unit           one suite (see .bashunitrc)
 #   bash tests/run.sh tests/unit/fs.test.sh  one file
 #   bash tests/run.sh --filter <name>        the tests whose name matches
@@ -14,6 +14,24 @@
 
 set -uo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.." || exit 1
+
+# The whole suite takes minutes: it runs only when asked for by name, never as
+# what a bare call falls back to, and never mixed with a narrower selection.
+FULL_SUITE_OPTION="--run-full-test-suite"
+USAGE_STATUS=2
+
+if [ "$#" -eq 0 ]; then
+  echo "Please name the tests to run (a file, --filter, --tag, --suite), or $FULL_SUITE_OPTION for every suite." >&2
+  exit "$USAGE_STATUS"
+fi
+for argument in "$@"; do
+  [ "$argument" = "$FULL_SUITE_OPTION" ] || continue
+  if [ "$#" -ne 1 ]; then
+    echo "$FULL_SUITE_OPTION runs every suite, so it takes no other option." >&2
+    exit "$USAGE_STATUS"
+  fi
+  set --
+done
 
 # Agents, CI, and colors change dotHey's output: a test asks for them itself.
 unset AI_AGENT CLAUDECODE CI HEY_NO_INPUT HEY_INTERNAL_CALL FORCE_COLOR CLICOLOR_FORCE CDPATH

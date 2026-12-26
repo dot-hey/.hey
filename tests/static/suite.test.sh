@@ -111,3 +111,27 @@ test_the_home_and_the_cache_are_never_the_persons() {
     assert_contains "$TESTS_RUN_DIR/" "$folder/"
   done
 }
+
+# --- The whole suite runs only when asked for by name.
+
+# tests/run.sh with <arguments>, from the repository, with nobody at a terminal.
+run_suite_with() {
+  STATUS=0
+  ERRORS=""
+  OUTPUT=$(cd "$REPOSITORY_DIR" && bash tests/run.sh "$@" 2>&1 < /dev/null) || STATUS=$?
+}
+
+test_the_runner_refuses_to_run_without_arguments() {
+  run_suite_with
+  assert_status 2
+}
+
+test_the_full_suite_option_takes_no_other_option() {
+  local option
+  for option in "--filter" "--suite"; do
+    run_suite_with --run-full-test-suite "$option" static
+    assert_status 2
+    run_suite_with "$option" static --run-full-test-suite
+    assert_status 2
+  done
+}

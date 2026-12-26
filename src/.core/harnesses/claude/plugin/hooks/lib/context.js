@@ -1,27 +1,56 @@
-// What dotHey's session context, as it actually reached Claude, names: read
-// from its text alone, never from the files on disk. Its sections are
-// SESSION.md's, matched by how their headings start. Pure: text in, lists out.
+// The instruction files Claude Code confirms it sent to the model: read from
+// its own reports alone (prompt.context's answer, the attachments it sends),
+// never from the disk or from the names a text gives. Pure: reports in, lists
+// out.
 
-const RULES = "## The project's rules"
-const INDEX = '## Context files'
-const PREFERENCES = "## The user's preferences"
-// An index line of the context: "- <path>: <description>", or the path alone.
-const ENTRY = /^- (\S+\.md)(?::|$)/
+const CLAUDE_MD = 'claudeMd'
+const MEMORY_KIND = 'memory'
+// What may follow a path where an attachment frames it ("Contents of <path>:").
+const PATH_END = '(?=[\\s:)]|$)'
 
-// The files the context's <text> names, by section: { rules, index }, each a
-// list of paths as it gives them, and whether the user's preferences came in
-// it, in full. Empty lists for a text that holds none.
-export function namedIn(text) {
-  const named = { rules: [], index: [], hasPreferences: false }
-  let section = null
-  for (const row of String(text || '').split('\n')) {
-    if (row.startsWith('## ')) {
-      section = row.startsWith(RULES) ? 'rules' : row.startsWith(INDEX) ? 'index' : null
-      if (row.startsWith(PREFERENCES)) named.hasPreferences = true
+const textOf = (blocks, name) => (Array.isArray(blocks) ? blocks.find((block) => block?.name === name)?.text : undefined)
+
+// The instruction files sent with a conversation's context: <answer> is what
+// prompt.context resolved to, <asked> what it was given. The answer's own list
+// when it has one; the given list while the claudeMd text is the one built on
+// it; none when that block isn't sent, is empty, or was rewritten, as the
+// files behind it are then unknown.
+export function sentFiles(asked, answer) {
+  const text = textOf(answer?.blocks, CLAUDE_MD)
+  if (typeof text !== 'string' || !text) return []
+  if (Array.isArray(answer.instructionFiles)) return answer.instructionFiles
+  if (text !== textOf(asked?.blocks, CLAUDE_MD)) return []
+  return Array.isArray(asked?.instructionFiles) ? asked.instructionFiles : []
+}
+
+// The groups before any file is confirmed.
+export const NO_FILES = Object.freeze({ start: [], imports: [], memory: [] })
+
+// The groups of the files sent, by how they were loaded, each a list of
+// { path, parent? }: memory, imports (an @ import, with the file it came
+// from), and the rest, at the session's start.
+export function groupedByLoad(files) {
+  const groups = { start: [], imports: [], memory: [] }
+  for (const file of files) {
+    if (typeof file?.path !== 'string' || !file.path) continue
+    if (file.kind === MEMORY_KIND) {
+      groups.memory.push({ path: file.path })
       continue
     }
-    const path = section ? ENTRY.exec(row.trim())?.[1] : null
-    if (path) named[section].push(path)
+    if (typeof file.parent === 'string' && file.parent) {
+      groups.imports.push({ path: file.path, parent: file.parent })
+      continue
+    }
+    groups.start.push({ path: file.path })
   }
-  return named
+  return groups
+}
+
+const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Whether an attachment's <text>, as sent, holds the file at <path>: the whole
+// path, never one that merely ends or starts with it.
+export function holds(text, path) {
+  if (typeof text !== 'string' || typeof path !== 'string' || !path) return false
+  return new RegExp('(^|\\s)' + escaped(path) + PATH_END).test(text)
 }

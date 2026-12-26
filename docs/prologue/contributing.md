@@ -21,10 +21,10 @@ bash tests/run.sh tests/unit/json.test.sh      # one test file
 bash tests/run.sh --filter help                # the tests whose name contains "help"
 bash tests/run.sh --tag f004                   # the tests of one feature
 bash tests/run.sh --suite unit                 # one suite
-bash tests/run.sh                              # all tests, with shellcheck
+bash tests/run.sh --run-full-test-suite        # all tests, with shellcheck
 ```
 
-`tests/run.sh` accepts every bashunit option. Always use it instead of calling bashunit directly, which would load the project's `.env` into the tests. Tests that change a project work on a temporary copy: they can't change your repository with Git, and their Git can't access the network.
+`tests/run.sh` accepts every bashunit option. With no arguments it runs nothing: the complete suite takes `--run-full-test-suite`, alone. Always use it instead of calling bashunit directly, which would load the project's `.env` into the tests. Tests that change a project work on a temporary copy: they can't change your repository with Git, and their Git can't access the network.
 
 | Suite | What it tests |
 |---|---|

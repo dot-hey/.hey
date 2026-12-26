@@ -1,14 +1,27 @@
 // Project: dotHey and the project at a glance (f011).
 import { expect, test } from 'claude-code/testing'
 import { COMPOSE, session, start } from '../session.ts'
-import { DIRS, LISTING, MEMORY, NEWER, PLUGINS, READY, SAME, SETTING_UP, answering, loaded, onTab, shown } from './panel.ts'
+import { DIRS, LISTING, NEWER, PLUGINS, READY, SAME, SETTING_UP, answering, answeringContext, contextOf, instructionFile, loaded, nestedMemory, onTab, shown } from './panel.ts'
 
 const HOUR = 60 * 60000
-// A session context as hooks:run gives it, naming one rule and one context file.
-const SENT_RULES = ['.hey/RULES.md']
-const SENT_INDEX = ['.hey/DESIGN.md']
-const SENT = ['# dotHey session context', "## The project's rules: read before your first change", '- ' + SENT_RULES[0] + ': Hard rules.', "## The user's preferences", '- Be brief.', '## Context files: read on demand', '- ' + SENT_INDEX[0] + ': The design.'].join('\n')
+// The Context group's lists, by how their files were loaded.
+const GROUPS = ['start', 'imports', 'memory', 'demand']
 const escaped = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+const fromRoot = (path: string) => path.slice('/work/'.length)
+
+// The count on <group>'s toggle; undefined when the group isn't shown.
+async function countOf(pane, group) {
+  const label = (await pane.find({ key: 'expand:' + group }))?.props.label
+  return label === undefined ? undefined : Number(String(label).match(/(\d+) files?/)?.[1])
+}
+
+// The count on <group>'s toggle of a Project tab opened for it.
+async function countIn($, group) {
+  const pane = await onTab($, 'project')
+  const count = await countOf(pane, group)
+  await pane.unmount()
+  return count
+}
 
 // Golden
 
@@ -39,63 +52,89 @@ test("dotHey's tips come from its TIPS.md, under their own header", async ($, on
   expect(await shown(pane, /─ Tips/)).toBe(true)
 })
 
-test('the session context is listed only once it reached Claude, with the files it names', async ($, on) => {
-  session(on, { status: () => READY, answers: answering(), context: SENT })
-  on('prompt.compose', () => ({ sections: [] }))
+test('the files Claude Code sent are listed by how they were loaded, imports with their origin', async ($, on) => {
+  const atStart = [instructionFile('CLAUDE.md'), instructionFile('.hey/RULES.md')]
+  const imported = [instructionFile('AGENTS.md', 'project', 'CLAUDE.md')]
+  const memory = [instructionFile('.hey/AI/Claude/Memory/MEMORY.md', 'memory')]
+  session(on, { status: () => READY, answers: answering() })
+  answeringContext(on)
   await start($)
-  const before = await onTab($, 'project')
-  expect(await shown(before, /not sent yet/)).toBe(true)
-  expect(await before.find({ key: 'expand:rules' })).toBeUndefined()
-  await before.unmount()
-  await $.prompt.compose({ ...COMPOSE, sections: [] })
+  await $.prompt.context(contextOf([...atStart, ...imported, ...memory]))
   const pane = await onTab($, 'project')
-  expect(await shown(pane, /in the system prompt/)).toBe(true)
-  await pane.press({ key: 'expand:rules' })
-  await pane.press({ key: 'expand:index' })
-  for (const file of [...SENT_RULES, ...SENT_INDEX]) expect(await shown(pane, file)).toBe(true)
-  expect(await shown(pane, /preferences, in full/)).toBe(true)
+  expect({ start: await countOf(pane, 'start'), imports: await countOf(pane, 'imports'), memory: await countOf(pane, 'memory') }).toEqual({ start: atStart.length, imports: imported.length, memory: memory.length })
+  for (const group of ['start', 'imports', 'memory']) await pane.press({ key: 'expand:' + group })
+  for (const file of [...atStart, ...memory]) expect(await shown(pane, escaped(fromRoot(file.path)))).toBe(true)
+  for (const file of imported) expect(await shown(pane, escaped(fromRoot(file.path) + ' ← ' + fromRoot(file.parent)))).toBe(true)
 })
 
-test("the session context that came as the SessionStart hook's attachment is listed as such", async ($, on) => {
-  session(on, { status: () => READY, answers: answering(), failOn: ['hooks:run'] })
+test('an on-demand file is listed once Claude Code loaded it and its attachment was sent, in either order', async ($, on) => {
+  const [first, second] = ['src/CLAUDE.md', 'docs/CLAUDE.md']
+  session(on, { status: () => READY, answers: answering() })
   on('prompt.attachment', ($, e) => ({ text: e.text }))
   await start($)
-  await $.prompt.attachment({ text: SENT, origin: { kind: 'hook', event: 'SessionStart' } })
+  await loaded($, '/work/' + first, 'nested_traversal')
+  expect(await countIn($, 'demand')).toBeUndefined()
+  await $.prompt.attachment(nestedMemory(first))
+  await $.prompt.attachment(nestedMemory(second))
+  await loaded($, '/work/' + second, 'path_glob_match')
   const pane = await onTab($, 'project')
-  expect(await shown(pane, /from the SessionStart hook/)).toBe(true)
-  await pane.press({ key: 'expand:rules' })
-  expect(await shown(pane, SENT_RULES[0])).toBe(true)
+  await pane.press({ key: 'expand:demand' })
+  for (const path of [first, second]) expect(await shown(pane, escaped(path))).toBe(true)
 })
 
-test('files on disk that the session context does not name are not listed', async ($, on) => {
-  session(on, { status: () => READY, answers: answering(), context: SENT })
+// Edge
+
+test('nothing is listed, and no message shows, before Claude Code sends the context', async ($, on) => {
+  session(on, { status: () => READY, answers: answering(), settings: () => ({ autoMemoryDirectory: '/work/.hey/AI/Claude/Memory' }), dirs: { '/work/.hey/AI/Claude/Memory': [{ name: 'MEMORY.md', kind: 'file' }] } })
   on('prompt.compose', () => ({ sections: [] }))
   await start($)
   await $.prompt.compose({ ...COMPOSE, sections: [] })
-  const pane = await onTab($, 'project')
-  await pane.press({ key: 'expand:rules' })
-  expect(await shown(pane, '.hey/SECURITY.md')).toBe(false)
-})
-
-test('the files Claude Code imported are counted apart from those it loaded at the start', async ($, on) => {
-  session(on, { status: () => READY, answers: answering() })
-  await start($)
   await loaded($, '/work/CLAUDE.md')
   await loaded($, '/work/AGENTS.md', 'include')
-  await loaded($, '/work/src/CLAUDE.md', 'nested_traversal')
   const pane = await onTab($, 'project')
-  await pane.press({ key: 'expand:imports' })
-  expect(await shown(pane, 'AGENTS.md')).toBe(true)
-  expect(await shown(pane, 'src/CLAUDE.md')).toBe(true)
-  expect(await shown(pane, /^CLAUDE\.md$/)).toBe(false)
+  for (const group of GROUPS) expect(await pane.find({ key: 'expand:' + group })).toBeUndefined()
+  expect(await shown(pane, /session context|preferences/)).toBe(false)
 })
 
-test("the memory folder's files open in place from their count", async ($, on) => {
-  session(on, { status: () => READY, answers: answering(), settings: () => MEMORY, dirs: DIRS })
+test('instruction files a hook rewrote are not listed', async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  answeringContext(on, (e) => ({ blocks: e.blocks.map((block) => (block.name === 'claudeMd' ? { ...block, text: 'Rewritten.' } : block)) }))
   await start($)
-  const pane = await onTab($, 'project')
-  await pane.press({ key: 'expand:memory' })
-  for (const entry of DIRS['/work/.hey/AI/Claude/Memory']) expect(await shown(pane, escaped(entry.name))).toBe(true)
+  await $.prompt.context(contextOf([instructionFile('CLAUDE.md')]))
+  expect(await countIn($, 'start')).toBeUndefined()
+})
+
+test('instruction files whose block a hook dropped are not listed', async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  answeringContext(on, (e) => ({ blocks: e.blocks.filter((block) => block.name !== 'claudeMd'), instructionFiles: e.instructionFiles }))
+  await start($)
+  await $.prompt.context(contextOf([instructionFile('CLAUDE.md')]))
+  expect(await countIn($, 'start')).toBeUndefined()
+})
+
+test('an on-demand file is not listed when its attachment was not sent, or went to a subagent', async ($, on) => {
+  const [dropped, elsewhere] = ['src/CLAUDE.md', 'lib/CLAUDE.md']
+  session(on, { status: () => READY, answers: answering() })
+  on('prompt.attachment', ($, e) => ({ text: e.text.includes(dropped) ? null : e.text }))
+  await start($)
+  for (const path of [dropped, elsewhere]) await loaded($, '/work/' + path, 'nested_traversal')
+  await $.prompt.attachment(nestedMemory(dropped))
+  await $.prompt.attachment(nestedMemory(elsewhere, { agentId: 'sub' }))
+  expect(await countIn($, 'demand')).toBeUndefined()
+})
+
+test("a compaction of the main conversation starts the lists over", async ($, on) => {
+  const nested = 'src/CLAUDE.md'
+  session(on, { status: () => READY, answers: answering() })
+  on('prompt.attachment', ($, e) => ({ text: e.text }))
+  answeringContext(on)
+  await start($)
+  await $.prompt.context(contextOf([instructionFile('CLAUDE.md')]))
+  expect(await countIn($, 'start')).toBe(1)
+  await loaded($, '/work/' + nested, 'nested_traversal')
+  await $.prompt.attachment(nestedMemory(nested))
+  await $.session.compact({ trigger: 'manual', messages: [{ role: 'user', text: 'hi', toolUses: [] }] })
+  for (const group of GROUPS) expect(await countIn($, group)).toBeUndefined()
 })
 
 test("the project's records, skills, agents and plugins are counted", async ($, on) => {

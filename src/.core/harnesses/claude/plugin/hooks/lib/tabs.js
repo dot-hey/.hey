@@ -32,8 +32,10 @@ const METER_LABEL_WIDTH = 13
 const LINE_WIDTH = 30
 // A record's status drawn as a mark: done ones checked, planned ones waiting.
 const MARKS = { built: ICONS.done, accepted: ICONS.done, planned: '⏱' }
-// How the session context reached Claude, in words.
-const VIA = { 'system prompt': 'in the system prompt', hook: 'from the SessionStart hook' }
+// The Context group's lists, in order, by how their files were loaded.
+const LOADED_BY = [['start', 'session start'], ['imports', 'imports'], ['memory', 'memory'], ['demand', 'on demand']]
+// Between an imported file and the file whose @ import brought it.
+const IMPORTED_FROM = ' ← '
 const RELEASE = /^\d+\.\d+\.\d+$/
 const SETUP_ITEM = 'context'
 // The marks of a list that opens in place, closed and open.
@@ -117,21 +119,17 @@ function fileList(el, id, label, files, project, on) {
   return rows
 }
 
-// What is in the agent's context, as it came, never as the disk has it:
-// whether dotHey's session context reached Claude and how, the files it
-// names, the instruction files Claude Code loaded and imported, and the
-// memory folder's files.
+// A file of the Context group as one line: an import with its origin.
+const fileLine = (file) => (typeof file === 'string' ? file : file.parent ? file.path + IMPORTED_FROM + file.parent : file.path)
+
+// The files Claude Code confirms it sent to the model, by how they were
+// loaded; a group with none is left out, and nothing stands in for them.
 function contextRows(el, project, on) {
-  const delivered = project.delivered
-  const rows = [line(el, delivered
-    ? [span(el, 'success', ICONS.done), span(el, 'text', 'session context, ' + (VIA[delivered.via] || delivered.via))]
-    : [span(el, 'warning', ICONS.pending), span(el, 'text', 'session context not sent yet')])]
-  if (delivered?.rules.length) rows.push(...fileList(el, 'rules', 'rules', delivered.rules, project, on))
-  if (delivered?.index.length) rows.push(...fileList(el, 'index', 'index', delivered.index, project, on))
-  if (delivered?.hasPreferences) rows.push(span(el, 'text', 'preferences, in full'))
-  if (project.loaded.length) rows.push(...fileList(el, 'loaded', 'loaded', project.loaded, project, on))
-  if (project.imports.length) rows.push(...fileList(el, 'imports', 'imports', project.imports, project, on))
-  if (project.memory?.length) rows.push(...fileList(el, 'memory', 'memory folder', project.memory, project, on))
+  const rows = []
+  for (const [id, label] of LOADED_BY) {
+    const files = project.files?.[id] || []
+    if (files.length) rows.push(...fileList(el, id, label, files.map(fileLine), project, on))
+  }
   return rows
 }
 
@@ -154,7 +152,8 @@ function projectTab(el, view, on) {
   if (status && checks.some(([, isDone]) => !isDone)) children.push(line(el, checks.flatMap(([label, isDone]) => check(el, label, isDone))))
   if (status?.status && !isReady && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
 
-  children.push(section(el, 'Context', contextRows(el, project, on)))
+  const contextList = contextRows(el, project, on)
+  if (contextList.length) children.push(section(el, 'Context', contextList))
 
   const counts = Object.entries({ ...(project.counts || {}), skills: project.skills, agents: project.agents, plugins: project.plugins }).filter(([, count]) => typeof count === 'number')
   if (counts.length) children.push(section(el, 'Project', [el.Box({ flexDirection: 'row', flexWrap: 'wrap', columnGap: 2, children: counts.map(([kind, count]) => el.Box({ key: 'count:' + kind, children: [span(el, 'text', count + ' ' + kind)] })) })]))

@@ -30,9 +30,7 @@ export const answering = (more = {}) => ({ 'context:list --json': LISTING, 'plug
 export const DIRS = {
   '/work/.claude/skills': [{ name: 'hey-tools', kind: 'dir' }, { name: 'hey-learn', kind: 'dir' }, { name: 'hey-xray', kind: 'dir' }],
   '/work/.claude/agents': [{ name: 'reviewer.md', kind: 'file' }],
-  '/work/.hey/AI/Claude/Memory': [{ name: 'MEMORY.md', kind: 'file' }, { name: 'be-brief.md', kind: 'file' }],
 }
-export const MEMORY = { autoMemoryDirectory: '/work/.hey/AI/Claude/Memory' }
 
 export const panel = ($) => $.ui.mount(site('Pane', PANE, PANE_ID))
 export const shown = async (pane, text) => (await pane.find({ type: 'Text', text })) !== undefined
@@ -53,3 +51,18 @@ export async function tabShows($, tab, text) {
 }
 
 export const loaded = ($, file_path, load_reason = 'session_start') => $.classic.InstructionsLoaded({ file_path, memory_type: 'Project', load_reason })
+
+// An instruction file as prompt.context gives it: <path> from the project's
+// root, of <kind>, brought by <parent>'s @ import when one is given.
+export const instructionFile = (path: string, kind = 'project', parent?: string) => ({ path: '/work/' + path, kind, content: 'Text of ' + path, ...(parent ? { parent: '/work/' + parent } : {}) })
+
+// The context Claude Code builds for a conversation, its claudeMd block made
+// of <files>, as their text.
+export const contextOf = (files) => ({ blocks: [{ name: 'claudeMd', text: files.map((file) => file.content).join('\n') }, { name: 'currentDate', text: 'Today.' }], instructionFiles: files })
+
+// An on-demand instruction file's attachment, as Claude Code frames <path>.
+export const nestedMemory = (path: string, more = {}) => ({ type: 'nested_memory', text: 'Contents of /work/' + path + ':\n\nText of ' + path, origin: { kind: 'engine' }, ...more })
+
+// Claude Code's answer to prompt.context: by default the blocks as built, the
+// files behind them left as they came.
+export const answeringContext = (on, answer = (e) => ({ blocks: e.blocks })) => on('prompt.context', ($, e) => answer(e))
