@@ -38,7 +38,6 @@ const LOADED_BY = [['start', 'session start'], ['imports', 'imports'], ['memory'
 // Between an imported file and the file whose @ import brought it.
 const IMPORTED_FROM = ' ← '
 const RELEASE = /^\d+\.\d+\.\d+$/
-const SETUP_ITEM = 'context'
 // The marks of a list that opens in place, closed and open.
 const CLOSED = '▾'
 const OPEN = '▴'
@@ -107,10 +106,6 @@ function toggle(el, key, label, expand) {
 // One line of a record: plain text, clipped.
 const recordText = (text) => clip(plainText(text), ROW_WIDTH)
 
-// Whether setup is done: a harness linked, and nothing left but the context.
-const isSetUp = (setup) => Boolean(setup?.harnesses?.length) && (setup.pending || []).every((item) => item === SETUP_ITEM)
-
-const check = (el, label, isDone) => [span(el, 'text', label), span(el, isDone ? 'success' : 'warning', isDone ? ICONS.done : ICONS.pending)]
 
 // A count of <files>, under <label>, that opens its list in place (<id>).
 function fileList(el, id, label, files, project, on) {
@@ -143,23 +138,29 @@ function dotheyTab(el, view, on) {
   const heading = [span(el, 'brand', 'dotHey')]
   if (status?.version) heading.push(span(el, 'muted', 'v' + status.version))
   heading.push(small(el, 'update:check', '↺', on.check, { isFilled: true }))
-  // READY says nothing: only what's missing shows
-  if (status?.status && !isReady) heading.push(span(el, 'warning', status.status))
   // A newer dotHey is said right under the version, with no gap
   const update = project.update
   const isNewer = update?.isNewer && RELEASE.test(update.latest?.version || '')
   const newer = isNewer ? span(el, 'title', '(v' + update.latest.version + ' is out: run bash hey upgrade)') : null
-  children.push(el.Box({ flexDirection: 'column', children: [line(el, heading), newer].filter(Boolean) }))
+  // READY says nothing; otherwise what's missing, in words, and what to do,
+  // right under the version, never the code itself
+  const missing = status?.status && !isReady ? missingLines(el, status) : []
+  children.push(el.Box({ flexDirection: 'column', children: [line(el, heading), newer, ...missing].filter(Boolean) }))
   children.push(tipsSection(el, project, on))
-  const checks = [['setup', isSetUp(status?.setup)], ['context', isReady], ['mod', project.isLoaded]]
-  if (status && checks.some(([, isDone]) => !isDone)) children.push(line(el, checks.flatMap(([label, isDone]) => check(el, label, isDone))))
-  if (status?.status && !isReady && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
 
   children.push(section(el, 'Context window', contextRows(el, project, on)))
   const plugins = list(project.plugins).map((plugin) => String(plugin?.name || '')).filter(Boolean).sort(byText)
   children.push(recordGroup(el, 'Plugins', 'more:plugins', plugins, project.expanded, on.expand))
   children.push(section(el, 'Usage', usageRows(el, view.usage)))
   return children
+}
+
+// What's missing, as the status's meaning, and the step that ends it.
+function missingLines(el, status) {
+  const rows = []
+  if (status.meaning) rows.push(line(el, [span(el, 'warning', ICONS.pending), span(el, 'text', plainText(status.meaning))]))
+  if (status.next) rows.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', plainText(status.next))]))
+  return rows
 }
 
 // Tips: one numbered tip, with ‹ and › to move through them; none without tips.

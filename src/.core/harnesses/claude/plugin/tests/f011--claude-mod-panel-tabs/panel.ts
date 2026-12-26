@@ -7,7 +7,7 @@ export const PANE_ID = 'dothey-status'
 export const TABS = ['task', 'project', 'dothey']
 
 export const READY = { ...STATUS, version: '0.1.11', next: 'Work as usual.', setup: { harnesses: ['claude'], pending: [] } }
-export const SETTING_UP = { ...READY, status: 'HEY-CONTEXT', next: 'Run the hey-context skill.', setup: { harnesses: ['claude'], pending: ['context'] } }
+export const SETTING_UP = { ...READY, status: 'HEY-CONTEXT', meaning: "The project's context isn't ready yet.", next: 'Run the hey-context skill.', setup: { harnesses: ['claude'], pending: ['context'] } }
 
 const feature = (n: number) => ({ id: 'f00' + n, name: 'feature-' + n, path: '.hey/Features/f00' + n + '--feature-' + n + '.md', stage: n === 5 ? 'planned' : 'built' })
 export const LISTING = {

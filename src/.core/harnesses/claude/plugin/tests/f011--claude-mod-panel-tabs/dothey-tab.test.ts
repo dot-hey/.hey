@@ -36,12 +36,24 @@ test('dotHey shows the version and its update button, and nothing more while dot
   for (const text of [new RegExp('^' + READY.status + '$'), /^setup$/, /^mod$/]) expect(await shown(pane, text)).toBe(false)
 })
 
-test('while something is missing, dotHey shows the status and every check', async ($, on) => {
+test("while something is missing, dotHey says what in words and what to do, never the code", async ($, on) => {
   session(on, { status: () => SETTING_UP, answers: answering() })
   await start($)
   await loaded($, '/work/AGENTS.md')
   const pane = await onTab($, 'dothey')
-  for (const text of [SETTING_UP.status, 'setup', 'context', 'mod', SETTING_UP.next]) expect(await shown(pane, text)).toBe(true)
+  for (const text of [SETTING_UP.meaning, SETTING_UP.next]) expect(await shown(pane, new RegExp(escaped(text).source))).toBe(true)
+  for (const text of [new RegExp(SETTING_UP.status), /^setup$/, /^context$/, /^mod$/]) expect(await shown(pane, text)).toBe(false)
+})
+
+test('what is missing sits right under the version and the newer one, before the tips', async ($, on) => {
+  session(on, { status: () => SETTING_UP, answers: answering({ 'upgrade:check --json': NEWER }) })
+  await start($)
+  const pane = await onTab($, 'dothey')
+  const texts = (await pane.findAll({ type: 'Text' })).map((node) => String(node.text))
+  const at = (pattern) => texts.findIndex((text) => pattern.test(text))
+  const order = [at(escaped(SETTING_UP.version)), at(/bash hey upgrade/), at(escaped(SETTING_UP.meaning)), at(escaped(SETTING_UP.next)), at(/^─ Tips/)]
+  expect(order.every((index) => index >= 0)).toBe(true)
+  expect([...order].sort((a, b) => a - b)).toEqual(order)
 })
 
 // The tip's place and the count of tips, as "<n>/<count>" reads.

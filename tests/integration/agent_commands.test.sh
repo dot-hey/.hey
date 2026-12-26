@@ -121,9 +121,13 @@ test_the_status_asks_for_the_project_once_the_context_is_ready() {
   assert_succeeded
   next=$(json .next "$OUTPUT")
   edit_settings '.state.setup = {harnesses: ["claude"], pending: []} | .state.isReady = true'
+  hey codes:explain HEY-PROJECT --json
+  local meaning
+  meaning=$(json .meaning "$OUTPUT")
   hey status:show --json
   assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
   assert_same "$next" "$(json .next "$OUTPUT")"
+  assert_same "$meaning" "$(json .meaning "$OUTPUT")"
   edit_settings '.project = {name: "Acme", description: "A shop for things."}'
   hey status:show --json
   assert_same READY "$(json .status "$OUTPUT")"
