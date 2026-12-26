@@ -14,7 +14,7 @@ import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
 import { READY, currentStep, indicator, nothing, reply, reportCard, stepList } from './lib/components.js'
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
-import { MOD_TIPS, tipsOf } from './lib/tips.js'
+import { firstTip, MOD_TIPS, tipsOf } from './lib/tips.js'
 import { PANEL } from './lib/theme.js'
 import { chordsFrom } from './lib/keys.js'
 import { groupedByLoad, holds, NO_FILES, sentFiles } from './lib/context.js'
@@ -34,10 +34,11 @@ const PANE = 'dothey-status'
 // The panel's tabs (f011): the one it opens on, the one work brings up, how
 // often it asks for a newer dotHey, and the reasons Claude Code loads an
 // instruction file that make it an import.
-const FIRST_TAB = 'status'
+const FIRST_TAB = 'dothey'
 const WORK_TAB = 'task'
-// The tabs a session saved before the panel had five, and what replaced them.
-const RENAMED_TABS = { project: 'status', usage: 'status', wip: 'task' }
+// The tabs a session saved before the panel had these three, and what
+// replaced them.
+const RENAMED_TABS = { wip: 'task', instructions: 'project', context: 'project', work: 'project', usage: 'dothey', status: 'dothey' }
 const UPDATE_EVERY = 60 * 60000
 // How Claude Code loads an instruction file during the session, on demand.
 const ON_DEMAND = ['nested_traversal', 'path_glob_match']
@@ -803,6 +804,8 @@ export function register(on) {
     await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
     await readListing($)
     await readTips($)
+    // Each session starts at a tip of its own
+    tip = firstTip(conversation, tips.length)
     checkUpdate($)
     $.clock.every(UPDATE_EVERY, () => checkUpdate($))
     try {
@@ -834,7 +837,7 @@ export function register(on) {
     return next(e)
   })
 
-  // Claude Code watches dotHey's folder, so the record tabs follow its files
+  // Claude Code watches dotHey's folder, so the Project tab follows its files
   on('classic.SessionStart', async ($, e, next) => {
     const answer = (await next(e)) || {}
     if (!root) root = await $.session.root()

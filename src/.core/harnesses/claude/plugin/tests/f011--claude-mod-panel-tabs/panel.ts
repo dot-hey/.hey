@@ -4,22 +4,22 @@ import { STATUS, site } from '../session.ts'
 
 export const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} }
 export const PANE_ID = 'dothey-status'
-export const TABS = ['task', 'instructions', 'context', 'work', 'status']
+export const TABS = ['task', 'project', 'dothey']
 
 export const READY = { ...STATUS, version: '0.1.11', next: 'Work as usual.', setup: { harnesses: ['claude'], pending: [] } }
 export const SETTING_UP = { ...READY, status: 'HEY-CONTEXT', next: 'Run the hey-context skill.', setup: { harnesses: ['claude'], pending: ['context'] } }
 
-const feature = (n: number) => ({ id: 'f00' + n, name: 'feature-' + n, stage: n === 5 ? 'planned' : 'built' })
+const feature = (n: number) => ({ id: 'f00' + n, name: 'feature-' + n, path: '.hey/Features/f00' + n + '--feature-' + n + '.md', stage: n === 5 ? 'planned' : 'built' })
 export const LISTING = {
   dir: '.hey',
   instructions: [{ path: '.hey/AGENTS.md', name: 'AGENTS.md' }, { path: 'CLAUDE.md', name: 'CLAUDE.md' }, { path: '.hey/USER.md', name: 'USER.md' }, { path: '.hey/RULES.md', name: 'RULES.md' }, { path: '.hey/SECURITY.md', name: 'SECURITY.md' }],
   files: [{ path: '.hey/PRODUCT.md', name: 'PRODUCT.md' }, { path: '.hey/DESIGN.md', name: 'DESIGN.md' }],
   features: [5, 4, 3, 2, 1].map(feature),
-  decisions: [{ id: 'd003', name: 'guarantees', status: 'accepted' }],
-  notes: [5, 4, 3, 2, 1].map((n) => ({ id: 'n00' + n, name: 'note-' + n })),
-  xrays: [{ id: 'x007', name: 'status-panel', status: 'open', waiting: 3 }],
+  decisions: [{ id: 'd003', name: 'guarantees', path: '.hey/Decisions/d003--guarantees.md', status: 'accepted' }],
+  notes: [5, 4, 3, 2, 1].map((n) => ({ id: 'n00' + n, name: 'note-' + n, path: '.hey/Notes/n00' + n + '--note-' + n + '.md' })),
+  xrays: [{ id: 'x007', name: 'status-panel', path: '.hey/Xrays/x007--status-panel.md', status: 'open', waiting: 3 }],
   reports: [{ path: '.hey/Reports/report001-audit.md', name: 'report001-audit' }],
-  tasks: [{ id: 't002', title: 'Add the mode command', status: 'doing' }, { id: 't001', title: 'Remove the colors', status: 'todo' }],
+  tasks: [{ id: 't002', title: 'Add the mode command', path: '.hey/Tasks/t002--add-the-mode-command.md', status: 'doing' }, { id: 't001', title: 'Remove the colors', path: '.hey/Tasks/t001--remove-the-colors.md', status: 'todo' }],
   skills: ['hey-learn', 'hey-setup', 'hey-tools', 'hey-xray'],
   agents: [],
   counts: { decisions: 3, features: 5, notes: 5, reports: 1, tasks: 2, xrays: 1 },

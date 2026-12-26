@@ -78,15 +78,13 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 
 The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the last test run, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
 
-The status panel has five tabs:
+The status panel has three tabs:
 
 | Tab | Displays |
 |---|---|
 | Task | The workflow's stages with the time and cost of each, the current step, the files changed and the last test run; once the work is done, what it came to |
-| Instructions | The files that instruct agents: `AGENTS.md`, the harness files dotHey's links write (such as `CLAUDE.md`), `USER.md`, and the files marked `type: rule` |
-| Context | The other context files, and the active decisions, the notes, the open xrays with their 🛎️ count, and the reports, kept up to date as the files change |
-| Work | The features with their stage, the tasks still in play, and the skills and agents dotHey links |
-| Status | dotHey's version, with a ↺ button that checks for updates, and a newer version when one is out; tips from `.core/TIPS.md`; while something is missing, the status and checks for setup, context and the mod; the context window (the instruction files Claude Code confirms it sent to the model, grouped by how they were loaded: session start, imports with the file that imported them, memory, on demand); usage (the session's cost and spend per hour, the context and each plan limit with what to do past 80%, when they run out at this pace, the cost of each stage, the share of input read from the cache, and the model) |
+| Project | The project's instructions, context and work, in alphabetical groups of alphabetical paths, kept up to date as the files change: Agents and Skills dotHey links; Context, the other files at the top of `.hey/`; the active Decisions; Features with their stage; Instructions (`AGENTS.md`, the harness files dotHey's links write such as `CLAUDE.md`, `USER.md`, and the files marked `type: rule`); Notes; Reports; Tasks still in play; and the open Xrays with their 🛎️ count |
+| dotHey | dotHey's version, with a ↺ button that checks for updates, and a newer version when one is out; tips from `.core/TIPS.md`, starting at a different one each session; while something is missing, the status and checks for setup, context and the mod; the context window (the instruction files Claude Code confirms it sent to the model, grouped by how they were loaded: session start, imports with the file that imported them, memory, on demand); and usage (the session's cost and spend per hour, the context and each plan limit with what to do past 80%, when they run out at this pace, the cost of each stage, the share of input read from the cache, and the model) |
 
 A file nobody marked is context; only `type: rule` makes one an instruction. A group with nothing in it isn't shown.
 

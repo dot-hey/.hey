@@ -13,12 +13,12 @@ const selected = async ($) => {
 
 // Golden
 
-test('until dotHey is ready, the panel opens with the session, on Status', async ($, on) => {
+test('until dotHey is ready, the panel opens with the session, on dotHey', async ($, on) => {
   const opens: any[] = []
   session(on, { opens, status: () => SETTING_UP, answers: answering() })
   await start($)
   expect(opens).toMatchObject([{ id: PANE_ID }])
-  expect(await selected($)).toBe('tab:status')
+  expect(await selected($)).toBe('tab:dothey')
 })
 
 test('once dotHey is ready, a session starts with the panel closed', async ($, on) => {
@@ -52,10 +52,10 @@ test('a tab picked during the work stays until that work ends', async ($, on) =>
   await start($)
   await emit($, 'hey.work.stage.started stage=specifying')
   const pane = await panel($)
-  await pane.press({ key: 'tab:work' })
+  await pane.press({ key: 'tab:project' })
   await pane.unmount()
   await emit($, 'hey.work.stage.started stage=planning')
-  expect(await selected($)).toBe('tab:work')
+  expect(await selected($)).toBe('tab:project')
 })
 
 test('the next piece of work brings Task up again', async ($, on) => {
@@ -63,7 +63,7 @@ test('the next piece of work brings Task up again', async ($, on) => {
   await start($)
   await emit($, 'hey.work.stage.started stage=specifying')
   const pane = await panel($)
-  await pane.press({ key: 'tab:work' })
+  await pane.press({ key: 'tab:project' })
   await pane.unmount()
   await emit($, 'hey.work.finished')
   await emit($, 'hey.work.stage.started stage=specifying')
@@ -90,12 +90,20 @@ async function openedFrom($, on, old) {
   return selected($)
 }
 
-test('a Project tab saved before opens as Status', async ($, on) => {
-  expect(await openedFrom($, on, 'project')).toBe('tab:status')
+test('a Usage tab saved before opens as dotHey', async ($, on) => {
+  expect(await openedFrom($, on, 'usage')).toBe('tab:dothey')
 })
 
-test('a Usage tab saved before opens as Status', async ($, on) => {
-  expect(await openedFrom($, on, 'usage')).toBe('tab:status')
+test('a Status tab saved before opens as dotHey', async ($, on) => {
+  expect(await openedFrom($, on, 'status')).toBe('tab:dothey')
+})
+
+test('a Work tab saved before opens as Project', async ($, on) => {
+  expect(await openedFrom($, on, 'work')).toBe('tab:project')
+})
+
+test('a Context tab saved before opens as Project', async ($, on) => {
+  expect(await openedFrom($, on, 'context')).toBe('tab:project')
 })
 
 test('a WIP tab saved before opens as Task', async ($, on) => {

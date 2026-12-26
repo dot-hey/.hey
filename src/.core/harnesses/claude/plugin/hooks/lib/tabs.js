@@ -1,5 +1,5 @@
-// The status panel's tabs (f011): Task, Instructions, Context, Work and
-// Status, under a row of buttons, with the session's notices on each, never framed. Each
+// The status panel's tabs (f011): Task, Project and dotHey, under a row of
+// buttons, with the session's notices on each, never framed. Each
 // drawing takes the elements a render site resolved (`el`) and the view the
 // mod put together, and returns a tree.
 
@@ -14,16 +14,14 @@ import { tipAt } from './tips.js'
 
 export const TABS = [
   { id: 'task', label: 'Task' },
-  { id: 'instructions', label: 'Instructions' },
-  { id: 'context', label: 'Context' },
-  { id: 'work', label: 'Work' },
-  { id: 'status', label: 'Status' },
+  { id: 'project', label: 'Project' },
+  { id: 'dothey', label: 'dotHey' },
 ]
 export const TAB_IDS = TABS.map((tab) => tab.id)
-// How many records of a group the record tabs show before "+N more", how
+// How many records of a group Project shows before "+N more", how
 // wide one of its rows gets, and the bars' width.
 const FIRST = 3
-const ROW_WIDTH = 40
+const ROW_WIDTH = 72
 const BAR_WIDTH = 16
 const RULE_WIDTH = 30
 // The column the labels of a tab's rows fill, and the meters' labels.
@@ -135,8 +133,8 @@ function contextRows(el, project, on) {
   return rows
 }
 
-// Status: dotHey, tips, the context window and usage.
-function statusTab(el, view, on) {
+// dotHey: its version, tips, the context window and usage.
+function dotheyTab(el, view, on) {
   const { status, project } = view
   const children = []
   const isReady = status?.status === READY
@@ -179,41 +177,38 @@ function recordGroup(el, title, key, rows, expanded, expand) {
   return section(el, title + ' ' + rows.length, children)
 }
 
-// A file's name as a group lists it.
-const fileName = (file) => String(file?.name || '').replace(/\.md$/, '')
 // A record's mark for its stage or status: done ones checked, planned ones
 // waiting, any other in brackets.
 const chip = (text) => (!text ? '' : MARKS[text] ? ' ' + MARKS[text] : ' [' + text + ']')
 const list = (rows) => (Array.isArray(rows) ? rows : [])
+const byText = (a, b) => a.localeCompare(b)
+// A file or record as a row: its path from the project's root, then <mark>.
+const pathRow = (mark = () => '') => (entry) => String(entry?.path || '') + mark(entry)
 
-// A record tab drawn from bash hey's listing: its <groups> ([title, key,
-// rows]) once the listing is read.
-function recordTab(el, view, on, groupsOf) {
+// The groups of Project, each [title, key, rows], from bash hey's listing.
+const projectGroups = (listing) => [
+  ['Agents', 'agents', list(listing.agents).map(String)],
+  ['Context', 'files', list(listing.files).map(pathRow())],
+  ['Decisions', 'decisions', list(listing.decisions).map(pathRow((record) => chip(record.status)))],
+  ['Features', 'features', list(listing.features).map(pathRow((record) => chip(record.stage)))],
+  ['Instructions', 'instructions', list(listing.instructions).map(pathRow())],
+  ['Notes', 'notes', list(listing.notes).map(pathRow())],
+  ['Reports', 'reports', list(listing.reports).map(pathRow())],
+  ['Skills', 'skills', list(listing.skills).map(String)],
+  ['Tasks', 'tasks', list(listing.tasks).map(pathRow((task) => chip(task.status)))],
+  ['Xrays', 'xrays', list(listing.xrays).map(pathRow((record) => (record.waiting > 0 ? ' ' + record.waiting + ' 🛎️' : chip(record.status))))],
+]
+
+// Project: the project's instructions, context and work, the groups and
+// their rows in alphabetical order.
+function projectTab(el, view, on) {
   const listing = view.context.listing
   if (!listing) return [span(el, 'muted', "The project's context couldn't be read yet.")]
   const expanded = view.context.expanded
-  return groupsOf(listing).map(([title, key, rows]) => recordGroup(el, title, 'more:' + key, rows, expanded, on.expand))
+  return projectGroups(listing)
+    .sort(([a], [b]) => byText(a, b))
+    .map(([title, key, rows]) => recordGroup(el, title, 'more:' + key, [...rows].sort(byText), expanded, on.expand))
 }
-
-// Instructions: the files that instruct agents, in one list.
-const instructionsTab = (el, view, on) => recordTab(el, view, on, (listing) => [['Instructions', 'instructions', list(listing.instructions).map(fileName)]])
-
-// Context: the project's context files and its records.
-const contextTab = (el, view, on) => recordTab(el, view, on, (listing) => [
-  ['Project', 'files', list(listing.files).map(fileName)],
-  ['Decisions', 'decisions', list(listing.decisions).map((record) => record.id + ' ' + record.name + chip(record.status))],
-  ['Notes', 'notes', list(listing.notes).map((record) => record.id + ' ' + record.name)],
-  ['Xrays', 'xrays', list(listing.xrays).map((record) => record.id + ' ' + record.name + (record.waiting > 0 ? ' ' + record.waiting + ' 🛎️' : chip(record.status)))],
-  ['Reports', 'reports', list(listing.reports).map(fileName)],
-])
-
-// Work: what guides the work.
-const workTab = (el, view, on) => recordTab(el, view, on, (listing) => [
-  ['Features', 'features', list(listing.features).map((record) => record.id + ' ' + record.name + chip(record.stage))],
-  ['Tasks', 'tasks', list(listing.tasks).map((task) => task.id + ' ' + task.title + chip(task.status))],
-  ['Skills', 'skills', list(listing.skills).map(String)],
-  ['Agents', 'agents', list(listing.agents).map(String)],
-])
 
 // Task: the work under way, or what the last one came to.
 function taskTab(el, view) {
@@ -281,12 +276,12 @@ function usageRows(el, usage) {
   return [...money, ...meters, ...pace.map((text) => span(el, 'text', text)), ...stages, ...facts]
 }
 
-const DRAW = { task: taskTab, instructions: instructionsTab, context: contextTab, work: workTab, status: statusTab }
+const DRAW = { task: taskTab, project: projectTab, dothey: dotheyTab }
 
 // The panel: the tab row, the notices, and the open tab. <on> holds what the
 // buttons do: pick(tab), expand(key), tip(step), check().
 export function statusTabs(el, view, on) {
-  const draw = DRAW[view.tab] || statusTab
+  const draw = DRAW[view.tab] || dotheyTab
   const content = el.Box({ flexDirection: 'column', rowGap: 1, overflowY: 'scroll', children: draw(el, view, on).filter(Boolean) })
   // The tabs and the notices stay at the top: only the open tab scrolls
   const children = [tabRow(el, view.tab, on.pick, view.columns), noticeLines(el, view.notices), content].filter(Boolean)

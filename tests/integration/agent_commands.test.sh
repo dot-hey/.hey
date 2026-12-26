@@ -183,7 +183,7 @@ test_notes_and_reports_are_listed_newest_first() {
   touch -t 202601010002 "$DOTHEY/Notes/n002--new.md"
   record Reports report001-audit
   hey context:list --json
-  assert_same '[{"id":"n002","name":"new"},{"id":"n001","name":"old"}]' "$(json .notes "$OUTPUT")"
+  assert_same "[{\"id\":\"n002\",\"name\":\"new\",\"path\":\"$(basename "$DOTHEY")/Notes/n002--new.md\"},{\"id\":\"n001\",\"name\":\"old\",\"path\":\"$(basename "$DOTHEY")/Notes/n001--old.md\"}]" "$(json .notes "$OUTPUT")"
   assert_same '["report001-audit"]' "$(json '[.reports[].name]' "$OUTPUT")"
   assert_same 1 "$(json .counts.reports "$OUTPUT")"
 }
@@ -197,7 +197,9 @@ test_tasks_still_in_play_are_listed_with_their_title_and_status() {
   hey tasks:create "Finished task" --json
   hey tasks:done "$(json '.id' "$OUTPUT")"
   hey context:list --json
-  assert_same "[{\"id\":\"$kept\",\"title\":\"Kept task\",\"status\":\"todo\"}]" "$(json .tasks "$OUTPUT")"
+  assert_same "[\"$kept\",\"Kept task\",\"todo\"]" "$(json '[.tasks[0].id, .tasks[0].title, .tasks[0].status]' "$OUTPUT")"
+  assert_same 1 "$(json '.tasks | length' "$OUTPUT")"
+  assert_contains "$(basename "$DOTHEY")/Tasks/$kept--" "$(json '.tasks[0].path' "$OUTPUT")"
 }
 
 # @tag f011
@@ -248,8 +250,8 @@ test_context_lists_active_records_newest_first_with_their_status() {
   hey context:list --json
   assert_same '["d003","d001"]' "$(json '[.decisions[].id]' "$OUTPUT")"
   assert_same proposed "$(json '.decisions[0].status' "$OUTPUT")"
-  assert_same '[{"id":"x001","name":"talk","status":"open","waiting":2}]' "$(json .xrays "$OUTPUT")"
-  assert_same '[{"id":"f001","name":"built","stage":"built"}]' "$(json .features "$OUTPUT")"
+  assert_same "[{\"id\":\"x001\",\"name\":\"talk\",\"path\":\"$(basename "$DOTHEY")/Xrays/x001--talk.md\",\"status\":\"open\",\"waiting\":2}]" "$(json .xrays "$OUTPUT")"
+  assert_same "[{\"id\":\"f001\",\"name\":\"built\",\"path\":\"$(basename "$DOTHEY")/Features/f001--built.md\",\"stage\":\"built\"}]" "$(json .features "$OUTPUT")"
 }
 
 # @tag f011

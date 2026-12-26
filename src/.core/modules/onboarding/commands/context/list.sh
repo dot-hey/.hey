@@ -41,11 +41,11 @@ Usage:
 
 Options:
   --json       Print {"dir", "instructions": [{"path", "name"}], "files":
-               [{"path", "name"}], "features": [{"id", "name", "stage"}],
-               "decisions": [{"id", "name", "status"}], "notes": [{"id",
-               "name"}], "xrays": [{"id", "name", "status", "waiting"}],
-               "reports": [{"path", "name"}], "tasks": [{"id", "title",
-               "status"}], "skills": [<name>], "agents": [<name>], "counts":
+               [{"path", "name"}], "features": [{"id", "name", "path",
+               "stage"}], "decisions": [{"id", "name", "path", "status"}],
+               "notes": [{"id", "name", "path"}], "xrays": [{"id", "name",
+               "path", "status", "waiting"}], "reports": [{"path", "name"}],
+               "tasks": [{"id", "title", "path", "status"}], "skills": [<name>], "agents": [<name>], "counts":
                {"decisions", "features", "notes", "reports", "tasks",
                "xrays"}}; tasks is null when they aren't files here.
   -h, --help   Show this help.
@@ -59,11 +59,12 @@ as_list() {
   printf '[%s]' "$items"
 }
 
-# <path>'s id and name, as '"id":…,"name":…'.
+# <path>'s id, name and path from the project's root, as
+# '"id":…,"name":…,"path":…'.
 record_fields() {
   local name="${1##*/}"
   name="${name%.md}"
-  printf '"id":%s,"name":%s' "$(framework.helpers.json::string "${name%%--*}")" "$(framework.helpers.json::string "${name#*--}")"
+  printf '"id":%s,"name":%s,"path":%s' "$(framework.helpers.json::string "${name%%--*}")" "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(hey::relative "$1")")"
 }
 
 # <file> as a {"path", "name"} line.
@@ -163,7 +164,7 @@ tasks() {
   while IFS= read -r file; do
     status=$(framework.helpers.frontmatter::field "$file" status)
     [[ "$CONTEXT_ACTIVE_TASKS" == *" $status "* ]] || continue
-    printf '{"id":%s,"title":%s,"status":%s}\n' "$(framework.helpers.json::string "$(basename -- "${file%%--*}")")" "$(framework.helpers.json::string "$(framework.helpers.frontmatter::field "$file" title)")" "$(framework.helpers.json::string "$status")"
+    printf '{"id":%s,"title":%s,"path":%s,"status":%s}\n' "$(framework.helpers.json::string "$(basename -- "${file%%--*}")")" "$(framework.helpers.json::string "$(framework.helpers.frontmatter::field "$file" title)")" "$(framework.helpers.json::string "$(hey::relative "$file")")" "$(framework.helpers.json::string "$status")"
   done < <(core.modules.onboarding.service::newest_first "$TASKS_DIR" "$TASK_PREFIX") | as_list
 }
 

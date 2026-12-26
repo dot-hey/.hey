@@ -1,4 +1,4 @@
-// Five tabs lead the panel, none of them framed, the notices on each (f011).
+// Three tabs lead the panel, none of them framed, the notices on each (f011).
 import { expect, test } from 'claude-code/testing'
 import { session, start } from '../session.ts'
 import { TAB } from '../../hooks/lib/theme.js'
@@ -7,22 +7,22 @@ import { READY, TABS, answering, onTab, panel } from './panel.ts'
 
 // Golden
 
-test('five tabs lead the panel, in order, each a button named by its label alone', async ($, on) => {
+test('three tabs lead the panel, in order, each a button named by its label alone', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
   const pane = await panel($)
   const buttons = await Promise.all(TABS.map((tab) => pane.find({ key: 'tab:' + tab })))
   expect(buttons.map((button) => button?.text)).toEqual(LABELS.map((tab) => ' ' + tab.label + ' '))
   expect(buttons.map((button) => button?.props.hotkey)).toEqual(TABS.map(() => undefined))
-  expect(LABELS.map((tab) => tab.label)).toEqual(['Task', 'Instructions', 'Context', 'Work', 'Status'])
+  expect(LABELS.map((tab) => tab.label)).toEqual(['Task', 'Project', 'dotHey'])
 })
 
 test('pressing a tab shows it', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
-  const pane = await onTab($, 'context')
+  const pane = await onTab($, 'project')
   expect(await pane.find({ type: 'Text', text: /PRODUCT/ })).toBeDefined()
-  await pane.press({ key: 'tab:status' })
+  await pane.press({ key: 'tab:dothey' })
   expect(await pane.find({ type: 'Text', text: /PRODUCT/ })).toBeUndefined()
 })
 
@@ -62,8 +62,8 @@ test('the open tab reads white and bold on black, the others gray on dark gray',
   await start($)
   const pane = await panel($)
   const label = async (tab) => (await pane.find({ type: 'Text', text: ' ' + tab + ' ' }))?.props
-  expect(await label('Status')).toMatchObject({ color: TAB.active.color, weight: 'bold' })
-  expect(await label('Work')).toMatchObject({ color: TAB.idle.color })
+  expect(await label('dotHey')).toMatchObject({ color: TAB.active.color, weight: 'bold' })
+  expect(await label('Project')).toMatchObject({ color: TAB.idle.color })
   const fills = (await pane.findAll({ type: 'Box' })).map((box) => box.props.backgroundColor)
   expect(fills).toEqual(expect.arrayContaining([TAB.active.backgroundColor, TAB.idle.backgroundColor]))
 })
@@ -74,14 +74,14 @@ test('the tabs stay at the top: only the open tab scrolls', async ($, on) => {
   const pane = await panel($)
   const scrolling = (await pane.findAll({ type: 'Box' })).filter((box) => box.props.overflowY === 'scroll')
   expect(scrolling).toHaveLength(1)
-  expect(scrolling[0].text).not.toMatch(/ Instructions /)
+  expect(scrolling[0].text).not.toMatch(/ Project /)
   expect(scrolling[0].text).toMatch(/─ Tips/)
 })
 
 test('a button of one character has a column of room on each side', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
-  const pane = await onTab($, 'status')
+  const pane = await onTab($, 'dothey')
   for (const key of ['update:check', 'tip:prev', 'tip:next']) expect((await pane.find({ key }))?.text).toMatch(/^ \S $/)
 })
 
