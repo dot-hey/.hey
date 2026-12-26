@@ -78,16 +78,19 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 
 The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the last test run, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
 
-The status panel has four tabs:
+The status panel has five tabs:
 
 | Tab | Displays |
 |---|---|
-| Project | dotHey's version, with a ↺ button that checks for updates; while something is missing, the status and checks for setup, context and the mod; a newer version when one is out; the instruction files Claude Code confirms it sent to the model, grouped by how they were loaded (session start, imports with the file that imported them, memory, on demand), the counts of records, skills, agents and plugins, and tips from `.core/TIPS.md` |
-| Context | The rules and context files, and the active features, decisions and xrays with their status, kept up to date as the files change |
-| WIP | The workflow's stages with the time and cost of each, the current step, the files changed and the last test run; once the work is done, what it came to |
-| Usage | The session's cost and spend per hour, the context and each plan limit with what to do past 80%, when they run out at this pace, the cost of each stage, the share of input read from the cache, and the model |
+| Task | The workflow's stages with the time and cost of each, the current step, the files changed and the last test run; once the work is done, what it came to |
+| Instructions | The files that instruct agents: `AGENTS.md`, the harness files dotHey's links write (such as `CLAUDE.md`), `USER.md`, and the files marked `type: rule` |
+| Context | The other context files, and the active decisions, the notes, the open xrays with their 🛎️ count, and the reports, kept up to date as the files change |
+| Work | The features with their stage, the tasks still in play, and the skills and agents dotHey links |
+| Status | dotHey's version, with a ↺ button that checks for updates, and a newer version when one is out; tips from `.core/TIPS.md`; while something is missing, the status and checks for setup, context and the mod; the context window (the instruction files Claude Code confirms it sent to the model, grouped by how they were loaded: session start, imports with the file that imported them, memory, on demand); usage (the session's cost and spend per hour, the context and each plan limit with what to do past 80%, when they run out at this pace, the cost of each stage, the share of input read from the cache, and the model) |
 
-The panel opens with every session until dotHey is ready. After that, it opens when a piece of work starts, on WIP; a tab picked or the panel closed during the work stays so until the next one. Notices, such as instructions that didn't load, show on every tab; what works is no notice.
+A file nobody marked is context; only `type: rule` makes one an instruction. A group with nothing in it isn't shown.
+
+The panel opens with every session until dotHey is ready. After that, it opens when a piece of work starts, on Task; a tab picked or the panel closed during the work stays so until the next one. Notices, such as instructions that didn't load, show on every tab; what works is no notice.
 
 | Command | Result |
 |---|---|

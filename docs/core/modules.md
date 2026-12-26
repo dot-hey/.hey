@@ -38,7 +38,7 @@ Its commands support agents and interfaces, and are not listed in the general he
 | Command | Purpose |
 |---|---|
 | `context:show` | Displays a section of dotHey's instructions |
-| `context:list` | Lists the project's context and its active records, for the status panel |
+| `context:list` | Lists the project's instructions, context and work, as dotHey sorts them, for the status panel |
 | `codes:explain` | Displays the meaning of a code |
 | `status:show` | Displays the status of dotHey and of the current feature |
 | `events:emit` | Announces an event to dotHey's interfaces |

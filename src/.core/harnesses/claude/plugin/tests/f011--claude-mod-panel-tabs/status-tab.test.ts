@@ -1,6 +1,6 @@
-// Project: dotHey and the project at a glance (f011).
+// Status: dotHey, the context window and usage at a glance (f011).
 import { expect, test } from 'claude-code/testing'
-import { COMPOSE, session, start } from '../session.ts'
+import { COMPOSE, USAGE, session, start } from '../session.ts'
 import { DIRS, LISTING, NEWER, PLUGINS, READY, SAME, SETTING_UP, answering, answeringContext, contextOf, instructionFile, loaded, nestedMemory, onTab, shown } from './panel.ts'
 
 const HOUR = 60 * 60000
@@ -17,7 +17,7 @@ async function countOf(pane, group) {
 
 // The count on <group>'s toggle of a Project tab opened for it.
 async function countIn($, group) {
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   const count = await countOf(pane, group)
   await pane.unmount()
   return count
@@ -25,21 +25,21 @@ async function countIn($, group) {
 
 // Golden
 
-test('Project shows the version and its update button, and nothing more while dotHey is ready', async ($, on) => {
+test('Status shows the version and its update button, and nothing more while dotHey is ready', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
   await loaded($, '/work/AGENTS.md')
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   expect(await shown(pane, escaped(READY.version))).toBe(true)
   expect((await pane.find({ key: 'update:check' }))?.props.label).toBe('↺')
   for (const text of [READY.status, 'setup', 'mod']) expect(await shown(pane, text)).toBe(false)
 })
 
-test('while something is missing, Project shows the status and every check', async ($, on) => {
+test('while something is missing, Status shows the status and every check', async ($, on) => {
   session(on, { status: () => SETTING_UP, answers: answering() })
   await start($)
   await loaded($, '/work/AGENTS.md')
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   for (const text of [SETTING_UP.status, 'setup', 'context', 'mod', SETTING_UP.next]) expect(await shown(pane, text)).toBe(true)
 })
 
@@ -47,7 +47,7 @@ test("dotHey's tips come from its TIPS.md, under their own header", async ($, on
   const first = 'A tip of the project.'
   session(on, { status: () => READY, answers: answering(), files: { '/work/.hey/.core/TIPS.md': '# Tips\n\n- ' + first + '\n- Another.\n' } })
   await start($)
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   expect((await pane.find({ key: 'tip' }))?.text).toBe(first)
   expect(await shown(pane, /─ Tips/)).toBe(true)
 })
@@ -60,7 +60,7 @@ test('the files Claude Code sent are listed by how they were loaded, imports wit
   answeringContext(on)
   await start($)
   await $.prompt.context(contextOf([...atStart, ...imported, ...memory]))
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   expect({ start: await countOf(pane, 'start'), imports: await countOf(pane, 'imports'), memory: await countOf(pane, 'memory') }).toEqual({ start: atStart.length, imports: imported.length, memory: memory.length })
   for (const group of ['start', 'imports', 'memory']) await pane.press({ key: 'expand:' + group })
   for (const file of [...atStart, ...memory]) expect(await shown(pane, escaped(fromRoot(file.path)))).toBe(true)
@@ -77,7 +77,7 @@ test('an on-demand file is listed once Claude Code loaded it and its attachment 
   await $.prompt.attachment(nestedMemory(first))
   await $.prompt.attachment(nestedMemory(second))
   await loaded($, '/work/' + second, 'path_glob_match')
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   await pane.press({ key: 'expand:demand' })
   for (const path of [first, second]) expect(await shown(pane, escaped(path))).toBe(true)
 })
@@ -91,7 +91,7 @@ test('nothing is listed, and no message shows, before Claude Code sends the cont
   await $.prompt.compose({ ...COMPOSE, sections: [] })
   await loaded($, '/work/CLAUDE.md')
   await loaded($, '/work/AGENTS.md', 'include')
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   for (const group of GROUPS) expect(await pane.find({ key: 'expand:' + group })).toBeUndefined()
   expect(await shown(pane, /session context|preferences/)).toBe(false)
 })
@@ -137,20 +137,23 @@ test("a compaction of the main conversation starts the lists over", async ($, on
   for (const group of GROUPS) expect(await countIn($, group)).toBeUndefined()
 })
 
-test("the project's records, skills, agents and plugins are counted", async ($, on) => {
-  session(on, { status: () => READY, answers: answering(), dirs: DIRS })
+test('Status shows the version, tips, the context window and usage, in that order, and no counts of records', async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  answeringContext(on)
   await start($)
-  const pane = await onTab($, 'project')
-  const counts = { decisions: LISTING.counts.decisions, features: LISTING.counts.features, skills: DIRS['/work/.claude/skills'].length, agents: DIRS['/work/.claude/agents'].length, plugins: PLUGINS.length }
-  const drawn = {}
-  for (const kind of Object.keys(counts)) drawn[kind] = Number(String((await pane.find({ key: 'count:' + kind }))?.text ?? '').match(/\d+/)?.[0])
-  expect(drawn).toEqual(counts)
+  await $.prompt.context(contextOf([instructionFile('CLAUDE.md')]))
+  await $.session.measure({ ...USAGE, cost: { usd: 1 }, changed: ['cost'] })
+  const pane = await onTab($, 'status')
+  const order = await Promise.all(['─ Tips', '─ Context window', '─ Usage'].map(async (title) => (await pane.findAll({ type: 'Text' })).findIndex((node) => String(node.text).startsWith(title))))
+  expect(order.every((index) => index >= 0)).toBe(true)
+  expect([...order].sort((a, b) => a - b)).toEqual(order)
+  for (const key of ['count:features', 'count:skills', 'count:plugins']) expect(await pane.find({ key })).toBeUndefined()
 })
 
 test('a tip shows, and › and ‹ move through them', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   const first = (await pane.find({ key: 'tip' }))?.text
   await pane.press({ key: 'tip:next' })
   const second = (await pane.find({ key: 'tip' }))?.text
@@ -163,7 +166,7 @@ test('a tip shows, and › and ‹ move through them', async ($, on) => {
 test('a newer dotHey shows with the command that installs it', async ($, on) => {
   session(on, { status: () => READY, answers: answering({ 'upgrade:check --json': NEWER }) })
   await start($)
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   expect(await shown(pane, escaped(NEWER.latest.version))).toBe(true)
   expect(await shown(pane, /bash hey upgrade/)).toBe(true)
 })
@@ -176,19 +179,12 @@ test('the update check runs at the start, every hour, and from its button', asyn
   const atStart = checks()
   await clock.advance(HOUR)
   const afterAnHour = checks()
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   await pane.press({ key: 'update:check' })
   expect([atStart, afterAnHour, checks()]).toEqual([1, 2, 3])
 })
 
 // Edge
-
-test('what cannot be counted is left out, never shown as zero', async ($, on) => {
-  session(on, { status: () => READY, answers: answering(), failOn: ['plugins:list'] })
-  await start($)
-  const pane = await onTab($, 'project')
-  for (const key of ['count:tasks', 'count:plugins', 'expand:memory']) expect(await pane.find({ key })).toBeUndefined()
-})
 
 test('a check that fails keeps the last answer', async ($, on) => {
   let isDown = false
@@ -196,14 +192,14 @@ test('a check that fails keeps the last answer', async ($, on) => {
   await start($)
   isDown = true
   await clock.advance(HOUR)
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   expect(await shown(pane, escaped(NEWER.latest.version))).toBe(true)
 })
 
 test('no newer dotHey, no update line', async ($, on) => {
   session(on, { status: () => READY, answers: answering({ 'upgrade:check --json': SAME }) })
   await start($)
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   expect(await shown(pane, /bash hey upgrade/)).toBe(false)
 })
 
@@ -213,7 +209,7 @@ test('a latest version that is not a release is not shown', async ($, on) => {
   const crafted = { ...NEWER, latest: { version: '\u001b[2Jrm -rf', commit: 'b'.repeat(40) } }
   session(on, { status: () => READY, answers: answering({ 'upgrade:check --json': crafted }) })
   await start($)
-  const pane = await onTab($, 'project')
+  const pane = await onTab($, 'status')
   expect(await shown(pane, /rm -rf/)).toBe(false)
   expect(await shown(pane, /bash hey upgrade/)).toBe(false)
 })

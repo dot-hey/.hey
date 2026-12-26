@@ -1,5 +1,5 @@
-// The status panel's tabs (f011): Project, Context, WIP and Usage, under a
-// row of buttons, with the session's notices on each, never framed. Each
+// The status panel's tabs (f011): Task, Instructions, Context, Work and
+// Status, under a row of buttons, with the session's notices on each, never framed. Each
 // drawing takes the elements a render site resolved (`el`) and the view the
 // mod put together, and returns a tree.
 
@@ -13,13 +13,14 @@ import { THRESHOLD, cacheShare, forecasts, limitLabel, spentText } from './usage
 import { tipAt } from './tips.js'
 
 export const TABS = [
-  { id: 'project', label: 'Project' },
+  { id: 'task', label: 'Task' },
+  { id: 'instructions', label: 'Instructions' },
   { id: 'context', label: 'Context' },
-  { id: 'wip', label: 'WIP' },
-  { id: 'usage', label: 'Usage' },
+  { id: 'work', label: 'Work' },
+  { id: 'status', label: 'Status' },
 ]
 export const TAB_IDS = TABS.map((tab) => tab.id)
-// How many records of a group the Context tab shows before "+N more", how
+// How many records of a group the record tabs show before "+N more", how
 // wide one of its rows gets, and the bars' width.
 const FIRST = 3
 const ROW_WIDTH = 40
@@ -42,7 +43,7 @@ const SETUP_ITEM = 'context'
 const CLOSED = '▾'
 const OPEN = '▴'
 
-// The rows of the Usage tab's meters: what each says to do past THRESHOLD.
+// The rows of the usage meters: what each says to do past THRESHOLD.
 const ADVICE = {
   context: 'Compact soon: /compact keeps what is on disk',
   limit: 'Close to the limit: lighter turns until it resets',
@@ -88,7 +89,8 @@ function tabRow(el, open, pick, columns) {
   })
   const width = columns > 0 ? columns : LINE_WIDTH
   const row = tabs.flatMap((tab) => [edge(), tab])
-  return el.Box({ flexDirection: 'column', children: [line(el, [...row, edge()], { flexWrap: 'nowrap', columnGap: 0 }), span(el, 'muted', '─'.repeat(width))] })
+  // Too narrow for every tab, the row wraps: no tab is ever cut
+  return el.Box({ flexDirection: 'column', children: [line(el, [...row, edge()], { flexWrap: 'wrap', columnGap: 0 }), span(el, 'muted', '─'.repeat(width))] })
 }
 
 // The session's <notices> ({ role, icon, text }), one line each.
@@ -133,8 +135,8 @@ function contextRows(el, project, on) {
   return rows
 }
 
-// Project: dotHey and the project at a glance.
-function projectTab(el, view, on) {
+// Status: dotHey, tips, the context window and usage.
+function statusTab(el, view, on) {
   const { status, project } = view
   const children = []
   const isReady = status?.status === READY
@@ -148,24 +150,25 @@ function projectTab(el, view, on) {
   const isNewer = update?.isNewer && RELEASE.test(update.latest?.version || '')
   const newer = isNewer ? span(el, 'title', '(v' + update.latest.version + ' is out: run bash hey upgrade)') : null
   children.push(el.Box({ flexDirection: 'column', children: [line(el, heading), newer].filter(Boolean) }))
+  children.push(tipsSection(el, project, on))
   const checks = [['setup', isSetUp(status?.setup)], ['context', isReady], ['mod', project.isLoaded]]
   if (status && checks.some(([, isDone]) => !isDone)) children.push(line(el, checks.flatMap(([label, isDone]) => check(el, label, isDone))))
   if (status?.status && !isReady && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
 
-  const contextList = contextRows(el, project, on)
-  if (contextList.length) children.push(section(el, 'Context', contextList))
-
-  const counts = Object.entries({ ...(project.counts || {}), skills: project.skills, agents: project.agents, plugins: project.plugins }).filter(([, count]) => typeof count === 'number')
-  if (counts.length) children.push(section(el, 'Project', [el.Box({ flexDirection: 'row', flexWrap: 'wrap', columnGap: 2, children: counts.map(([kind, count]) => el.Box({ key: 'count:' + kind, children: [span(el, 'text', count + ' ' + kind)] })) })]))
-
-  if (!project.tips.length) return children
-  const tip = tipAt(project.tips, project.tip)
-  const moves = line(el, [small(el, 'tip:prev', '‹', () => on.tip(-1), { dimColor: true }), span(el, 'muted', tip.number + '/' + project.tips.length), small(el, 'tip:next', '›', () => on.tip(1), { dimColor: true })], { columnGap: 0 })
-  children.push(section(el, 'Tips', [el.Box({ key: 'tip', children: [span(el, 'note', tip.text)] }), moves]))
+  children.push(section(el, 'Context window', contextRows(el, project, on)))
+  children.push(section(el, 'Usage', usageRows(el, view.usage)))
   return children
 }
 
-// A group of the Context tab: its title and count, the first records, and a
+// Tips: one numbered tip, with ‹ and › to move through them; none without tips.
+function tipsSection(el, project, on) {
+  if (!project.tips.length) return null
+  const tip = tipAt(project.tips, project.tip)
+  const moves = line(el, [small(el, 'tip:prev', '‹', () => on.tip(-1), { dimColor: true }), span(el, 'muted', tip.number + '/' + project.tips.length), small(el, 'tip:next', '›', () => on.tip(1), { dimColor: true })], { columnGap: 0 })
+  return section(el, 'Tips', [el.Box({ key: 'tip', children: [span(el, 'note', tip.text)] }), moves])
+}
+
+// A group of a record tab: its title and count, the first records, and a
 // button for the rest.
 function recordGroup(el, title, key, rows, expanded, expand) {
   if (!rows.length) return null
@@ -176,29 +179,45 @@ function recordGroup(el, title, key, rows, expanded, expand) {
   return section(el, title + ' ' + rows.length, children)
 }
 
-// The names of context files, joined.
-const names = (files) => files.map((file) => String(file.name || '').replace(/\.md$/, '')).filter(Boolean).map(plainText).join(' · ')
+// A file's name as a group lists it.
+const fileName = (file) => String(file?.name || '').replace(/\.md$/, '')
+// A record's mark for its stage or status: done ones checked, planned ones
+// waiting, any other in brackets.
+const chip = (text) => (!text ? '' : MARKS[text] ? ' ' + MARKS[text] : ' [' + text + ']')
+const list = (rows) => (Array.isArray(rows) ? rows : [])
 
-// Context: the project's context and its active records.
-function contextTab(el, view, on) {
+// A record tab drawn from bash hey's listing: its <groups> ([title, key,
+// rows]) once the listing is read.
+function recordTab(el, view, on, groupsOf) {
   const listing = view.context.listing
   if (!listing) return [span(el, 'muted', "The project's context couldn't be read yet.")]
   const expanded = view.context.expanded
-  const children = []
-  if (listing.rules?.length) children.push(section(el, 'Rules', [span(el, 'text', names(listing.rules))]))
-  if (listing.files?.length) children.push(section(el, 'Context', [span(el, 'text', names(listing.files))]))
-  const chip = (text) => (!text ? '' : MARKS[text] ? ' ' + MARKS[text] : ' [' + text + ']')
-  children.push(
-    recordGroup(el, 'Features', 'more:features', (listing.features || []).map((record) => record.id + ' ' + record.name + chip(record.stage)), expanded, on.expand),
-    recordGroup(el, 'Decisions', 'more:decisions', (listing.decisions || []).map((record) => record.id + ' ' + record.name + chip(record.status)), expanded, on.expand),
-    recordGroup(el, 'Xrays', 'more:xrays', (listing.xrays || []).map((record) => record.id + ' ' + record.name + chip(record.waiting > 0 ? record.waiting + ' 🛎️' : record.status)), expanded, on.expand),
-  )
-  return children
+  return groupsOf(listing).map(([title, key, rows]) => recordGroup(el, title, 'more:' + key, rows, expanded, on.expand))
 }
 
-// WIP: the work under way, or what the last one came to.
-function wipTab(el, view) {
-  const { wip, status } = view
+// Instructions: the files that instruct agents, in one list.
+const instructionsTab = (el, view, on) => recordTab(el, view, on, (listing) => [['Instructions', 'instructions', list(listing.instructions).map(fileName)]])
+
+// Context: the project's context files and its records.
+const contextTab = (el, view, on) => recordTab(el, view, on, (listing) => [
+  ['Project', 'files', list(listing.files).map(fileName)],
+  ['Decisions', 'decisions', list(listing.decisions).map((record) => record.id + ' ' + record.name + chip(record.status))],
+  ['Notes', 'notes', list(listing.notes).map((record) => record.id + ' ' + record.name)],
+  ['Xrays', 'xrays', list(listing.xrays).map((record) => record.id + ' ' + record.name + (record.waiting > 0 ? ' ' + record.waiting + ' 🛎️' : chip(record.status)))],
+  ['Reports', 'reports', list(listing.reports).map(fileName)],
+])
+
+// Work: what guides the work.
+const workTab = (el, view, on) => recordTab(el, view, on, (listing) => [
+  ['Features', 'features', list(listing.features).map((record) => record.id + ' ' + record.name + chip(record.stage))],
+  ['Tasks', 'tasks', list(listing.tasks).map((task) => task.id + ' ' + task.title + chip(task.status))],
+  ['Skills', 'skills', list(listing.skills).map(String)],
+  ['Agents', 'agents', list(listing.agents).map(String)],
+])
+
+// Task: the work under way, or what the last one came to.
+function taskTab(el, view) {
+  const { task: wip, status } = view
   const isUnderWay = Boolean(wip.state.current) && wip.state.current !== 'done'
   if (!isUnderWay) {
     const card = wip.lastCard
@@ -225,16 +244,13 @@ function meter(el, label, percent, detail, advice) {
   return el.Box({ flexDirection: 'column', children })
 }
 
-// Usage: what the session spends, to decide by.
-function usageTab(el, view) {
-  const { usage } = view
+// Usage, in one group: what the session spends, to decide by.
+function usageRows(el, usage) {
   const { latest, now } = usage
-  const children = []
   const money = []
   if (typeof latest.cost?.usd === 'number') money.push(row(el, 'Session', [cost(latest.cost.usd), usage.startedAt ? duration(now - usage.startedAt) : ''].filter(Boolean).join(' · ')))
   const ahead = forecasts(usage.samples, now)
   if (ahead.perHour !== null) money.push(row(el, 'Spend', cost(ahead.perHour) + '/h'))
-  children.push(section(el, 'Cost', money))
 
   const meters = []
   const context = latest.context
@@ -244,36 +260,33 @@ function usageTab(el, view) {
     const left = Date.parse(limit.resetsAt) - now
     meters.push(meter(el, limitLabel(limit.kind), limit.percentUsed, left > 0 ? 'resets in ' + duration(left, { isLong: true }) : '', ADVICE.limit))
   }
-  children.push(section(el, 'Meters', meters))
 
   const pace = []
   if (ahead.context !== null && ahead.context > 0) pace.push('Context full in ' + duration(ahead.context, { isLong: true }) + ' at this pace')
   for (const limit of ahead.limits) pace.push(limit.label + ' runs out in ' + duration(limit.left, { isLong: true }) + ' at this pace')
-  children.push(section(el, 'Pace', pace.map((text) => span(el, 'text', text))))
 
+  const stages = []
   const spent = usage.spent
   if (spent.size) {
-    const rows = [...spent].map(([id, numbers]) => el.Box({ flexDirection: 'column', children: [span(el, 'title', labelOf(usage.stages, id) || id), span(el, 'text', spentText(numbers))] }))
-    rows.push(row(el, 'Total', spentText(usage.total)))
+    stages.push(...[...spent].map(([id, numbers]) => el.Box({ flexDirection: 'column', children: [span(el, 'title', labelOf(usage.stages, id) || id), span(el, 'text', spentText(numbers))] })))
+    stages.push(row(el, 'Total', spentText(usage.total)))
     const biggest = [...spent].filter(([, numbers]) => typeof numbers.usd === 'number').sort((a, b) => b[1].usd - a[1].usd)[0]
-    if (biggest && spent.size > 1) rows.push(span(el, 'text', 'Biggest: ' + (labelOf(usage.stages, biggest[0]) || biggest[0])))
-    children.push(section(el, 'Stages', rows))
+    if (biggest && spent.size > 1) stages.push(span(el, 'text', 'Biggest: ' + (labelOf(usage.stages, biggest[0]) || biggest[0])))
   }
 
   const share = cacheShare(usage.tokens)
   const facts = []
   if (share !== null) facts.push(row(el, 'Cache', share + '% of the input read from it'))
   if (usage.model) facts.push(row(el, 'Model', usage.model))
-  children.push(section(el, 'Session', facts))
-  return children.filter(Boolean)
+  return [...money, ...meters, ...pace.map((text) => span(el, 'text', text)), ...stages, ...facts]
 }
 
-const DRAW = { project: projectTab, context: contextTab, wip: wipTab, usage: usageTab }
+const DRAW = { task: taskTab, instructions: instructionsTab, context: contextTab, work: workTab, status: statusTab }
 
 // The panel: the tab row, the notices, and the open tab. <on> holds what the
 // buttons do: pick(tab), expand(key), tip(step), check().
 export function statusTabs(el, view, on) {
-  const draw = DRAW[view.tab] || projectTab
+  const draw = DRAW[view.tab] || statusTab
   const content = el.Box({ flexDirection: 'column', rowGap: 1, overflowY: 'scroll', children: draw(el, view, on).filter(Boolean) })
   // The tabs and the notices stay at the top: only the open tab scrolls
   const children = [tabRow(el, view.tab, on.pick, view.columns), noticeLines(el, view.notices), content].filter(Boolean)

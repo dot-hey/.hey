@@ -15,10 +15,10 @@ const has = async ($, component, props, id, text) => {
   await drawn.unmount()
   return isShown
 }
-// Whether <text> shows on the panel's Usage tab.
+// Whether <text> shows on the panel's Status tab, where usage is.
 const onPanel = async ($, text) => {
   const drawn = await $.ui.mount(site('Pane', PANE, 'dothey-status'))
-  await drawn.press({ key: 'tab:usage' })
+  await drawn.press({ key: 'tab:status' })
   const isShown = (await drawn.find({ type: 'Text', text })) !== undefined
   await drawn.unmount()
   return isShown

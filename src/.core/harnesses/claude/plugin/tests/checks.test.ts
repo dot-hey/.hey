@@ -88,7 +88,7 @@ test("the panel says dotHey's instructions are there, or what to run", async ($,
   expect(await onPanel($, /bash hey link/)).toBe(true)
   await loaded($, '/work/AGENTS.md')
   expect(await onPanel($, /bash hey link/)).toBe(false)
-  expect(await onPanel($, /Instructions/)).toBe(false)
+  expect(await onPanel($, /Instructions not loaded/)).toBe(false)
 })
 
 // Edge
@@ -149,7 +149,7 @@ test("another hook's words are no notice of dotHey's watch", async ($, on) => {
 test('nothing is said of the instructions before Claude Code tells any', async ($, on) => {
   session(on)
   await start($)
-  expect(await onPanel($, /Instructions/)).toBe(false)
+  expect(await onPanel($, /Instructions not loaded/)).toBe(false)
 })
 
 // Adversarial

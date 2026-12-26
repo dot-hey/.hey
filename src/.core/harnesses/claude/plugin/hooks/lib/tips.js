@@ -1,4 +1,4 @@
-// The tips the panel's Project tab goes through, one at a time: dotHey's own,
+// The tips the panel's Status tab goes through, one at a time: dotHey's own,
 // from .core/TIPS.md (one "- " line each), then those only this mod's
 // commands make true.
 

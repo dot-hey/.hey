@@ -34,18 +34,17 @@ const PANE = 'dothey-status'
 // The panel's tabs (f011): the one it opens on, the one work brings up, how
 // often it asks for a newer dotHey, and the reasons Claude Code loads an
 // instruction file that make it an import.
-const FIRST_TAB = 'project'
-const WORK_TAB = 'wip'
+const FIRST_TAB = 'status'
+const WORK_TAB = 'task'
+// The tabs a session saved before the panel had five, and what replaced them.
+const RENAMED_TABS = { project: 'status', usage: 'status', wip: 'task' }
 const UPDATE_EVERY = 60 * 60000
 // How Claude Code loads an instruction file during the session, on demand.
 const ON_DEMAND = ['nested_traversal', 'path_glob_match']
 // The attachment that carries an on-demand instruction file to the model.
 const NESTED_MEMORY = 'nested_memory'
-// Claude Code's own folders of the project's skills and agents.
-const SKILLS = '/.claude/skills'
 // dotHey's tips, in its folder.
 const TIPS_FILE = '/.core/TIPS.md'
-const AGENTS = '/.claude/agents'
 // The action of the chords that open and close the status panel.
 const PANEL_ACTION = 'command:hey-status'
 const SOURCE = { harness: 'claude' }
@@ -140,20 +139,17 @@ const repliesCards = new Map()
 const health = createHealth()
 let isReserved = false
 // The panel's tab, what its lists show opened, and the tip it shows. Work
-// brings WIP up only as it starts, so a tab picked or a panel closed during it
+// brings Task up only as it starts, so a tab picked or a panel closed during it
 // stays so until the next piece of work.
 let tab = FIRST_TAB
 const expanded = new Set()
 let tip = 0
 let tips = MOD_TIPS
 // What the panel reads of the project and the session: bash hey's listing of
-// the context, the plugins, the last update check, the counts of skills and
-// agents, the model, and when the session started.
+// its instructions, context and work, the last update check, the model, and
+// when the session started.
 let contextListing = null
-let pluginCount = null
 let update = null
-let skillCount = null
-let agentCount = null
 // The instruction files Claude Code confirms it sent, by how they were loaded
 // (lib/context.js); and the on-demand ones it reported loading, with the
 // attachments sent in the main conversation, which confirm them.
@@ -163,7 +159,7 @@ const nestedTexts = []
 let model = ''
 let startedAt = 0
 const history = createHistory()
-// The last finished work's results card, for WIP once it's over.
+// The last finished work's results card, for Task once it's over.
 let lastCard = null
 // The state last kept for the session, as JSON.
 let kept = ''
@@ -384,7 +380,8 @@ async function restore($) {
     return null
   }
   if (!saved || typeof saved !== 'object') return null
-  if (TAB_IDS.includes(saved.tab)) tab = saved.tab
+  const savedTab = RENAMED_TABS[saved.tab] || saved.tab
+  if (TAB_IDS.includes(savedTab)) tab = savedTab
   if (MODES.includes(saved.mode) && compiled.rules.length) mode = saved.mode
   const isStages = typeof saved.stages?.current === 'string' && Array.isArray(saved.stages.reached) && saved.stages.reached.every((id) => typeof id === 'string')
   if (isStages) stages = { current: saved.stages.current, reached: [...saved.stages.reached] }
@@ -404,29 +401,9 @@ async function readReserved($) {
   }
 }
 
-// The names in the folder <path>, hidden ones left out; null when it can't be
-// listed.
-async function namesIn($, path) {
-  try {
-    const entries = await $.fs.list(path)
-    return entries.map((entry) => entry.name).filter((name) => !name.startsWith('.'))
-  } catch {
-    return null
-  }
-}
-
-// What the Project tab counts on disk: the project's skills and agents, in
-// Claude Code's own folders.
-async function readFolders($) {
-  skillCount = (await namesIn($, root + SKILLS))?.length ?? null
-  agentCount = (await namesIn($, root + AGENTS))?.length ?? null
-}
-
-// bash hey's listing of the project's context, and the plugins it has.
+// bash hey's listing of the project's instructions, context and work.
 async function readListing($) {
   contextListing = (await heyJson($, ['context:list', '--json'])) ?? contextListing
-  const plugins = await heyJson($, ['plugins:list', '--json'])
-  pluginCount = Array.isArray(plugins) ? plugins.length : null
   if (isPaneOpen) $.ui.invalidate('ui.render')
 }
 
@@ -484,14 +461,14 @@ const onDemandSent = () => [...onDemand].filter((path) => nestedTexts.some((text
 // Whether a piece of work is under way: a stage reached, and not done.
 const isUnderWay = (state) => Boolean(state.current) && state.current !== DONE
 
-// Opens the panel on <id>, as the person picked it; WIP when work brings it up.
+// Opens the panel on <id>, as the person picked it; Task when work brings it up.
 async function showTab($, id) {
   tab = id
   $.ui.invalidate('ui.render')
   await persist($)
 }
 
-// A piece of work began: WIP comes up, opening the panel, until the person
+// A piece of work began: Task comes up, opening the panel, until the person
 // picks another tab or closes it.
 async function workStarted($) {
   tab = WORK_TAB
@@ -553,9 +530,9 @@ function viewAt(now, columns) {
     columns,
     status,
     notices: noticesAt(now),
-    project: { isLoaded: isLoaded(), files: { start: files(sent.start), imports: files(sent.imports), memory: files(sent.memory), demand: display(onDemandSent()) }, counts: contextListing?.counts, skills: skillCount, agents: agentCount, plugins: pluginCount, update, tips, tip, expanded },
+    project: { isLoaded: isLoaded(), files: { start: files(sent.start), imports: files(sent.imports), memory: files(sent.memory), demand: display(onDemandSent()) }, update, tips, tip, expanded },
     context: { listing: contextListing, expanded },
-    wip: { stages: compiled.stages, state: stages, isWorking, frame, spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
+    task: { stages: compiled.stages, state: stages, isWorking, frame, spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
     usage: { latest: meter.latest(), now, startedAt, samples: history.samples(), stages: compiled.stages, spent: meter.stages(), total: meter.total(), tokens: meter.tokens(), model },
   }
 }
@@ -825,7 +802,6 @@ export function register(on) {
     await readReserved($)
     await publish($, derive(compiled, 'session', {}, SOURCE), { isWaiting: true })
     await readListing($)
-    await readFolders($)
     await readTips($)
     checkUpdate($)
     $.clock.every(UPDATE_EVERY, () => checkUpdate($))
@@ -858,7 +834,7 @@ export function register(on) {
     return next(e)
   })
 
-  // Claude Code watches dotHey's folder, so the Context tab follows its files
+  // Claude Code watches dotHey's folder, so the record tabs follow its files
   on('classic.SessionStart', async ($, e, next) => {
     const answer = (await next(e)) || {}
     if (!root) root = await $.session.root()

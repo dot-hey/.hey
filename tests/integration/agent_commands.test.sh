@@ -123,16 +123,115 @@ record() {
   printf -- '---\nname: x\ndescription: x\n%s---\n\nx\n' "${3:+status: $3$'\n'}" > "$DOTHEY/$1/$2.md"
 }
 
+# A context file <name> at the top of dotHey's folder, with <frontmatter>.
+context_file() {
+  printf -- '---\nname: x\ndescription: x\n%s---\n\nx\n' "${2:+$2$'\n'}" > "$DOTHEY/$1"
+}
+
+# The links map with dotHey's harness file appended to <destination>, and
+# dotHey's skills and agents linked.
+harness_links() {
+  settings "\"tasks\": {\"service\": \"file\"}, \"links\": {\"@hey:AGENTS.md\": [\"AGENTS.md\"], \"@dotheySkills\": [\".claude/skills/\"], \"@dotheyAgents\": [\".claude/agents\"], \"append\": {\"@harness:claude:imports/CLAUDE.md\": [\"$1\"]}}"
+}
+
+# The paths in <list> of the listing, one per line.
+listed() {
+  json "[.$1[].path] | .[]" "$OUTPUT"
+}
+
 # @tag f011
-test_context_lists_rules_and_files_and_leaves_out_ignored_ones() {
-  local rule=OWN_RULE.md hidden=HIDDEN.md
-  printf -- '---\nname: x\ndescription: x\ntype: rule\n---\n\nx\n' > "$DOTHEY/$rule"
-  printf -- '---\nname: x\ndescription: x\nignore: true\n---\n\nx\n' > "$DOTHEY/$hidden"
+test_instructions_are_agents_the_harness_files_the_preferences_and_the_rules_in_that_order() {
+  local rules
+  harness_links CLAUDE.md
+  printf 'x\n' > "$PROJECT/CLAUDE.md"
+  context_file USER.md
+  context_file OWN_RULE.md "type: rule"
+  rules=$(cd "$PROJECT" && grep -l '^type: rule$' "$(basename "$DOTHEY")"/*.md)
   hey context:list --json
   assert_succeeded
-  assert_same 1 "$(json "[.rules[] | select(.path | endswith(\"/$rule\"))] | length" "$OUTPUT")"
-  assert_same 0 "$(json "[.files[], .rules[] | select(.path | endswith(\"/$hidden\"))] | length" "$OUTPUT")"
-  assert_same "$(basename "$DOTHEY")" "$(json .dir "$OUTPUT")"
+  assert_same "$(printf '%s\n' "$(basename "$DOTHEY")/AGENTS.md" CLAUDE.md "$(basename "$DOTHEY")/USER.md" "$rules")" "$(listed instructions)"
+}
+
+# @tag f011
+test_a_file_nobody_marked_is_context_and_agents_is_not() {
+  context_file AGENTS.md
+  context_file NEW.md
+  context_file OTHER_TYPE.md "type: guide"
+  hey context:list --json
+  assert_contains "$(basename "$DOTHEY")/NEW.md" "$(listed files)"
+  assert_contains "$(basename "$DOTHEY")/OTHER_TYPE.md" "$(listed files)"
+  assert_not_contains "NEW.md" "$(listed instructions)"
+  assert_not_contains "AGENTS.md" "$(listed files)"
+  assert_contains "$(basename "$DOTHEY")/AGENTS.md" "$(listed instructions)"
+}
+
+# @tag f011
+test_an_instruction_file_that_is_not_there_or_ignored_is_left_out() {
+  harness_links CLAUDE.md
+  context_file IGNORED_RULE.md "type: rule"$'\n'"ignore: true"
+  hey context:list --json
+  assert_not_contains CLAUDE.md "$(listed instructions)"
+  assert_not_contains USER.md "$(listed instructions)"
+  assert_not_contains IGNORED_RULE.md "$(listed instructions)$(listed files)"
+}
+
+# @tag f011
+test_notes_and_reports_are_listed_newest_first() {
+  record Notes n001--old
+  touch -t 202601010001 "$DOTHEY/Notes/n001--old.md"
+  record Notes n002--new
+  touch -t 202601010002 "$DOTHEY/Notes/n002--new.md"
+  record Reports report001-audit
+  hey context:list --json
+  assert_same '[{"id":"n002","name":"new"},{"id":"n001","name":"old"}]' "$(json .notes "$OUTPUT")"
+  assert_same '["report001-audit"]' "$(json '[.reports[].name]' "$OUTPUT")"
+  assert_same 1 "$(json .counts.reports "$OUTPUT")"
+}
+
+# @tag f011
+test_tasks_still_in_play_are_listed_with_their_title_and_status() {
+  local kept
+  settings '"tasks": {"service": "file"}'
+  hey tasks:create "Kept task" --json
+  kept=$(json '.id' "$OUTPUT")
+  hey tasks:create "Finished task" --json
+  hey tasks:done "$(json '.id' "$OUTPUT")"
+  hey context:list --json
+  assert_same "[{\"id\":\"$kept\",\"title\":\"Kept task\",\"status\":\"todo\"}]" "$(json .tasks "$OUTPUT")"
+}
+
+# @tag f011
+test_tasks_kept_elsewhere_are_not_listed() {
+  settings '"tasks": {"service": "github"}'
+  hey context:list --json
+  assert_same null "$(printf '%s' "$OUTPUT" | jq -c .tasks)"
+}
+
+# @tag f011
+test_the_skills_and_agents_dothey_links_are_listed_by_name() {
+  local skills agents
+  harness_links CLAUDE.md
+  skills=$(for file in "$DOTHEY"/.core/{system,modules}/*/skills/*/SKILL.md; do [ -f "$file" ] && basename "$(dirname "$file")"; done | LC_ALL=C sort -u)
+  agents=$(for file in "$DOTHEY"/.core/{system,modules}/*/agents/*.md; do [ -f "$file" ] && basename "$file" .md; done | LC_ALL=C sort -u)
+  hey context:list --json
+  assert_not_empty "$skills"
+  assert_same "$skills" "$(json '.skills[]' "$OUTPUT")"
+  assert_same "$agents" "$(json '.agents[]' "$OUTPUT")"
+}
+
+# @tag f011
+test_no_skill_or_agent_is_listed_while_none_is_linked() {
+  settings '"links": {"@hey:AGENTS.md": ["AGENTS.md"]}'
+  hey context:list --json
+  assert_same '[[],[]]' "$(json '[.skills, .agents]' "$OUTPUT")"
+}
+
+# @tag f011
+test_a_harness_file_outside_the_project_is_never_listed() {
+  harness_links ../outside.md
+  printf 'x\n' > "$PROJECT/../outside.md"
+  hey context:list --json
+  assert_not_contains outside.md "$(listed instructions)"
 }
 
 # @tag f011
@@ -161,7 +260,7 @@ test_context_counts_every_record_of_each_kind() {
   settings '"tasks": {"service": "file"}'
   hey tasks:create "One task"
   hey context:list --json
-  assert_same '{"decisions":2,"features":0,"notes":1,"tasks":1,"xrays":0}' "$(json .counts "$OUTPUT")"
+  assert_same '{"decisions":2,"features":0,"notes":1,"reports":0,"tasks":1,"xrays":0}' "$(json .counts "$OUTPUT")"
 }
 
 # @tag f011
