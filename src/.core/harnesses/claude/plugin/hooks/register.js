@@ -15,7 +15,7 @@ import { changesText, withChanges } from './lib/changes.js'
 import { READY, currentStep, indicator, nothing, reply, reportCard, stepList } from './lib/components.js'
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { firstTip, MOD_TIPS, tipsOf } from './lib/tips.js'
-import { PANEL } from './lib/theme.js'
+import { PANEL, PANEL_ELSEWHERE, PANEL_SURFACES } from './lib/theme.js'
 import { chordsFrom } from './lib/keys.js'
 import { groupedByLoad, holds, NO_FILES, sentFiles } from './lib/context.js'
 import { cost, duration, outputText } from './lib/format.js'
@@ -96,6 +96,9 @@ let root = ''
 let step = { text: '', givesWay: false }
 let stages = initial()
 let isPaneOpen = false
+// An open the session wanted, unasked, while no surface that draws the panel
+// was there: the first one to attach opens it
+let isPaneHeld = false
 // How much shows (lib/modes.js).
 let mode = DEFAULT_MODE
 let isWorking = false
@@ -477,7 +480,7 @@ async function showTab($, id) {
 // picks another tab or closes it.
 async function workStarted($) {
   tab = WORK_TAB
-  if (!isPaneOpen) await toggleStatus($).catch(() => {})
+  if (!isPaneOpen) await toggleStatus($, { isAsked: false }).catch(() => {})
 }
 
 // <path> from the project's root when inside it, as it is otherwise.
@@ -676,11 +679,13 @@ async function publish($, events, { isWaiting = false } = {}) {
   const stage = stageNow()
   if (events.some((event) => event.name.startsWith('hey.records.'))) listed.clear()
   const effects = handle(compiled, events, { stages: compiled.stages, state: stages, steps: compiled.steps, isPanelOpen: isPaneOpen }, reactionTo)
-  // The stage that starts a piece of work opens the panel, so it's no toast
+  // The stage that starts a piece of work opens the panel, so it's no toast,
+  // unless no surface here draws the panel
   const moved = effects.findLast((effect) => effect.type === 'stage')?.state
   const isStarting = Boolean(moved) && isUnderWay(moved) && (!isUnderWay(before) || !before.reached.every((id) => moved.reached.includes(id)))
+  const isShownOpening = isStarting && (await canShowPanel($))
   for (const effect of effects) {
-    if (isStarting && effect.type === 'toast') continue
+    if (isShownOpening && effect.type === 'toast') continue
     if (effect.type === 'stage') stages = effect.state
     else if (effect.type === 'toast') {
       if (hasToasts()) await $.ui.toast(effect.text)
@@ -709,12 +714,25 @@ async function publish($, events, { isWaiting = false } = {}) {
   if (isWaiting) await reading
 }
 
-// Opens or closes the status panel, a third of the window wide.
-async function toggleStatus($) {
+// Whether a surface the session draws on shows the panel (PANEL_SURFACES).
+async function canShowPanel($) {
+  const surfaces = await $.session.surfaces().catch(() => [])
+  return surfaces.some((surface) => PANEL_SURFACES.includes(surface))
+}
+
+// Opens or closes the status panel, a third of the window wide. Where no
+// surface draws it, it stays closed: asked (<isAsked>), a toast says where it
+// shows; unasked, the first surface to attach that draws it opens it.
+async function toggleStatus($, { isAsked = true } = {}) {
   if (isPaneOpen) {
     isPaneOpen = false
     await $.ui.close({ id: PANE })
+  } else if (!(await canShowPanel($))) {
+    if (isAsked) await $.ui.toast(PANEL_ELSEWHERE)
+    else isPaneHeld = true
+    return
   } else {
+    isPaneHeld = false
     isPaneOpen = true
     await $.ui.open({ id: PANE, title: 'dotHey · status', ...(columns ? { columns: Math.max(28, Math.floor(columns / 3)) } : {}) })
   }
@@ -821,8 +839,16 @@ export function register(on) {
     }
     // After a reload the panel is as it was; else it opens until dotHey is ready
     const isPaneWanted = wasOpen ?? (Boolean(status?.status) && status.status !== READY)
-    if (isPaneWanted && !isPaneOpen) await toggleStatus($).catch(() => {})
+    if (isPaneWanted && !isPaneOpen) await toggleStatus($, { isAsked: false }).catch(() => {})
     return next(e)
+  })
+
+  // A surface that draws the panel attached: an open held back for want of
+  // one happens now (a web session, before its tab connects)
+  on('session.attach', async ($, e, next) => {
+    const attached = await next(e)
+    if (isPaneHeld && !isPaneOpen && PANEL_SURFACES.includes(e.surface)) await toggleStatus($, { isAsked: false }).catch(() => {})
+    return attached
   })
 
   // The session's measures, as they change

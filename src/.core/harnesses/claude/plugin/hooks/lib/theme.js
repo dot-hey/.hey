@@ -60,3 +60,9 @@ export const TAB = {
 // framed.
 export const CARD = { borderStyle: 'round', paddingX: 1 }
 export const PANEL = { paddingX: 1 }
+
+// The surfaces that draw the panel as built (f011): a terminal, wherever it
+// runs, and the Claude apps. An editor's own interface (vscode) and any surface
+// added later stay without it until listed here.
+export const PANEL_SURFACES = ['terminal', 'desktop', 'mobile']
+export const PANEL_ELSEWHERE = "dotHey: the status panel shows in a terminal or the Claude apps, not here."

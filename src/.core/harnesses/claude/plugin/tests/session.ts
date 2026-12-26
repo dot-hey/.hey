@@ -48,6 +48,7 @@ export function session(on, { surfaces = ['terminal'], fail = false, failOn = []
   on('session.start', () => ({ cwd: '/work' }))
   on('session.root', () => ({ value: '/work' }))
   on('session.surfaces', () => ({ value: surfaces }))
+  on('session.attach', ($, e) => ({ clientId: e.clientId }))
   on('session.id', () => ({ value: id() }))
   on('session.end', () => ({ sessionId: id() }))
   on('session.compact', ($, e) => ({ messages: e.messages }))

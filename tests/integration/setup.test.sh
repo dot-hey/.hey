@@ -12,9 +12,16 @@ test_the_chosen_harness_reads_dothey() {
   outcome_of claude claude
   assert_succeeded
   assert_links_to "$DOTHEY/AGENTS.md" "$PROJECT/AGENTS.md"
-  assert_holds @AGENTS.md "$PROJECT/CLAUDE.md"
   assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.claude/skills/hey-onboarding"
+}
+
+# Claude Code reads AGENTS.md where the project has no CLAUDE.md
+test_no_claude_md_is_made_where_the_project_has_none() {
+  outcome_of claude claude
+  assert_succeeded
+  assert_absent "$PROJECT/CLAUDE.md"
   assert_absent "$PROJECT/.claude/CLAUDE.md"
+  assert_empty "$(setting '.links.append["@harness:claude:imports/CLAUDE.md"]')"
 }
 
 # @tag f006

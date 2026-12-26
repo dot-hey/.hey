@@ -7,7 +7,6 @@
     ".claude/"
   ],
   "instructions": {
-    "create": "CLAUDE.md",
     "existing": [
       "CLAUDE.md",
       ".claude/CLAUDE.md"
