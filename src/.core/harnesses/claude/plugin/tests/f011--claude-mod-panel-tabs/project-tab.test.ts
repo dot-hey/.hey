@@ -19,19 +19,31 @@ async function tabShowsOnce($, text) {
 
 // Golden
 
-test('Project shows every group with something in it, in alphabetical order', async ($, on) => {
+test('Project shows Context first, the records in alphabetical order, then agents and skills last', async ($, on) => {
   session(on, { status: () => READY, answers: withListing({ agents: ['reviewer'] }) })
   await start($)
   const pane = await onTab($, 'project')
   const titles = await titlesIn(pane)
-  expect(titles).toEqual(['Agents', 'Context', 'Decisions', 'Features', 'Instructions', 'Notes', 'Reports', 'Skills', 'Tasks', 'Xrays'])
+  expect(titles).toEqual(['Context', 'Decisions', 'Features', 'Notes', 'Reports', 'Tasks', 'Xrays', 'Agents', 'Skills'])
+})
+
+test('Context holds the instructions and the context files, in one alphabetical list', async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  await start($)
+  const pane = await onTab($, 'project')
+  await pane.press({ key: 'more:context' })
+  const expected = [...LISTING.instructions, ...LISTING.files].map((file) => file.path).sort((a, b) => a.localeCompare(b))
+  const rows = (await pane.findAll({ type: 'Text' })).map((node) => String(node.text)).filter((text) => expected.includes(text))
+  expect(rows).toEqual(expected)
+  expect(await shown(pane, new RegExp('─ Context ' + expected.length + ' '))).toBe(true)
+  expect(await shown(pane, /─ Instructions/)).toBe(false)
 })
 
 test("each group's title carries its count", async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
   const pane = await onTab($, 'project')
-  const counts = [['Context', LISTING.files], ['Instructions', LISTING.instructions], ['Features', LISTING.features], ['Tasks', LISTING.tasks], ['Skills', LISTING.skills]]
+  const counts = [['Features', LISTING.features], ['Tasks', LISTING.tasks], ['Skills', LISTING.skills]]
   for (const [title, rows] of counts) expect(await shown(pane, new RegExp('─ ' + title + ' ' + rows.length + ' '))).toBe(true)
 })
 
@@ -41,7 +53,7 @@ test('files and records show as their path, with its extension, and their mark',
   const pane = await onTab($, 'project')
   const built = sorted(LISTING.features.map((record) => record.path))[0]
   const task = sorted(LISTING.tasks.map((one) => one.path))[0]
-  const rows = [sorted(LISTING.instructions.map((file) => file.path))[0], sorted(LISTING.files.map((file) => file.path))[0], LISTING.decisions[0].path + ' ✓', built, task, LISTING.xrays[0].path + ' ' + LISTING.xrays[0].waiting + ' 🛎️', LISTING.reports[0].path]
+  const rows = [sorted([...LISTING.instructions, ...LISTING.files].map((file) => file.path))[0], LISTING.decisions[0].path + ' ✓', built, task, LISTING.xrays[0].path + ' ' + LISTING.xrays[0].waiting + ' 🛎️', LISTING.reports[0].path]
   for (const text of rows) expect(await shown(pane, new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBe(true)
   expect(await shown(pane, /\[doing\]|\[todo\]/)).toBe(true)
 })

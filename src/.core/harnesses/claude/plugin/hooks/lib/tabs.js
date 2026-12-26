@@ -133,7 +133,7 @@ function contextRows(el, project, on) {
   return rows
 }
 
-// dotHey: its version, tips, the context window and usage.
+// dotHey: its version, tips, the context window, plugins and usage.
 function dotheyTab(el, view, on) {
   const { status, project } = view
   const children = []
@@ -154,6 +154,8 @@ function dotheyTab(el, view, on) {
   if (status?.status && !isReady && status.next) children.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', status.next)]))
 
   children.push(section(el, 'Context window', contextRows(el, project, on)))
+  const plugins = list(project.plugins).map((plugin) => String(plugin?.name || '')).filter(Boolean).sort(byText)
+  children.push(recordGroup(el, 'Plugins', 'more:plugins', plugins, project.expanded, on.expand))
   children.push(section(el, 'Usage', usageRows(el, view.usage)))
   return children
 }
@@ -185,29 +187,33 @@ const byText = (a, b) => a.localeCompare(b)
 // A file or record as a row: its path from the project's root, then <mark>.
 const pathRow = (mark = () => '') => (entry) => String(entry?.path || '') + mark(entry)
 
-// The groups of Project, each [title, key, rows], from bash hey's listing.
-const projectGroups = (listing) => [
-  ['Agents', 'agents', list(listing.agents).map(String)],
-  ['Context', 'files', list(listing.files).map(pathRow())],
+// The groups of Project, each [title, key, rows], from bash hey's listing:
+// Context (the instructions and the context files, in one list) first, the
+// records in alphabetical order, then what the harness is given, agents and
+// skills, last.
+const contextGroup = (listing) => ['Context', 'context', [...list(listing.instructions), ...list(listing.files)].map(pathRow())]
+const recordGroups = (listing) => [
   ['Decisions', 'decisions', list(listing.decisions).map(pathRow((record) => chip(record.status)))],
   ['Features', 'features', list(listing.features).map(pathRow((record) => chip(record.stage)))],
-  ['Instructions', 'instructions', list(listing.instructions).map(pathRow())],
   ['Notes', 'notes', list(listing.notes).map(pathRow())],
   ['Reports', 'reports', list(listing.reports).map(pathRow())],
-  ['Skills', 'skills', list(listing.skills).map(String)],
   ['Tasks', 'tasks', list(listing.tasks).map(pathRow((task) => chip(task.status)))],
   ['Xrays', 'xrays', list(listing.xrays).map(pathRow((record) => (record.waiting > 0 ? ' ' + record.waiting + ' 🛎️' : chip(record.status))))],
 ]
+const harnessGroups = (listing) => [
+  ['Agents', 'agents', list(listing.agents).map(String)],
+  ['Skills', 'skills', list(listing.skills).map(String)],
+]
+const byTitle = ([a], [b]) => byText(a, b)
+const projectGroups = (listing) => [contextGroup(listing), ...recordGroups(listing).sort(byTitle), ...harnessGroups(listing).sort(byTitle)]
 
-// Project: the project's instructions, context and work, the groups and
-// their rows in alphabetical order.
+// Project: the project's instructions, context and work, each group's rows
+// in alphabetical order.
 function projectTab(el, view, on) {
   const listing = view.context.listing
   if (!listing) return [span(el, 'muted', "The project's context couldn't be read yet.")]
   const expanded = view.context.expanded
-  return projectGroups(listing)
-    .sort(([a], [b]) => byText(a, b))
-    .map(([title, key, rows]) => recordGroup(el, title, 'more:' + key, [...rows].sort(byText), expanded, on.expand))
+  return projectGroups(listing).map(([title, key, rows]) => recordGroup(el, title, 'more:' + key, [...rows].sort(byText), expanded, on.expand))
 }
 
 // Task: the work under way, or what the last one came to.

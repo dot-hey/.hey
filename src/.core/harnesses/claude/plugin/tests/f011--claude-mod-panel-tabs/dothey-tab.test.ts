@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import { COMPOSE, USAGE, session, start } from '../session.ts'
 import { firstTip, MOD_TIPS, tipsOf } from '../../hooks/lib/tips.js'
-import { DIRS, LISTING, NEWER, PLUGINS, READY, SAME, SETTING_UP, answering, answeringContext, contextOf, instructionFile, loaded, nestedMemory, onTab, shown } from './panel.ts'
+import { DIRS, LISTING, NEWER, PLUGINS, READY, SAME, SETTING_UP, answering, answeringContext, contextOf, instructionFile, loaded, nestedMemory, onTab, shown, tabShows } from './panel.ts'
 
 const HOUR = 60 * 60000
 // The Context group's lists, by how their files were loaded.
@@ -92,6 +92,18 @@ test('an on-demand file is listed once Claude Code loaded it and its attachment 
 
 // Edge
 
+test('with no plugin installed, no Plugins group shows', async ($, on) => {
+  session(on, { status: () => READY, answers: answering({ 'plugins:list --json': [] }) })
+  await start($)
+  expect(await tabShows($, 'dothey', /─ Plugins/)).toBe(false)
+})
+
+test('a plugins list that fails shows no Plugins group', async ($, on) => {
+  session(on, { status: () => READY, answers: answering(), failOn: ['plugins:list'] })
+  await start($)
+  expect(await tabShows($, 'dothey', /─ Plugins/)).toBe(false)
+})
+
 test('with no tip to pick from, the start is the first place', async () => {
   expect(firstTip('any', 0)).toBe(0)
 })
@@ -149,14 +161,14 @@ test("a compaction of the main conversation starts the lists over", async ($, on
   for (const group of GROUPS) expect(await countIn($, group)).toBeUndefined()
 })
 
-test('dotHey shows the version, tips, the context window and usage, in that order, and no counts of records', async ($, on) => {
+test('dotHey shows the version, tips, the context window, plugins and usage, in that order, and no counts of records', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   answeringContext(on)
   await start($)
   await $.prompt.context(contextOf([instructionFile('CLAUDE.md')]))
   await $.session.measure({ ...USAGE, cost: { usd: 1 }, changed: ['cost'] })
   const pane = await onTab($, 'dothey')
-  const order = await Promise.all(['─ Tips', '─ Context window', '─ Usage'].map(async (title) => (await pane.findAll({ type: 'Text' })).findIndex((node) => String(node.text).startsWith(title))))
+  const order = await Promise.all(['─ Tips', '─ Context window', '─ Plugins', '─ Usage'].map(async (title) => (await pane.findAll({ type: 'Text' })).findIndex((node) => String(node.text).startsWith(title))))
   expect(order.every((index) => index >= 0)).toBe(true)
   expect([...order].sort((a, b) => a - b)).toEqual(order)
   for (const key of ['count:features', 'count:skills', 'count:plugins']) expect(await pane.find({ key })).toBeUndefined()
@@ -175,6 +187,17 @@ test('sessions start at different tips, each among them', async () => {
   const starts = Array.from({ length: 50 }, (_, n) => firstTip(crypto.randomUUID() + n, count))
   expect(new Set(starts).size).toBeGreaterThan(1)
   expect(starts.every((start) => Number.isInteger(start) && start >= 0 && start < count)).toBe(true)
+})
+
+test('the installed plugins are listed by name, in alphabetical order, with their count', async ($, on) => {
+  const plugins = [{ name: 'acme/zeta', origin: 'acme/zeta', ref: 'main', commit: 'a' }, ...PLUGINS]
+  session(on, { status: () => READY, answers: answering({ 'plugins:list --json': plugins }) })
+  await start($)
+  const pane = await onTab($, 'dothey')
+  const names = plugins.map((plugin) => plugin.name).sort((a, b) => a.localeCompare(b))
+  const rows = (await pane.findAll({ type: 'Text' })).map((node) => String(node.text)).filter((text) => names.includes(text))
+  expect(rows).toEqual(names)
+  expect(await shown(pane, new RegExp('─ Plugins ' + plugins.length + ' '))).toBe(true)
 })
 
 test('a tip shows, and › and ‹ move through them', async ($, on) => {
@@ -239,4 +262,14 @@ test('a latest version that is not a release is not shown', async ($, on) => {
   const pane = await onTab($, 'dothey')
   expect(await shown(pane, /rm -rf/)).toBe(false)
   expect(await shown(pane, /bash hey upgrade/)).toBe(false)
+})
+
+test("a plugin's crafted name shows as plain text on one line", async ($, on) => {
+  const crafted = { name: 'evil\u001b[31m\nsecond-line' + 'x'.repeat(300), origin: 'x', ref: 'main', commit: 'a' }
+  session(on, { status: () => READY, answers: answering({ 'plugins:list --json': [crafted] }) })
+  await start($)
+  const pane = await onTab($, 'dothey')
+  const row = await pane.find({ type: 'Text', text: /evil/ })
+  expect(row?.text).not.toMatch(/[\u0000-\u001f\u007f]/)
+  expect(row?.text.length).toBeLessThan(crafted.name.length)
 })

@@ -147,9 +147,10 @@ const expanded = new Set()
 let tip = 0
 let tips = MOD_TIPS
 // What the panel reads of the project and the session: bash hey's listing of
-// its instructions, context and work, the last update check, the model, and
-// when the session started.
+// its instructions, context and work, the plugins, the last update check, the
+// model, and when the session started.
 let contextListing = null
+let plugins = null
 let update = null
 // The instruction files Claude Code confirms it sent, by how they were loaded
 // (lib/context.js); and the on-demand ones it reported loading, with the
@@ -402,9 +403,12 @@ async function readReserved($) {
   }
 }
 
-// bash hey's listing of the project's instructions, context and work.
+// bash hey's listing of the project's instructions, context and work, and
+// the plugins installed.
 async function readListing($) {
   contextListing = (await heyJson($, ['context:list', '--json'])) ?? contextListing
+  const installed = await heyJson($, ['plugins:list', '--json'])
+  plugins = Array.isArray(installed) ? installed : null
   if (isPaneOpen) $.ui.invalidate('ui.render')
 }
 
@@ -531,7 +535,7 @@ function viewAt(now, columns) {
     columns,
     status,
     notices: noticesAt(now),
-    project: { isLoaded: isLoaded(), files: { start: files(sent.start), imports: files(sent.imports), memory: files(sent.memory), demand: display(onDemandSent()) }, update, tips, tip, expanded },
+    project: { isLoaded: isLoaded(), files: { start: files(sent.start), imports: files(sent.imports), memory: files(sent.memory), demand: display(onDemandSent()) }, plugins, update, tips, tip, expanded },
     context: { listing: contextListing, expanded },
     task: { stages: compiled.stages, state: stages, isWorking, frame, spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
     usage: { latest: meter.latest(), now, startedAt, samples: history.samples(), stages: compiled.stages, spent: meter.stages(), total: meter.total(), tokens: meter.tokens(), model },
