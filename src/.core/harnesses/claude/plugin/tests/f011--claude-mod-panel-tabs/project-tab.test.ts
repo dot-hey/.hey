@@ -19,6 +19,18 @@ async function tabShowsOnce($, text) {
 
 // Golden
 
+test("Project opens with the project's name in bold and its description under it", async ($, on) => {
+  session(on, { status: () => READY, answers: answering() })
+  await start($)
+  const pane = await onTab($, 'project')
+  const texts = (await pane.findAll({ type: 'Text' })).map((node) => String(node.text))
+  const name = await pane.find({ type: 'Text', text: LISTING.project.name })
+  expect(name?.props.weight).toBe('bold')
+  expect(texts.indexOf(LISTING.project.description)).toBeGreaterThan(texts.indexOf(LISTING.project.name))
+  expect(texts.indexOf(LISTING.project.description)).toBeLessThan(texts.findIndex((text) => text.startsWith('─ Context')))
+  for (const label of [/^Name/, /^About/, /─ Overview/]) expect(await shown(pane, label)).toBe(false)
+})
+
 test('Project shows Context first, the records in alphabetical order, then agents and skills last', async ($, on) => {
   session(on, { status: () => READY, answers: withListing({ agents: ['reviewer'] }) })
   await start($)
@@ -90,6 +102,30 @@ test("a file changed in dotHey's folder redraws the lists", async ($, on) => {
 
 // Edge
 
+test('with no name, only the description shows, and with neither the groups start the tab', async ($, on) => {
+  session(on, { status: () => READY, answers: withListing({ project: { name: null, description: LISTING.project.description } }) })
+  await start($)
+  const pane = await onTab($, 'project')
+  expect(await shown(pane, LISTING.project.description)).toBe(true)
+  expect((await pane.findAll({ type: 'Text' })).some((node) => node.props.weight === 'bold' && !String(node.text).startsWith(' '))).toBe(false)
+})
+
+test('a listing with no project draws the groups first', async ($, on) => {
+  const { project, ...older } = LISTING
+  session(on, { status: () => READY, answers: answering({ 'context:list --json': older }) })
+  await start($)
+  const pane = await onTab($, 'project')
+  const texts = (await pane.findAll({ type: 'Text' })).map((node) => String(node.text)).filter((text) => text.trim())
+  expect(texts.findIndex((text) => text.startsWith('─ Context'))).toBe(texts.findIndex((text) => !/^ (Task|Project|dotHey) $/.test(text) && !/^─+$/.test(text)))
+})
+
+test('a name or description that is not text is not drawn', async ($, on) => {
+  session(on, { status: () => READY, answers: withListing({ project: { name: 42, description: { evil: true } } }) })
+  await start($)
+  const pane = await onTab($, 'project')
+  for (const text of [/^42$/, /evil/, /object/]) expect(await shown(pane, text)).toBe(false)
+})
+
 test('a group with nothing in it is not drawn', async ($, on) => {
   session(on, { status: () => READY, answers: withListing({ agents: [], xrays: [], tasks: null }) })
   await start($)
@@ -124,4 +160,17 @@ test("a record's crafted path shows as plain text on one line", async ($, on) =>
   const row = await pane.find({ type: 'Text', text: /evil/ })
   expect(row?.text).not.toMatch(/[\u0000-\u001f\u007f]/)
   expect(row?.text.length).toBeLessThan(crafted.path.length)
+})
+
+test("a crafted name and description show as plain text, the name on one line", async ($, on) => {
+  const name = 'evil\u001b[31m\nname' + 'x'.repeat(300)
+  const description = 'bad\u0007\ntext' + 'y'.repeat(900)
+  session(on, { status: () => READY, answers: withListing({ project: { name, description } }) })
+  await start($)
+  const pane = await onTab($, 'project')
+  const shownName = await pane.find({ type: 'Text', text: /evil/ })
+  const shownDescription = await pane.find({ type: 'Text', text: /bad/ })
+  for (const row of [shownName, shownDescription]) expect(row?.text).not.toMatch(/[\u0000-\u001f\u007f]/)
+  expect(shownName?.text.length).toBeLessThan(name.length)
+  expect(shownDescription?.text.length).toBeLessThan(description.length)
 })

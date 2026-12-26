@@ -12,6 +12,7 @@ export const SETTING_UP = { ...READY, status: 'HEY-CONTEXT', next: 'Run the hey-
 const feature = (n: number) => ({ id: 'f00' + n, name: 'feature-' + n, path: '.hey/Features/f00' + n + '--feature-' + n + '.md', stage: n === 5 ? 'planned' : 'built' })
 export const LISTING = {
   dir: '.hey',
+  project: { name: 'Acme', description: 'A shop for things, run by a small team.' },
   instructions: [{ path: '.hey/AGENTS.md', name: 'AGENTS.md' }, { path: 'CLAUDE.md', name: 'CLAUDE.md' }, { path: '.hey/USER.md', name: 'USER.md' }, { path: '.hey/RULES.md', name: 'RULES.md' }, { path: '.hey/SECURITY.md', name: 'SECURITY.md' }],
   files: [{ path: '.hey/PRODUCT.md', name: 'PRODUCT.md' }, { path: '.hey/DESIGN.md', name: 'DESIGN.md' }],
   features: [5, 4, 3, 2, 1].map(feature),

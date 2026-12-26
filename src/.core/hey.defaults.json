@@ -1,4 +1,9 @@
 {
+  "project": {
+    "_description": "The project's name and description, as the agent wrote them at setup. The status panel shows them at the top of its Project tab.",
+    "name": "",
+    "description": ""
+  },
   "general": {
     "timezone": ""
   },

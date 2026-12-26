@@ -22,6 +22,8 @@ export const TAB_IDS = TABS.map((tab) => tab.id)
 // wide one of its rows gets, and the bars' width.
 const FIRST = 3
 const ROW_WIDTH = 72
+// The most of the project's description Project shows: a few rows' worth.
+const DESCRIPTION_WIDTH = 3 * ROW_WIDTH
 const BAR_WIDTH = 16
 const RULE_WIDTH = 30
 // The column the labels of a tab's rows fill, and the meters' labels.
@@ -207,13 +209,24 @@ const harnessGroups = (listing) => [
 const byTitle = ([a], [b]) => byText(a, b)
 const projectGroups = (listing) => [contextGroup(listing), ...recordGroups(listing).sort(byTitle), ...harnessGroups(listing).sort(byTitle)]
 
-// Project: the project's instructions, context and work, each group's rows
-// in alphabetical order.
+// The project's name, in bold, and its description under it, each only
+// when it's text; no label, no heading.
+function projectHeading(el, project) {
+  const isText = (value) => typeof value === 'string' && plainText(value) !== ''
+  const rows = []
+  if (isText(project?.name)) rows.push(span(el, 'text', recordText(project.name), { weight: 'bold' }))
+  if (isText(project?.description)) rows.push(span(el, 'text', clip(plainText(project.description), DESCRIPTION_WIDTH)))
+  return rows.length ? el.Box({ flexDirection: 'column', children: rows }) : null
+}
+
+// Project: the project's name and description, then its instructions,
+// context and work, each group's rows in alphabetical order.
 function projectTab(el, view, on) {
   const listing = view.context.listing
   if (!listing) return [span(el, 'muted', "The project's context couldn't be read yet.")]
   const expanded = view.context.expanded
-  return projectGroups(listing).map(([title, key, rows]) => recordGroup(el, title, 'more:' + key, [...rows].sort(byText), expanded, on.expand))
+  const groups = projectGroups(listing).map(([title, key, rows]) => recordGroup(el, title, 'more:' + key, [...rows].sort(byText), expanded, on.expand))
+  return [projectHeading(el, listing.project), ...groups]
 }
 
 // Task: the work under way, or what the last one came to.

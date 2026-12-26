@@ -35,5 +35,5 @@ assert_lets_through() {
 
 # The settings of a project whose setup and context are done.
 ready_settings() {
-  edit_settings '.state.setup = {harnesses: ["claude"], pending: [], done: ["context"]} | .state.isReady = true'
+  edit_settings '.state.setup = {harnesses: ["claude"], pending: [], done: ["context"]} | .state.isReady = true | .project = {name: "Acme", description: "A shop for things."}'
 }

@@ -114,6 +114,21 @@ test_the_status_gives_where_setup_stands_and_the_next_step() {
   assert_same HEY-CONTEXT "$(json .status "$OUTPUT")"
 }
 
+# @tag f011
+test_the_status_asks_for_the_project_once_the_context_is_ready() {
+  local next
+  hey codes:explain HEY-PROJECT --json
+  assert_succeeded
+  next=$(json .next "$OUTPUT")
+  edit_settings '.state.setup = {harnesses: ["claude"], pending: []} | .state.isReady = true'
+  hey status:show --json
+  assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
+  assert_same "$next" "$(json .next "$OUTPUT")"
+  edit_settings '.project = {name: "Acme", description: "A shop for things."}'
+  hey status:show --json
+  assert_same READY "$(json .status "$OUTPUT")"
+}
+
 # --- context:list (f011)
 
 # A record <dir>/<name>.md with the frontmatter <status>, as its newest when
@@ -226,6 +241,32 @@ test_no_skill_or_agent_is_listed_while_none_is_linked() {
   settings '"links": {"@hey:AGENTS.md": ["AGENTS.md"]}'
   hey context:list --json
   assert_same '[[],[]]' "$(json '[.skills, .agents]' "$OUTPUT")"
+}
+
+# @tag f011
+test_the_project_name_and_description_are_given_as_hey_json_holds_them() {
+  local name="Acme" description="A shop for things."
+  settings "\"project\": {\"name\": \"$name\", \"description\": \"$description\"}"
+  hey context:list --json
+  assert_same "$(jq -nc --arg n "$name" --arg d "$description" '{name: $n, description: $d}')" "$(json .project "$OUTPUT")"
+}
+
+# @tag f011
+test_a_project_name_missing_empty_or_not_text_is_null() {
+  settings '"project": {"name": "", "description": 42}'
+  hey context:list --json
+  assert_same '{"name":null,"description":null}' "$(printf '%s' "$OUTPUT" | jq -c .project)"
+  settings
+  hey context:list --json
+  assert_same '{"name":null,"description":null}' "$(printf '%s' "$OUTPUT" | jq -c .project)"
+}
+
+# @tag f011
+test_a_crafted_project_description_stays_one_json_string() {
+  local crafted='a"b\\c'$'\n''second'
+  settings "\"project\": {\"name\": \"x\", \"description\": $(jq -nc --arg d "$crafted" '$d')}"
+  hey context:list --json
+  assert_same "$crafted" "$(printf '%s' "$OUTPUT" | jq -r .project.description)"
 }
 
 # @tag f011

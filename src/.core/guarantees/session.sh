@@ -81,6 +81,21 @@ core.guarantees.session::preferences() {
   SESSION_PREFERENCES="- $(hey::relative "$1"): read it before your first reply."
 }
 
+# The hey.json keys that name and describe the project (f011).
+SESSION_PROJECT_KEYS="name description"
+
+# Whether hey.json holds the project's name and description, each as text with
+# more than spaces in it.
+core.guarantees.session::has_project() {
+  local key value
+  for key in $SESSION_PROJECT_KEYS; do
+    value=$(hey::json_value "$SETTINGS_FILE" ".project.$key" 2>/dev/null) || return 1
+    [[ "$value" == \"* ]] || return 1
+    value=$(framework.helpers.json::values "$value" .)
+    [ -n "${value//[[:space:]]/}" ] || return 1
+  done
+}
+
 # The code for where setup stands: READY, or the step that's due.
 core.guarantees.session::status() {
   local harnesses pending ready
@@ -95,6 +110,8 @@ core.guarantees.session::status() {
     printf 'HEY-SETUP\n'
   elif [ "$ready" != true ]; then
     printf 'HEY-CONTEXT\n'
+  elif ! core.guarantees.session::has_project; then
+    printf 'HEY-PROJECT\n'
   else
     printf 'READY\n'
   fi

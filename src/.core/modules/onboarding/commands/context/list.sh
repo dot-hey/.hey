@@ -40,14 +40,17 @@ Usage:
   bash hey context:list [--json]
 
 Options:
-  --json       Print {"dir", "instructions": [{"path", "name"}], "files":
-               [{"path", "name"}], "features": [{"id", "name", "path",
-               "stage"}], "decisions": [{"id", "name", "path", "status"}],
-               "notes": [{"id", "name", "path"}], "xrays": [{"id", "name",
-               "path", "status", "waiting"}], "reports": [{"path", "name"}],
-               "tasks": [{"id", "title", "path", "status"}], "skills": [<name>], "agents": [<name>], "counts":
-               {"decisions", "features", "notes", "reports", "tasks",
-               "xrays"}}; tasks is null when they aren't files here.
+  --json       Print {"dir", "project": {"name", "description"},
+               "instructions": [{"path", "name"}], "files": [{"path",
+               "name"}], "features": [{"id", "name", "path", "stage"}],
+               "decisions": [{"id", "name", "path", "status"}], "notes":
+               [{"id", "name", "path"}], "xrays": [{"id", "name", "path",
+               "status", "waiting"}], "reports": [{"path", "name"}],
+               "tasks": [{"id", "title", "path", "status"}], "skills":
+               [<name>], "agents": [<name>], "counts": {"decisions",
+               "features", "notes", "reports", "tasks", "xrays"}}; tasks is
+               null when they aren't files here, and a project name or
+               description null when hey.json holds no text for it.
   -h, --help   Show this help.
 EOF2
 }
@@ -177,6 +180,18 @@ links_any() {
   return 1
 }
 
+# hey.json's project.<key> as a JSON string, or null when it's missing,
+# empty or not text.
+project_text() {
+  local value
+  value=$(hey::json_value "$SETTINGS_FILE" ".project.$1" 2>/dev/null) || { printf 'null'; return 0; }
+  case "$value" in
+    '""') printf 'null' ;;
+    \"*) printf '%s' "$value" ;;
+    *) printf 'null' ;;
+  esac
+}
+
 # The roots link reads skills and agents from: dotHey's parts, then plugins.
 set_roots() {
   paths::modules
@@ -231,8 +246,9 @@ task_count() {
 
 handle() {
   [ $# -eq 0 ] || framework.console.output::fail_as "$EXIT_USAGE" "context:list takes no arguments."
-  printf '{"dir":%s,"instructions":%s,"files":%s,"features":%s,"decisions":%s,"notes":%s,"xrays":%s,"reports":%s,"tasks":%s,"skills":%s,"agents":%s,"counts":{"decisions":%s,"features":%s,"notes":%s,"reports":%s,"tasks":%s,"xrays":%s}}\n' \
+  printf '{"dir":%s,"project":{"name":%s,"description":%s},"instructions":%s,"files":%s,"features":%s,"decisions":%s,"notes":%s,"xrays":%s,"reports":%s,"tasks":%s,"skills":%s,"agents":%s,"counts":{"decisions":%s,"features":%s,"notes":%s,"reports":%s,"tasks":%s,"xrays":%s}}\n' \
     "$(framework.helpers.json::string "$(hey::relative "$DOTHEY_ROOT")")" \
+    "$(project_text name)" "$(project_text description)" \
     "$(instructions | as_list)" "$(context_files | as_list)" \
     "$(features | as_list)" "$(decisions | as_list)" "$(notes | as_list)" "$(xrays | as_list)" "$(reports | as_list)" \
     "$(tasks)" "$(skill_names | name_list)" "$(agent_names | name_list)" \

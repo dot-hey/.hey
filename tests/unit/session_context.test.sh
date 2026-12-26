@@ -31,6 +31,30 @@ test_a_session_is_told_where_the_project_stands() {
   assert_not_contains "{" "$OUTPUT"
 }
 
+# @tag f011
+test_a_ready_project_without_its_name_and_description_is_told_to_write_them() {
+  edit_settings 'del(.project.name)'
+  start
+  assert_contains "status: HEY-PROJECT" "$OUTPUT"
+}
+
+# @tag f011
+test_a_name_or_description_that_only_looks_written_counts_as_missing() {
+  edit_settings '.project = {name: "   ", description: "A shop."}'
+  start
+  assert_contains "status: HEY-PROJECT" "$OUTPUT"
+  edit_settings '.project = {name: "Acme", description: 42}'
+  start
+  assert_contains "status: HEY-PROJECT" "$OUTPUT"
+}
+
+# @tag f011
+test_the_context_still_due_comes_before_the_project() {
+  edit_settings '.state.isReady = false | del(.project)'
+  start
+  assert_contains "status: HEY-CONTEXT" "$OUTPUT"
+}
+
 test_only_the_marked_imperatives_of_dothey_md_are_given() {
   printf '\n<!-- session -->\n- IMPERATIVE\n<!-- /session -->\n\n- REFERENCE\n' >> "$DOTHEY/.core/DOTHEY.md"
   start

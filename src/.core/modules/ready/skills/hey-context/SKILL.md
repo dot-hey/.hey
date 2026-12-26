@@ -56,7 +56,7 @@ The Interview Tool stays available whenever a choice is genuinely clearer as opt
 ## 4. Mark it ready
 Only after a pass over the whole context, not a single-file request:
 
-- Set `state.isReady` to `true` in `.hey/hey.json`, changing nothing else in the file.
+- In `.hey/hey.json`, set `state.isReady` to `true`, and write `project.name` (the project's name) and `project.description` (one short sentence of what it is, from `PRODUCT.md`'s Overview), changing nothing else in the file. On a later pass, rewrite them only when they're missing or the product changed. dotHey's status panel shows them at the top of its Project tab.
 - If the scan's `setup.pending` lists `context`, run `bash hey setup:done context`.
 
 ## 5. Report
