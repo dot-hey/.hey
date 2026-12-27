@@ -3,7 +3,7 @@
 
 # @tags f002
 
-ONBOARDING=".core/modules/onboarding/skills/hey-onboarding"
+ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 
 set_up() {
   project::new
@@ -87,7 +87,7 @@ scenario::every_origin() {
   : > "$DOTHEY/.core/modules/notes/agents/notes-agent.md"
   : > "$DOTHEY/.core/modules/notes/agents/README.txt"
   links "link:@hey:RULES.md->one.md->two/rules.md->docs/" "link:@hey:Notes/deep.er/n.md->dotted/n.md" "link:@hey:Notes/*->notes/" \
-    "link:@module:onboarding:skills->whole/skills" "link:@module:onboarding:skills/hey-tools->one/hey-tools" "link:@module:tasks:skills/*->each/" \
+    "link:@module:onboarding:skills->whole/skills" "link:@module:onboarding:skills/hey-core-tools->one/hey-core-tools" "link:@module:tasks:skills/*->each/" \
     "link:@module:link:commands/link.sh->system/link.sh" "link:@plugin:acme.widgets:plugin.json->plugin/widgets.json" \
     "link:@dotheySkills->dothey/" "link:@pluginsSkills->plugins/" "link:@dotheyAgents->agents/" \
     "append:@hey:RULES.md->a.md->b.md"
@@ -112,7 +112,7 @@ test_origins_name_files_in_dothey_its_modules_and_its_plugins() {
   outcome_of every_origin
   assert_links_to "$DOTHEY/Notes/deep.er/n.md" "$PROJECT/dotted/n.md"
   assert_links_to "$DOTHEY/.core/modules/onboarding/skills" "$PROJECT/whole/skills"
-  assert_links_to "$DOTHEY/.core/modules/onboarding/skills/hey-tools" "$PROJECT/one/hey-tools"
+  assert_links_to "$DOTHEY/.core/modules/onboarding/skills/hey-core-tools" "$PROJECT/one/hey-core-tools"
   assert_links_to "$DOTHEY/.core/system/link/commands/link.sh" "$PROJECT/system/link.sh"
   assert_links_to "$DOTHEY/.plugins/acme/widgets/plugin.json" "$PROJECT/plugin/widgets.json"
 }
@@ -125,7 +125,7 @@ test_a_star_links_each_thing_inside() {
 
 test_the_sets_hold_every_skill_and_agent_of_dotheys_or_the_plugins() {
   outcome_of every_origin
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/dothey/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/dothey/hey-core-onboarding"
   assert_links_to "$DOTHEY/.core/modules/newmodule/skills/new-skill" "$PROJECT/dothey/new-skill"
   assert_links_to "$DOTHEY/.core/modules/notes/agents/notes-agent.md" "$PROJECT/agents/notes-agent.md"
   assert_links_to "$DOTHEY/.plugins/acme/widgets/skills/widgets-example" "$PROJECT/plugins/widgets-example"
@@ -304,7 +304,7 @@ test_only_links_into_dothey_that_nothing_asks_for_are_pruned() {
   assert_same /nonexistent/elsewhere "$(readlink "$PROJECT/.claude/skills/foreign")"
   assert_links_to "$PROJECT/mine.md" "$PROJECT/.claude/skills/mine"
   assert_file_exists "$PROJECT/.claude/skills/own/SKILL.md"
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.claude/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.claude/skills/hey-core-onboarding"
 }
 
 # --- Modules turned off
@@ -321,5 +321,5 @@ test_nothing_of_a_module_turned_off_is_linked() {
   assert_status 1
   assert_absent "$PROJECT/skills/hey-release-example"
   assert_absent "$PROJECT/one"
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/skills/hey-core-onboarding"
 }

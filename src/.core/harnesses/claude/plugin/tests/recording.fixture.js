@@ -11,7 +11,7 @@ export default [
   {"at":1166,"kind":"draw-calls","id":"row-2","calls":[{"id":"row-2","hasInput":false,"hasOutput":false,"isRunning":false}]},
   {"at":2099,"kind":"piece","piece":{"kind":"tool","id":"call-5","name":"Bash"}},
   {"at":2105,"kind":"draw-calls","id":"row-2","calls":[{"id":"row-2","hasInput":true,"hasOutput":false,"isRunning":false}]},
-  {"at":2108,"kind":"call-start","input":{"tool":"Skill","tool_use_id":"row-2","skill":"hey-context"}},
+  {"at":2108,"kind":"call-start","input":{"tool":"Skill","tool_use_id":"row-2","skill":"hey-core-context"}},
   {"at":2114,"kind":"draw-calls","id":"row-2","calls":[{"id":"row-2","hasInput":true,"hasOutput":false,"isRunning":false}]},
   {"at":2126,"kind":"draw-calls","id":"row-4","isGroup":true,"calls":[{"id":"call-5","hasInput":false,"hasOutput":false,"isRunning":false}]},
   {"at":2131,"kind":"draw-calls","id":"row-4","isGroup":true,"calls":[{"id":"call-5","hasInput":false,"hasOutput":false,"isRunning":false}]},

@@ -32,6 +32,17 @@ assert_links_to() {
   assert_same "$target" "$directory/$(basename -- "$(readlink "$path")")"
 }
 
+# <path> is dotHey's entry for the dotHey in <dir>, from the project's root:
+# a script of its own, no link, that runs <dir>'s hey.
+assert_entry_runs() {
+  local dir="$1" path="$2"
+  if [ -L "$path" ] || [ ! -f "$path" ]; then
+    bashunit::assertion_failed "dotHey's entry script at $path" "$(ls -ld "$path" 2>&1)"
+    return
+  fi
+  assert_holds "'$dir/.core/system/bin/hey'" "$path"
+}
+
 # Nothing is at <path>, not even a broken link.
 assert_absent() {
   if [ ! -e "$1" ] && [ ! -L "$1" ]; then

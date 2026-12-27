@@ -3,7 +3,7 @@
 
 # @tags f001
 
-ONBOARDING=".core/modules/onboarding/skills/hey-onboarding"
+ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 PLACE=".agents/.hey"
 
 scenario::relocated() {
@@ -15,9 +15,9 @@ scenario::relocated() {
 assert_relocated() {
   assert_succeeded
   assert_absent "$PROJECT/.hey"
-  assert_links_to "$PROJECT/$PLACE/.core/system/bin/hey" "$PROJECT/hey"
+  assert_entry_runs "$PLACE" "$PROJECT/hey"
   assert_links_to "$PROJECT/$PLACE/AGENTS.md" "$PROJECT/AGENTS.md"
-  assert_links_to "$PROJECT/$PLACE/$ONBOARDING" "$PROJECT/.agents/skills/hey-onboarding"
+  assert_links_to "$PROJECT/$PLACE/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
 }
 
 test_every_link_follows_dothey() {

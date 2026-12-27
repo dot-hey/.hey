@@ -3,7 +3,7 @@
 # breaks its rule, so it passes only with nothing to list.
 
 CORE="$SOURCE_DIR/.core"
-RUNTIME_VARIABLES='\$\{?(BASE|DOTHEY_ROOT|DOTHEY_NAME|CORE_DIR|FRAMEWORK_DIR|BIN_DIR|HEY_BIN|PLUGINS_DIR|PLUGINS_LOCK|SETTINGS_FILE|SETTINGS_DEFAULTS|HOST_ENV_FILE|USER_FILE|USER_EXAMPLE_FILE|ENTRY_LINK)\b'
+RUNTIME_VARIABLES='\$\{?(BASE|DOTHEY_ROOT|DOTHEY_NAME|CORE_DIR|FRAMEWORK_DIR|BIN_DIR|HEY_BIN|PLUGINS_DIR|PLUGINS_LOCK|SETTINGS_FILE|SETTINGS_DEFAULTS|HOST_ENV_FILE|USER_FILE|USER_EXAMPLE_FILE|ENTRY_FILE)\b'
 FUNCTION_DEFINITION='^[a-z][a-z0-9_.-]*::[a-z0-9_]+\(\)'
 
 # Where <pattern> is in the scripts under each <path>, from the core. A path
@@ -105,7 +105,7 @@ test_the_defaults_hold_no_state() {
 # @tag f004
 test_the_rule_files_ship_marked_as_rules() {
   local file
-  for file in RULES.md SECURITY.md STANDARDS.md; do
+  for file in RULES.md SECURITY.md STANDARDS.md TESTING.md; do
     assert_same "type: rule" "$(sed -n '2,/^---$/p' "$SOURCE_DIR/$file" | grep '^type:')" "$file"
   done
 }

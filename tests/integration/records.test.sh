@@ -127,6 +127,49 @@ test_frontmatter_is_shown_for_people_and_as_json() {
   assert_same '[null]' "$(json 'map(.frontmatter)' "$OUTPUT")"
 }
 
+# A top-level doc <name> with the frontmatter <lines>.
+doc_with() {
+  printf -- '---\nname: %s\n%b\n---\n\nBody.\n' "$1" "$2" > "$DOTHEY/$1"
+}
+
+test_a_survey_leaves_out_what_is_switched_off() {
+  doc_with SHOWN.md "description: x"
+  doc_with OFF.md "description: x\nignore: true"
+  hey frontmatter:show . --json
+  assert_succeeded
+  assert_contains ./SHOWN.md "$(json '.[].file' "$OUTPUT")"
+  assert_not_contains ./OFF.md "$(json '.[].file' "$OUTPUT")"
+}
+
+test_a_survey_for_people_leaves_out_what_is_switched_off() {
+  doc_with OFF.md "description: x\nignore: true"
+  hey frontmatter:show .
+  assert_succeeded
+  assert_not_contains OFF.md "$OUTPUT"
+}
+
+test_a_survey_with_all_shows_what_is_switched_off_too() {
+  doc_with OFF.md "description: x\nignore: true"
+  hey frontmatter:show . --all --json
+  assert_succeeded
+  assert_same true "$(json '.[] | select(.file == "./OFF.md") | .frontmatter.ignore' "$OUTPUT")"
+}
+
+test_a_file_named_is_shown_even_when_switched_off() {
+  doc_with OFF.md "description: x\nignore: true"
+  hey frontmatter:show OFF.md --json
+  assert_succeeded
+  assert_same '["OFF.md"]' "$(json '[.[].file]' "$OUTPUT")"
+}
+
+test_only_ignore_true_switches_a_file_off() {
+  doc_with KEPT.md "description: x\nignore: false"
+  doc_with ALSO.md "description: ignore: true"
+  hey frontmatter:show . --json
+  assert_contains ./KEPT.md "$(json '.[].file' "$OUTPUT")"
+  assert_contains ./ALSO.md "$(json '.[].file' "$OUTPUT")"
+}
+
 test_frontmatter_is_read_inside_dothey_only() {
   hey frontmatter:show ../..
   assert_status 1

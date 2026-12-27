@@ -25,6 +25,7 @@ Output exactly: 🧠🧠🧠 BEGIN LEARNING
    - how this user likes to work → `USER.md`;
    - a hard rule for every agent (Never, Always, Ask First) → `RULES.md`;
    - an engineering practice → `STANDARDS.md`;
+   - a testing practice (writing or running tests) → `TESTING.md`;
    - a security practice → `SECURITY.md`;
    - a name or term → `NOMENCLATURE.md`;
    - a command of the project (build, test filters, lint) → `TECHSTACK.md` → Commands;

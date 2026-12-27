@@ -5,20 +5,13 @@ metadata:
 ---
 
 # dotHey session context{version}
-status: {status}
 
-## dotHey's rules
-{imperatives}
+{dothey}
 
-## The project's rules: read before your first change
-{rules}
+Before you do anything else, stop and do this right now:
 
-## The user's preferences
-{preferences}
+1. Read and follow `.hey/.core/DOTHEY.md`, if not in your context window.
+2. Run `bash hey status:show` to know if something's due.
+3. Run `bash hey codes:explain <code>` to understand the status codes.
 
-## Context files: read on demand
-{index}
-
-## More
-- `bash hey context:show <topic>`: a section of {dothey}/.core/DOTHEY.md, the full reference behind this context ({topics}).
-- `bash hey codes:explain <code>`: what a HEY-* code means, and the next step.
+The proceed according to what you've learned.

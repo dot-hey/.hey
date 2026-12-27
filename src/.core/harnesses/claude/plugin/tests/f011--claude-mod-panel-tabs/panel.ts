@@ -7,7 +7,7 @@ export const PANE_ID = 'dothey-status'
 export const TABS = ['task', 'project', 'dothey']
 
 export const READY = { ...STATUS, version: '0.1.11', next: 'Work as usual.', setup: { harnesses: ['claude'], pending: [] } }
-export const SETTING_UP = { ...READY, status: 'HEY-CONTEXT', meaning: "The project's context isn't ready yet.", next: 'Run the hey-context skill.', setup: { harnesses: ['claude'], pending: ['context'] } }
+export const SETTING_UP = { ...READY, status: 'HEY-CONTEXT', meaning: "The project's context isn't ready yet.", next: 'Run the hey-core-context skill.', setup: { harnesses: ['claude'], pending: ['context'] } }
 
 const feature = (n: number) => ({ id: 'f00' + n, name: 'feature-' + n, path: '.hey/Features/f00' + n + '--feature-' + n + '.md', stage: n === 5 ? 'planned' : 'built' })
 export const LISTING = {
@@ -21,7 +21,7 @@ export const LISTING = {
   xrays: [{ id: 'x007', name: 'status-panel', path: '.hey/Xrays/x007--status-panel.md', status: 'open', waiting: 3 }],
   reports: [{ path: '.hey/Reports/report001-audit.md', name: 'report001-audit' }],
   tasks: [{ id: 't002', title: 'Add the mode command', path: '.hey/Tasks/t002--add-the-mode-command.md', status: 'doing' }, { id: 't001', title: 'Remove the colors', path: '.hey/Tasks/t001--remove-the-colors.md', status: 'todo' }],
-  skills: ['hey-learn', 'hey-setup', 'hey-tools', 'hey-xray'],
+  skills: ['hey-learn', 'hey-core-setup', 'hey-core-tools', 'hey-xray'],
   agents: [],
   counts: { decisions: 3, features: 5, notes: 5, reports: 1, tasks: 2, xrays: 1 },
 }
@@ -34,7 +34,7 @@ export const answering = (more = {}) => ({ 'context:list --json': LISTING, 'plug
 
 // The project's skills and agents, as Claude Code's folders list them.
 export const DIRS = {
-  '/work/.claude/skills': [{ name: 'hey-tools', kind: 'dir' }, { name: 'hey-learn', kind: 'dir' }, { name: 'hey-xray', kind: 'dir' }],
+  '/work/.claude/skills': [{ name: 'hey-core-tools', kind: 'dir' }, { name: 'hey-learn', kind: 'dir' }, { name: 'hey-xray', kind: 'dir' }],
   '/work/.claude/agents': [{ name: 'reviewer.md', kind: 'file' }],
 }
 

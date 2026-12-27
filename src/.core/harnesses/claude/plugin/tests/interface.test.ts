@@ -340,7 +340,7 @@ test('the current step names the stage, and a skill only where there is none', a
   await $.tool.call({ tool: 'Skill', skill: 'hey-implement-feature', tool_use_id: 's' })
   expect(await label('Implementing')).toBe(true)
   await emit($, 'hey.work.stage.started stage=coding')
-  await $.tool.call({ tool: 'Skill', skill: 'hey-tools', tool_use_id: 's2' })
+  await $.tool.call({ tool: 'Skill', skill: 'hey-core-tools', tool_use_id: 's2' })
   expect(await label('Coding')).toBe(true)
   expect(await label(/hey-/)).toBe(false)
 })

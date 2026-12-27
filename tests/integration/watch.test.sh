@@ -115,6 +115,14 @@ test_a_deleted_core_is_put_back_and_works() {
   assert_succeeded
 }
 
+test_a_changed_entry_is_put_back() {
+  call_doing eval 'printf "echo changed\n" > "$PROJECT/hey"'
+  assert_put_back
+  assert_entry_runs .hey "$PROJECT/hey"
+  hey version
+  assert_succeeded
+}
+
 test_a_core_swapped_for_a_link_is_put_back() {
   keep_digest
   call_doing swap_the_core_for_a_link
@@ -215,11 +223,14 @@ test_dotheys_own_commands_keep_what_they_change() {
 test_a_core_that_comes_with_a_commit_there_was_stays() {
   commit_all "$PROJECT" one > /dev/null
   git_in "$PROJECT" branch before
+  # The core as commit one holds it, from this project rather than the source,
+  # which may change while the suite runs
+  cp "$DOTHEY/.core/DOTHEY.md" "$SCRATCH/at-one"
   echo newer >> "$DOTHEY/.core/DOTHEY.md"
   commit_all "$PROJECT" two > /dev/null
   call_doing git_in "$PROJECT" checkout -q before
   assert_nothing_put_back
-  assert_unchanged "$SOURCE_DIR/.core/DOTHEY.md" "$DOTHEY/.core/DOTHEY.md"
+  assert_unchanged "$SCRATCH/at-one" "$DOTHEY/.core/DOTHEY.md"
 }
 
 # --- No way around it

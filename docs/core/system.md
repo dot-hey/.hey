@@ -16,6 +16,7 @@ order: 2
 | Script | Purpose |
 |---|---|
 | `bin/hey` | The entry point of the `hey` command |
+| `bin/entry` | The `hey` script at your project's root, copied there by the installer, setup, and relocation: it only runs `bin/hey` with the arguments you give it |
 | `boot.sh` | Initializes each run and provides the `hey::` functions: module loading, settings, state, secrets, and error reporting |
 | `kernel.sh` | Finds, lists, and runs commands |
 | `paths.sh` | Defines the locations of dotHey's files and the list of core modules |

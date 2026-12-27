@@ -1,6 +1,6 @@
 ---
-name: hey-setup
-description: Finishes dotHey's setup for this project — links it to the user's harnesses, resumes a setup stopped halfway, splits the harnesses' instruction files into dotHey's docs, settles top-level docs no harness claims, and checks the integration. Use it when `bash hey adopt --scan --json` shows `setup.harnesses` empty or `setup.pending` holding any item other than `context`, or when the user asks to set up, link, or relink dotHey, or to add a harness. Filling the project's context files is `hey-context`'s job, not this one's.
+name: hey-core-setup
+description: Finishes dotHey's setup for this project — links it to the user's harnesses, resumes a setup stopped halfway, splits the harnesses' instruction files into dotHey's docs, settles top-level docs no harness claims, and checks the integration. Use it when `bash hey adopt --scan --json` shows `setup.harnesses` empty or `setup.pending` holding any item other than `context`, or when the user asks to set up, link, or relink dotHey, or to add a harness. Filling the project's context files is `hey-core-context`'s job, not this one's.
 license: MIT
 metadata:
   internal: true
@@ -15,7 +15,7 @@ Output exactly:
 ```
 
 ## Goal
-dotHey linked to the harnesses the user works with, and nothing left in `setup.pending` but `context`, which is `hey-context`'s. Nothing outside `.hey/` is moved, deleted, or rewritten without the user's go-ahead.
+dotHey linked to the harnesses the user works with, and nothing left in `setup.pending` but `context`, which is `hey-core-context`'s. Nothing outside `.hey/` is moved, deleted, or rewritten without the user's go-ahead.
 
 ## 0. Read the state
 Reuse the scan the start-up checks just ran; otherwise run `bash hey adopt --scan --json` once. Read:
@@ -49,7 +49,7 @@ Skip it when the user's message already asks for setup. If they decline, stop he
 One item at a time, in order. Run `bash hey setup:done <item>` as each is finished, and also when the user decides to leave it, so nothing is raised twice.
 
 - **`apply`:** setup stopped halfway; only setup clears it, and it comes before anything else. Rerun it with the recorded choice: `bash hey setup --harness <setup.harnesses> --type <setup.type> --yes`, then scan again.
-- **`context`:** not this skill's. Leave it pending for `hey-context`.
+- **`context`:** not this skill's. Leave it pending for `hey-core-context`.
 - **`split:<path>`** (centralize): propose, part by part, where the file's content belongs (`RULES`, `STANDARDS`, `TECHSTACK`, ...), flagging every conflict with dotHey's docs. Move what the user approves; leave the file with only what its harness needs.
 - **`unsure:<path>`:** a top-level doc no harness claims (`IDEAS.md`, `QUALITY.md`, ...). Raise all of them in one message, each with your guess (fold into a context doc, reference it, keep it out, or make it a note), and ask whether they belong to the project's context. Read one only once the user says it does, then act on it per the type.
 - **`verify`** (centralize): `bash hey link --preview` says everything is linked, and a fresh scan lists none of the moved items back in a harness's places as real files. Point out any agent in `.hey/Agents/` with `tools` or `model` in its frontmatter: those fields don't port between harnesses. Fix what isn't right with dotHey's commands, or tell the user what is wrong.
@@ -69,4 +69,4 @@ Output exactly:
 ✅✅✅ DOTHEY IS SET UP
 ```
 
-Then touch no other file and code nothing. When `context` is still pending, invoke `hey-context` right away, without asking: setup isn't finished until the project's context is ready.
+Then touch no other file and code nothing. When `context` is still pending, invoke `hey-core-context` right away, without asking: setup isn't finished until the project's context is ready.

@@ -59,7 +59,7 @@ Then run `bash hey events:emit hey.work.stage.started stage=writing-tests`, so d
 - **Don't test the framework.** Validation rules firing, relationships loading, a route resolving — the framework has its own tests. Test what your feature decided.
 
 ## Structure
-`STANDARDS.md` is the authority; the shape it requires:
+`TESTING.md` is the authority; the shape it requires:
 
 - One directory per feature, named for it: `fNNN--<slug>/`, in the suite's feature-test location.
 - Files named for a **product behaviour**, never a class — "caching notes", not "sync command". Technical angles go with the unit tests.

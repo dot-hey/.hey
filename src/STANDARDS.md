@@ -1,6 +1,6 @@
 ---
 name: STANDARDS.md
-description: The non-negotiable engineering practices for this codebase, independent of language and framework. Apply them throughout the work — while designing, writing, testing, reviewing, and shipping code.
+description: The non-negotiable engineering practices for this codebase, independent of language and framework. Apply them throughout the work — while designing, writing, reviewing, and shipping code; testing has its own file, TESTING.md.
 type: rule
 ---
 
@@ -86,24 +86,7 @@ These hold for any language, framework, and platform. The stack's own convention
 
 ## Testing
 
-- Only write tests for code changes and run the test suite only when you worked with code in your task. Do not wirte tests neither run the test suite for content nor context changes.
-- The full suite is rare: run it once, at the end of a coding round, never after each change.
-- Target every run: check the test runner's options (its `--help`, the suite's scripts) for filters by case, file, and directory, and run only the tests that cover the code you changed. Record what you find in `TECHSTACK.md` → Commands.
-- Run tests only when executable code changed; a change to docs, comments, help text, or other prose needs no run.
-- Every behavior change ships with tests, and every bug fix with a test that reproduces the bug first.
-- Write and verify:
-  - Golden-path tests: Verify that expected user journeys and core workflows succeed.
-  - Edge-case tests: Probe boundary conditions and unusual but valid inputs.
-  - Adversarial tests: Check that the system withstands deliberately hostile or manipulative inputs.
-  - Negative tests: Confirm that invalid inputs and expected failure conditions are handled safely and correctly.
-- A test can always be improved, never weakened: no looser assertion, removed case, or skip to make it pass.
-- Most tests are fast unit tests of logic; integration tests cover the boundaries (storage, network, other services); end-to-end tests cover only the critical journeys.
-- Tests are deterministic: no real network, clock, randomness, or sleep. Inject them, and mock only what crosses a boundary.
-- Avoid hard-coded values in tests. Instead: derive expectations programmatically, detached from incidental values and contexts.
-- Test functionality, not content: status and exit codes, state, files, and the structure of output. Assertions test exact codes, statuses, and outcomes, never one of them.
-  - Text is no proof of an outcome: a message can be misleading, and its wording changes, so a test asserting it fails for nothing or passes for the wrong reason. 
-  - Assert a value only when it is a keyed part of the functionality: an `errors` key in its place in a JSON proves errors were reported, while which error is proven by its code, not its message. 
-- Tests depend only on the project and its own fixtures and stubs, never on ignored or external files.
+- Apply `TESTING.md` whenever you write, change, run, or review tests.
 
 ## Critical Paths
 _Which parts of the system need extra caution, review, or coverage before changing?_

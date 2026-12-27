@@ -1,6 +1,6 @@
 ---
-name: hey-context
-description: Prepares the project's context in dotHey — turns what the user tells you about the project, its tech, the company, and their rules into the context files at the top of .hey/. Use it when `grep -qE '"isReady": *true' .hey/hey.json` exits non-zero, or when the user asks to prepare, fill, refine, or change the project's context or one file of it (e.g. "let's write PRODUCT.md"). Linking harnesses and the rest of setup is `hey-setup`'s job, not this one's.
+name: hey-core-context
+description: Prepares the project's context in dotHey — turns what the user tells you about the project, its tech, the company, and their rules into the context files at the top of .hey/. Use it when `grep -qE '"isReady": *true' .hey/hey.json` exits non-zero, or when the user asks to prepare, fill, refine, or change the project's context or one file of it (e.g. "let's write PRODUCT.md"). Linking harnesses and the rest of setup is `hey-core-setup`'s job, not this one's.
 license: MIT
 metadata:
   internal: true
@@ -18,9 +18,9 @@ Output exactly:
 Short, accurate, project-specific context files, derived from the user talking freely — not from a questionnaire, and not from them writing the files.
 
 ## Scope
-The Markdown files at the top of `.hey/`. Survey them with `bash hey frontmatter:show .hey/`: `ignore: true` marks a file still to fill. Read a file in full only once something goes into it.
+The Markdown files at the top of `.hey/`. Survey them with `bash hey frontmatter:show .hey/ --all`: `ignore: true` marks a file still to fill, which only `--all` lists. Read a file in full only once something goes into it.
 
-- `RULES.md`, `SECURITY.md`, and `STANDARDS.md` ship as dotHey's opinionated defaults, active from the start: keep them, only extend them and replace placeholders. A user who wants one off sets `ignore: true` in its frontmatter.
+- `RULES.md`, `SECURITY.md`, `STANDARDS.md`, and `TESTING.md` ship as dotHey's opinionated defaults, active from the start: keep them, only extend them and replace placeholders. A user who wants one off sets `ignore: true` in its frontmatter.
 - `USER.md` holds the user's personal preferences: fill it only with what they say about how they like to work.
 - Out of scope: `AGENTS.md` and `.core/` (dotHey's), `SCHEMA.md` (generated), and plugin regions (between `<!-- <owner>/<name> -->` markers).
 
@@ -46,7 +46,7 @@ Sorting is your job, not theirs: place each piece of what they shared into the s
 - **Tests:** find out every command that runs this project's tests, from the manifests' scripts, the CI config, the build files, and what the user says: the whole suite, and each suite of its own (unit, end-to-end, another package's). Judge by what a command does, not by its name. They go in `TECHSTACK.md` → Commands like the rest, and are recorded for dotHey's interfaces too, all at once, each as it's typed up to where files or filters would start: `bash hey setup:tests "<command>" "<command>"`. Do it again whenever they change. With none, or none you're sure of, leave it out: the common runners are known anyway.
 - Never invent. A section nothing fits keeps its placeholder; a topic no section fits gets a new section.
 - A fact drawn from the project's files rather than the user's words is marked *(inferred)* until the user confirms it.
-- The project's own instruction files (`CLAUDE.md`, `.cursor/rules/`, `.github/copilot-instructions.md`, ...): follow `setup.type` from the scan. With `parallel`, take in only what the user confirms, as a summary or a reference. With `centralize`, splitting them is `hey-setup`'s `split:` item: don't do it here.
+- The project's own instruction files (`CLAUDE.md`, `.cursor/rules/`, `.github/copilot-instructions.md`, ...): follow `setup.type` from the scan. With `parallel`, take in only what the user confirms, as a summary or a reference. With `centralize`, splitting them is `hey-core-setup`'s `split:` item: don't do it here.
 - Flag every conflict with dotHey's rules or another file; never resolve one silently.
 - Replace a section's italic `_..._` prompt with the real content; leave sections already written alone, unless the user asked to change them.
 - Remove `ignore: true` from a file once its main sections hold real content.

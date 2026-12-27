@@ -1,9 +1,9 @@
 # shellcheck shell=bash
 
-# dotHey's HEY-* codes, read from their one source: the hey-codes skill's
+# dotHey's HEY-* codes, read from their one source: the hey-core-codes skill's
 # table.
 
-CODES_FILE="$CORE_DIR/modules/onboarding/skills/hey-codes/SKILL.md"
+CODES_FILE="$CORE_DIR/modules/onboarding/skills/hey-core-codes/SKILL.md"
 CODES_PATTERN='^(READY|HEY(-[A-Z]+)+)$'
 
 # <code>'s row as "<meaning>\t<next step>"; fails for an unknown code.

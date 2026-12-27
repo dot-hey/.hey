@@ -291,7 +291,7 @@ core.modules.setup.service::plan_map() {
     function harness_row(origin, destination) {
       sub(/\/$/, "", destination)
       if (!(destination in place)) return 0
-      return origin ~ /^@dothey(Skills|Agents)$/ || origin == "@hey:Skills/*" || origin == "@hey:Agents/*" || origin == "@hey:AGENTS.md" || origin ~ /^@hey:\.core\// || origin ~ /^@harness:/
+      return origin ~ /^@dothey(Skills|Agents|Rules)$/ || origin == "@hey:Skills/*" || origin == "@hey:Agents/*" || origin == "@hey:AGENTS.md" || origin ~ /^@hey:\.core\// || origin ~ /^@harness:/
     }
     BEGIN {
       n = split(places, lines, "\n")
@@ -433,12 +433,18 @@ core.modules.setup.service::finish() {
     && hey::save_state "$SETUP_DONE_SETTING" "$({ core.modules.setup.service::list "$SETUP_DONE_SETTING"; printf '%s\n' "$item"; } | core.modules.setup.service::json_list)"
 }
 
-# The hey entry at the project's root, linked to dotHey's when it's missing
-# or broken; one the project put there itself is left alone.
-core.modules.setup.service::entry_link() {
-  [ ! -e "$ENTRY_LINK" ] || return 0
-  rm -f -- "$ENTRY_LINK" && ln -s -- "${HEY_BIN#"$BASE"/}" "$ENTRY_LINK" \
-    || { hey::raise "Couldn't link $(hey::relative "$ENTRY_LINK") to dotHey." "Please run: ln -s ${HEY_BIN#"$BASE"/} hey"; return 1; }
+# The hey entry at the project's root: dotHey's wrapper (bin/entry) when it's
+# missing, broken, or a link to dotHey's hey as earlier releases made it; one
+# the project put there itself is left alone.
+core.modules.setup.service::entry() {
+  [ ! -e "$ENTRY_FILE" ] || { [ -L "$ENTRY_FILE" ] && [ "$ENTRY_FILE" -ef "$HEY_BIN" ]; } || return 0
+  core.modules.setup.service::write_entry "$ENTRY_SOURCE"
+}
+
+# Writes the hey entry from <source>, a wrapper as bin/entry is.
+core.modules.setup.service::write_entry() {
+  rm -f -- "$ENTRY_FILE" && cp -- "$1" "$ENTRY_FILE" && chmod +x -- "$ENTRY_FILE" \
+    || { hey::raise "Couldn't write $(hey::relative "$ENTRY_FILE"), dotHey's entry." "Please run: cp ${1#"$BASE"/} hey"; return 1; }
 }
 
 # Saves the choice: the harnesses, the type, the rows written, and what

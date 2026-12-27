@@ -57,7 +57,7 @@ test_the_hook_after_a_call_runs_before_the_guards_ever_watched_one() {
   local command
   continue_from claude claude
   command=$(json_in '.hooks.PostToolUse[].hooks[].command | select(contains("hooks:run"))' "$PROJECT/$SETTINGS")
-  tool_event PostToolUse Skill '{"skill":"hey-setup"}' > "$SCRATCH/event.json"
+  tool_event PostToolUse Skill '{"skill":"hey-core-setup"}' > "$SCRATCH/event.json"
   INPUT="$SCRATCH/event.json" run env CLAUDE_PROJECT_DIR="$PROJECT" bash -c "$command"
   assert_succeeded
   assert_empty "$ERRORS"
@@ -140,6 +140,28 @@ test_a_session_and_a_subagent_start_with_dotheys_context() {
   assert_empty "$OUTPUT"
   hook SubagentStart "$(object hook_event_name SubagentStart agent_type Explore)"
   assert_contains "# dotHey session context" "$(context)"
+}
+
+# @tag f012
+test_every_start_of_a_session_gets_the_same_context() {
+  local source first
+  continue_from claude claude
+  hook SessionStart "$(object hook_event_name SessionStart source startup)"
+  first=$(context)
+  for source in resume clear compact fork; do
+    hook SessionStart "$(object hook_event_name SessionStart source "$source")"
+    assert_same "$first" "$(context)" "$source"
+  done
+}
+
+# @tag f012
+test_a_subagent_gets_less_than_a_session() {
+  local session
+  continue_from claude claude
+  hook SessionStart "$(object hook_event_name SessionStart source startup)"
+  session=$(context)
+  hook SubagentStart "$(object hook_event_name SubagentStart agent_type Explore)"
+  assert_less_than "${#session}" "$(context | wc -c)"
 }
 
 test_a_refusal_is_an_answer_never_a_failure() {

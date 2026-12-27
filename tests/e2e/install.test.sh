@@ -4,7 +4,7 @@
 
 # @tags f001
 
-ONBOARDING=".core/modules/onboarding/skills/hey-onboarding"
+ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 
 # GitHub names the archive's folder <repo>-<branch>: the repo is .hey, so it's
 # hidden.
@@ -39,7 +39,7 @@ test_with_no_one_to_ask_it_links_only_agents_md() {
   install
   assert_succeeded
   assert_same ".hey AGENTS.md hey" "$(cd "$PROJECT" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | joined --sorted)"
-  assert_links_to "$DOTHEY/.core/system/bin/hey" "$PROJECT/hey"
+  assert_entry_runs .hey "$PROJECT/hey"
   assert_links_to "$DOTHEY/AGENTS.md" "$PROJECT/AGENTS.md"
   assert_empty "$(setting '.state.setup.harnesses[]?')"
   assert_empty "$(ls -A "$SCRATCH/tmp")"
@@ -53,10 +53,11 @@ test_it_installs_where_asked_and_sets_dothey_up_with_the_flags_given() {
   install --dir .agents/.hey --harness agents --type parallel --yes
   assert_succeeded
   assert_absent "$PROJECT/.hey"
+  assert_entry_runs .agents/.hey "$PROJECT/hey"
   assert_same '["agents"]' "$(json_in .state.setup.harnesses "$PROJECT/.agents/.hey/hey.json")"
   assert_links_to "$PROJECT/.agents/.hey/AGENTS.md" "$PROJECT/AGENTS.md"
   assert_holds .agents/.hey/ "$PROJECT/AGENTS.md"
-  assert_links_to "$PROJECT/.agents/.hey/$ONBOARDING" "$PROJECT/.agents/skills/hey-onboarding"
+  assert_links_to "$PROJECT/.agents/.hey/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
   hey version
   assert_succeeded
 }

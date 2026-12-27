@@ -151,7 +151,7 @@ save_choices() {
   pending=$(core.modules.setup.service::pending "$SETUP_TYPE" "$all
 $(core.modules.setup.service::unsure "$all")")
   printf '%s' "$pending" > "$SETUP_WORK/pending"
-  core.modules.setup.service::entry_link \
+  core.modules.setup.service::entry \
     && core.modules.setup.service::save "$SETUP_CHOSEN" "$SETUP_TYPE" "$pending"
 }
 

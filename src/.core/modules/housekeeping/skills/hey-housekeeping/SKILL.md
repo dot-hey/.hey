@@ -39,7 +39,7 @@ Then interview once, batched:
 Use the product doc, accepted decisions, and features. Ask only if drafts or ideas could change the outcome.
 
 ### 2. Audit
-Survey the records first (`bash hey frontmatter:show` on `.hey/`, `.hey/Features/`, `.hey/Decisions/`) and run `bash hey decisions:check` for broken links between decisions. Then read Context docs, Decisions, and Features in full, and the code module by module. Look for:
+Survey the records first (`bash hey frontmatter:show --all` on `.hey/`, `.hey/Features/`, `.hey/Decisions/`, so the files marked `ignore: true` are audited too) and run `bash hey decisions:check` for broken links between decisions. Then read Context docs, Decisions, and Features in full, and the code module by module. Look for:
 - **Code vs concept:** behaviour that differs from a spec or decision.
 - **Dead code:**
   - unreachable branches (guards the constructor, type system, or defaults already rule out);

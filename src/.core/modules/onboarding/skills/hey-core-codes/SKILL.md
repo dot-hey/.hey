@@ -1,5 +1,5 @@
 ---
-name: hey-codes
+name: hey-core-codes
 description: What dotHey's HEY-* codes mean and the next step for each. Use when dotHey's session context, a refused tool call, or a command names a HEY-* code.
 user-invocable: false
 ---
@@ -11,9 +11,9 @@ dotHey names its states and refusals with a code, so a short line can say a lot:
 | Code | Meaning | Next step |
 |---|---|---|
 | READY | dotHey is set up and the project's context is ready. | Work as usual. |
-| HEY-SETUP | dotHey's setup isn't finished. | Run the hey-setup skill, then hey-context, before any other work, without asking between them. |
-| HEY-CONTEXT | The project's context isn't ready yet. | Run the hey-context skill before any other work. |
-| HEY-PROJECT | hey.json has no name or no description for the project. | Write project.name and project.description into .hey/hey.json, as hey-context's step 4 says, then work as usual. |
+| HEY-SETUP | dotHey's setup isn't finished. | Run the hey-core-setup skill, then hey-core-context, before any other work, without asking between them. |
+| HEY-CONTEXT | The project's context isn't ready yet. | Run the hey-core-context skill before any other work. |
+| HEY-PROJECT | hey.json has no name or no description for the project. | Write project.name and project.description into .hey/hey.json, as hey-core-context's step 4 says, then work as usual. |
 | HEY-MIGRATE | dotHey's files need a quick upgrade. | Ask the user to run bash hey migrate at a terminal. |
 | HEY-G-CORE | dotHey's core and its entries in the harness's settings change only through bash hey. | Use the bash hey command for the change (e.g. bash hey upgrade, bash hey setup). |
 | HEY-G-GUARDS | Only the user changes dotHey's guards in hey.json. | Tell the user which guard is in the way and why; they decide. |

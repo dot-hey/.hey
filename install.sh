@@ -27,12 +27,12 @@ MIGRATIONS_DIR=".core/system/migrations"
 SETTINGS_FILE="hey.json"
 JSON_HELPER=".core/framework/helpers/json.sh"
 DEFAULT_DIR=".hey"
-ENTRY_LINK="hey"
-BIN_PATH=".core/system/bin/hey"
+ENTRY_FILE="hey"
+ENTRY_SOURCE=".core/system/bin/entry"
 BOOT_FILE=".core/system/boot.sh"
 SELECT_FILE=".core/framework/ui/select.sh"
 TEMP_PREFIX=".hey-install."
-REQUIRED_COMMANDS=(curl tar gzip mktemp ln mv)
+REQUIRED_COMMANDS=(curl tar gzip mktemp cp mv)
 # The look of dotHey's theme (.core/framework/ui/theme.sh), which can't load
 # before dotHey is here: its spinner, one frame every SPINNER_INTERVAL
 # seconds, and its colors, icons alone colored.
@@ -49,7 +49,6 @@ main() {
   DOTHEY_DIR="$DEFAULT_DIR"
   SETUP_FLAGS=()
   parse_arguments "$@"
-  ENTRY_POINT="$DOTHEY_DIR/$BIN_PATH"
   base="$PWD"
   check_requirements
   check_place
@@ -71,17 +70,17 @@ main() {
   mv -- "$source/$SOURCE_DIR" "$base/$DOTHEY_DIR" || fail "Couldn't place dotHey at $base/$DOTHEY_DIR."
   record_version "$temp/dothey.tar.gz"
   record_migrations
-  ln -s -- "$ENTRY_POINT" "$base/$ENTRY_LINK" || fail "Couldn't link $base/$ENTRY_LINK."
-  quietly "Checking bash $ENTRY_LINK" bash "$base/$ENTRY_LINK"
-  [ ${#SETUP_FLAGS[@]} -gt 0 ] || can_prompt || quietly "Linking AGENTS.md" env HEY_INTERNAL_CALL=1 bash "$base/$ENTRY_LINK" link -y
+  cp -- "$base/$DOTHEY_DIR/$ENTRY_SOURCE" "$base/$ENTRY_FILE" && chmod +x -- "$base/$ENTRY_FILE" || fail "Couldn't write $base/$ENTRY_FILE."
+  quietly "Checking bash $ENTRY_FILE" bash "$base/$ENTRY_FILE"
+  [ ${#SETUP_FLAGS[@]} -gt 0 ] || can_prompt || quietly "Linking AGENTS.md" env HEY_INTERNAL_CALL=1 bash "$base/$ENTRY_FILE" link -y
   rm -rf -- "$temp"
 
   # Setup says how it went: what it asked, its steps, and the send-off.
   if [ ${#SETUP_FLAGS[@]} -gt 0 ]; then
-    HEY_INTERNAL_CALL=1 bash "$base/$ENTRY_LINK" setup "${SETUP_FLAGS[@]}"
+    HEY_INTERNAL_CALL=1 bash "$base/$ENTRY_FILE" setup "${SETUP_FLAGS[@]}"
   elif can_prompt; then
     printf '\n'
-    bash "$base/$ENTRY_LINK" setup < /dev/tty
+    bash "$base/$ENTRY_FILE" setup < /dev/tty
   else
     printf '%s%s✓%s %s is installed in %s/.\n' "$BOLD" "$GREEN" "$RESET" "$name" "$DOTHEY_DIR"
     next_steps
@@ -145,7 +144,7 @@ choose() {
 }
 
 next_steps() {
-  printf '   %s%s→%s Set it up for your harnesses: %sbash %s setup%s\n' "$BOLD" "$MAGENTA" "$RESET" "$BOLD" "$ENTRY_LINK" "$RESET"
+  printf '   %s%s→%s Set it up for your harnesses: %sbash %s setup%s\n' "$BOLD" "$MAGENTA" "$RESET" "$BOLD" "$ENTRY_FILE" "$RESET"
   printf "   %s%s→%s Or tell your coding agent \"set up dotHey\"; it takes it from there.\n" "$BOLD" "$MAGENTA" "$RESET"
 }
 
@@ -161,7 +160,7 @@ quietly() {
   if ! "$@" >"$log" 2>&1; then
     printf "%s%s✗%s %s didn't finish:\n" "$BOLD" "$RED" "$RESET" "$label" >&2
     sed 's/^/   /' "$log" >&2
-    fail "Please fix the errors above, then run: bash $ENTRY_LINK link"
+    fail "Please fix the errors above, then run: bash $ENTRY_FILE link"
   fi
 }
 
@@ -181,7 +180,7 @@ check_place() {
   fi
   [ -w "$base" ] || fail "Can't write to $base; please check its permissions."
   case "/$DOTHEY_DIR/" in
-    //* | */../* | */./* | */.git/* | "/$ENTRY_LINK/" | /.env/) fail "dotHey can't live in $DOTHEY_DIR: it must be a place in the project, outside .git/." ;;
+    //* | */../* | */./* | */.git/* | "/$ENTRY_FILE/" | /.env/) fail "dotHey can't live in $DOTHEY_DIR: it must be a place in the project, outside .git/." ;;
   esac
 }
 
@@ -189,16 +188,16 @@ check_place() {
 # over: at a terminal, it is offered an update or a setup instead.
 check_existing() {
   local name
-  for name in "$DOTHEY_DIR" "$ENTRY_LINK"; do
+  for name in "$DOTHEY_DIR" "$ENTRY_FILE"; do
     [ -e "$base/$name" ] || [ -L "$base/$name" ] || continue
-    if [ -f "$base/$ENTRY_LINK" ] && can_prompt; then
-      case "$(choose "dotHey is already installed here." "Update it (bash $ENTRY_LINK upgrade)" "Run its setup again (bash $ENTRY_LINK setup)" "Cancel")" in
-        1) exec bash "$base/$ENTRY_LINK" upgrade < /dev/tty ;;
-        2) exec bash "$base/$ENTRY_LINK" setup < /dev/tty ;;
+    if [ -f "$base/$ENTRY_FILE" ] && can_prompt; then
+      case "$(choose "dotHey is already installed here." "Update it (bash $ENTRY_FILE upgrade)" "Run its setup again (bash $ENTRY_FILE setup)" "Cancel")" in
+        1) exec bash "$base/$ENTRY_FILE" upgrade < /dev/tty ;;
+        2) exec bash "$base/$ENTRY_FILE" setup < /dev/tty ;;
       esac
       exit 0
     fi
-    fail "$base/$name already exists, so nothing was installed. To update dotHey, run: bash $ENTRY_LINK upgrade; to set it up again: bash $ENTRY_LINK setup"
+    fail "$base/$name already exists, so nothing was installed. To update dotHey, run: bash $ENTRY_FILE upgrade; to set it up again: bash $ENTRY_FILE setup"
   done
 }
 

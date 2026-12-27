@@ -7,7 +7,7 @@
 # wrote the row. Built files go to .harnesses/<id>/agents/ in dotHey, which
 # link links from. Rows are tab-separated.
 
-hey::use core.harnesses.harness core.harnesses.capabilities.agents framework.helpers.fs
+hey::use core.harnesses.harness core.harnesses.capabilities.agents core.harnesses.capabilities.rules framework.helpers.fs framework.helpers.frontmatter
 
 TRANSFORM_BUILD_DIR=".harnesses"
 TRANSFORM_TAB=$'\t'
@@ -88,6 +88,45 @@ core.harnesses.transform::build() {
     hey::use "core.harnesses.$id.harness"
     "core.harnesses.$id.harness::agents_render" "$id" "$name" "$source" > "$partial"
   fi && mv -f -- "$partial" "$file" && return 0
+  rm -f -- "$partial"
+  return 1
+}
+
+# The harness whose rules folder is <folder> (a project path) and needs a
+# frontmatter of its own (f012), into TRANSFORM_HARNESS; status 1 for any
+# other folder, a rules folder that reads rules as they are included.
+core.harnesses.transform::rules_harness() {
+  local folder="${1%/}" id dir
+  while IFS= read -r id; do
+    core.harnesses.harness::valid "$id" || continue
+    dir=$(core.harnesses.harness::dir "$id" rules) || continue
+    [ -n "$dir" ] && [ "${dir%/}" = "$folder" ] || continue
+    [ -n "$(core.harnesses.capabilities.rules::frontmatter "$id")" ] || return 1
+    TRANSFORM_HARNESS="$id"
+    return 0
+  done < <(core.harnesses.harness::ids)
+  return 1
+}
+
+# The build file, dotHey-relative, of rule <name> for harness <id>.
+core.harnesses.transform::built_rule() {
+  printf '%s/%s/rules/%s\n' "$TRANSFORM_BUILD_DIR" "$1" "$(core.harnesses.capabilities.rules::file "$1" "$2")"
+}
+
+# Writes the build file <built> (dotHey-relative) of the rule at <source>
+# (dotHey-relative) for harness <id>: the folder's frontmatter, then the
+# rule's body; the rule's own frontmatter is left out, so nothing in it can
+# change how the copy loads. A failure leaves the previous build in place.
+core.harnesses.transform::build_rule() {
+  local id="$1" source="$DOTHEY_ROOT/$2" file="$DOTHEY_ROOT/$3" partial
+  partial="$file.hey-build-$$"
+  mkdir -p -- "${file%/*}" || return 1
+  {
+    printf -- '---\n'
+    core.harnesses.capabilities.rules::frontmatter "$id"
+    printf -- '---\n\n'
+    framework.helpers.frontmatter::body "$source"
+  } > "$partial" && mv -f -- "$partial" "$file" && return 0
   rm -f -- "$partial"
   return 1
 }

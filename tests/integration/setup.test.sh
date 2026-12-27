@@ -4,7 +4,7 @@
 
 # @tags f001 f002 f003
 
-ONBOARDING=".core/modules/onboarding/skills/hey-onboarding"
+ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 
 # --- In an empty project
 
@@ -12,7 +12,7 @@ test_the_chosen_harness_reads_dothey() {
   outcome_of claude claude
   assert_succeeded
   assert_links_to "$DOTHEY/AGENTS.md" "$PROJECT/AGENTS.md"
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.claude/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.claude/skills/hey-core-onboarding"
 }
 
 # Claude Code reads AGENTS.md where the project has no CLAUDE.md
@@ -42,6 +42,47 @@ test_only_the_chosen_harness_gets_rows_in_the_map() {
   assert_same '{}' "$(setting .links.skip)"
 }
 
+# --- The hey entry
+
+# The entry as earlier releases made it: a link into dotHey's core.
+entry_as_a_link() {
+  project::new
+  rm -f "$PROJECT/hey"
+  ln -s .hey/.core/system/bin/hey "$PROJECT/hey"
+}
+
+test_setup_turns_an_entry_linked_into_the_core_into_its_script() {
+  entry_as_a_link
+  hey setup --harness agents --yes
+  assert_succeeded
+  assert_entry_runs .hey "$PROJECT/hey"
+}
+
+test_setup_leaves_a_hey_of_the_projects_own_alone() {
+  project::new
+  printf '#!/usr/bin/env bash\nexec bash .hey/.core/system/bin/hey "$@" # ours\n' > "$PROJECT/hey"
+  hey setup --harness agents --yes
+  assert_succeeded
+  assert_holds "# ours" "$PROJECT/hey"
+}
+
+test_migrate_turns_an_entry_linked_into_the_core_into_its_script() {
+  entry_as_a_link
+  edit_settings '.state.migrations -= ["0003-entry-wrapper"]'
+  hey migrate -y
+  assert_succeeded
+  assert_entry_runs .hey "$PROJECT/hey"
+}
+
+test_migrate_leaves_a_hey_of_the_projects_own_alone() {
+  project::new
+  printf '#!/usr/bin/env bash\nexec bash .hey/.core/system/bin/hey "$@" # ours\n' > "$PROJECT/hey"
+  edit_settings '.state.migrations -= ["0003-entry-wrapper"]'
+  hey migrate -y
+  assert_succeeded
+  assert_holds "# ours" "$PROJECT/hey"
+}
+
 # --- Beside what the project has (parallel)
 
 scenario::beside_own() {
@@ -59,7 +100,7 @@ test_the_projects_own_files_stay_where_they_are() {
   assert_holds "$OWN_LINE" "$PROJECT/CLAUDE.md"
   assert_holds @AGENTS.md "$PROJECT/CLAUDE.md"
   assert_real "$PROJECT/.claude/skills/mine"
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.claude/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.claude/skills/hey-core-onboarding"
 }
 
 test_docs_it_cannot_place_are_left_to_the_agent() {
@@ -109,7 +150,7 @@ test_it_appends_to_the_files_the_project_uses() {
 scenario::centralized() {
   own_instructions CLAUDE.md
   own_skill .claude/skills/mine
-  own_skill .claude/skills/hey-onboarding
+  own_skill .claude/skills/hey-core-onboarding
   own_skill .agents/skills/twice
   own_skill .claude/skills/twice
   own_skill .agents/skills/differs
@@ -148,9 +189,9 @@ test_a_copy_that_differs_stays_and_is_named() {
 
 test_a_skill_named_as_dotheys_stays_and_is_named() {
   outcome_of centralized claude
-  assert_real "$PROJECT/.claude/skills/hey-onboarding"
-  assert_absent "$DOTHEY/Skills/hey-onboarding"
-  assert_contains .claude/skills/hey-onboarding "$OUTPUT$ERRORS"
+  assert_real "$PROJECT/.claude/skills/hey-core-onboarding"
+  assert_absent "$DOTHEY/Skills/hey-core-onboarding"
+  assert_contains .claude/skills/hey-core-onboarding "$OUTPUT$ERRORS"
 }
 
 test_a_link_out_of_the_project_stays_as_it_is() {
@@ -198,7 +239,7 @@ test_a_harness_dropped_takes_everything_of_its_own_back() {
   assert_succeeded
   assert_empty "$(find "$PROJECT/.claude" -type l)"
   assert_same "$(printf '# Ours\n\n%s' "$OWN_LINE")" "$(cat "$PROJECT/CLAUDE.md")"
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
   assert_same '["agents"]' "$(setting .state.setup.harnesses)"
   assert_same '{}' "$(setting .links.skip)"
 }
@@ -207,8 +248,8 @@ test_a_harness_dropped_takes_everything_of_its_own_back() {
 
 # Nothing of setup's is on disk.
 assert_not_set_up() {
-  assert_absent "$PROJECT/.agents/skills/hey-onboarding"
-  assert_absent "$PROJECT/.claude/skills/hey-onboarding"
+  assert_absent "$PROJECT/.agents/skills/hey-core-onboarding"
+  assert_absent "$PROJECT/.claude/skills/hey-core-onboarding"
   assert_empty "$(setting .state.setup)"
 }
 
@@ -222,7 +263,7 @@ test_a_preview_shows_the_plan_by_folder_and_changes_nothing() {
   assert_contains CLAUDE.md "$OUTPUT"
   assert_contains .claude/skills/ "$OUTPUT"
   assert_contains .hey/Skills/mine "$OUTPUT"
-  assert_not_contains .claude/skills/hey-onboarding "$OUTPUT"
+  assert_not_contains .claude/skills/hey-core-onboarding "$OUTPUT"
   assert_not_contains .agents/skills "$OUTPUT"
   assert_unchanged "$SCRATCH/before" "$DOTHEY/hey.json"
   assert_real "$PROJECT/.claude/skills/mine"
@@ -244,7 +285,7 @@ test_an_agent_may_apply_it_with_yes() {
   project::new
   HEY_INTERNAL_CALL="" AI_AGENT=1 hey setup --harness agents --yes
   assert_succeeded
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
 }
 
 test_a_choice_it_does_not_know_is_refused_with_the_valid_ones() {

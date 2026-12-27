@@ -18,7 +18,7 @@ STATUS=0
 # Every harness, as shipped.
 kit::full() {
   cp -a "$SOURCE_DIR" "$1/.hey"
-  ln -s .hey/.core/system/bin/hey "$1/hey"
+  cp "$1/.hey/.core/system/bin/entry" "$1/hey"
   DOTHEY="$1/.hey"
   settings
 }
@@ -60,7 +60,8 @@ project::scratch() {
 project::check() {
   local place
   place=$([ -n "$1" ] && cd -P -- "$1" 2>/dev/null && pwd) || place=""
-  case "$place/" in "$TESTS_RUN_DIR"/*) return 0 ;; esac
+  # The run's snapshot of the source sits in its folder, and is no project
+  case "$place/" in "$SOURCE_DIR"/*) ;; "$TESTS_RUN_DIR"/*) return 0 ;; esac
   printf 'the test has no project of its own (%s)\n' "${1:-no folder}" >&2
   bashunit::fail "the test has no project of its own (${1:-no folder})"
   exit 1

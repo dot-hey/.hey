@@ -14,7 +14,7 @@ your-project/
 ├── AGENTS.md               # a link to .hey/AGENTS.md
 └── .hey/
     ├── AGENTS.md           # the first file that agents read
-    ├── RULES.md  SECURITY.md  STANDARDS.md
+    ├── RULES.md  SECURITY.md  STANDARDS.md  TESTING.md
     ├── PRODUCT.md  TECHSTACK.md  DATAMODEL.md  …
     ├── USER.md             # your personal preferences
     ├── hey.json            # the settings, including the links

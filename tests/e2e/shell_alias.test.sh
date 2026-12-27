@@ -90,7 +90,7 @@ test_setup_puts_back_a_missing_entry_and_says_how_to_run_it() {
   rm "$PROJECT/hey"
   run env SHELL=/bin/sh bash "$DOTHEY/.core/system/bin/hey" setup --harness agents --yes
   assert_succeeded
-  assert_links_to "$DOTHEY/.core/system/bin/hey" "$PROJECT/hey"
+  assert_entry_runs .hey "$PROJECT/hey"
   assert_contains "echo .hey/.core/system/bin/hey" "$OUTPUT"
   hey_in zsh setup --harness agents --yes
   assert_contains "bash hey alias:add" "$OUTPUT"

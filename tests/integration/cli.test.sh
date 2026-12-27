@@ -102,6 +102,13 @@ test_an_old_name_still_runs_but_is_not_listed() {
   assert_not_contains scan:frontmatter "$OUTPUT"
 }
 
+test_the_entry_passes_every_argument_on_from_anywhere() {
+  assert_entry_runs .hey "$PROJECT/hey"
+  run bash -c 'cd / && bash "$1" notes:create "two words"' _ "$PROJECT/hey"
+  assert_succeeded
+  assert_file_exists "$DOTHEY/Notes/n001--two-words.md"
+}
+
 test_it_runs_through_a_link_and_only_in_bash() {
   ln -s "$PROJECT/hey" "$PROJECT/second"
   run bash ./second --version

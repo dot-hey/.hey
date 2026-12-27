@@ -2,6 +2,8 @@
 
 BIN_DIR="$SYSTEM_DIR/bin"
 HEY_BIN="$BIN_DIR/hey"
+# What the project's hey entry holds: a wrapper that runs HEY_BIN.
+ENTRY_SOURCE="$BIN_DIR/entry"
 SYSTEM_PARTS=(plugins link update migrations hooks)
 MIGRATIONS_DIR="$SYSTEM_DIR/migrations"
 CORE_MODULES=(onboarding ready setup frontmatter housekeeping notes xrays features decisions tasks release tui metrics)
@@ -38,7 +40,7 @@ PLUGINS_LOCK="$PLUGINS_DIR/plugins-lock.json"
 
 USER_FILE="$DOTHEY_ROOT/USER.md"
 USER_EXAMPLE_FILE="$DOTHEY_ROOT/USER.example.md"
-ENTRY_LINK="$BASE/hey"
+ENTRY_FILE="$BASE/hey"
 
 paths::in_dothey() {
   local path="$1"

@@ -28,9 +28,9 @@ A module contains only the items it requires:
 
 | Skill | Purpose |
 |---|---|
-| `hey-onboarding` | Introduces an agent to the project |
-| `hey-tools` | Directs agents to dotHey's commands |
-| `hey-codes` | Defines dotHey's status and refusal codes |
+| `hey-core-onboarding` | Introduces an agent to the project |
+| `hey-core-tools` | Directs agents to dotHey's commands |
+| `hey-core-codes` | Defines dotHey's status and refusal codes |
 | `hey-learn` | Records the user's corrections and preferences for future sessions |
 
 Its commands support agents and interfaces, and are not listed in the general help:
@@ -46,7 +46,7 @@ Its commands support agents and interfaces, and are not listed in the general he
 
 ## Ready
 
-`modules/ready/` provides the `hey-context` skill, which guides the agent and the user through the preparation of the project's context files.
+`modules/ready/` provides the `hey-core-context` skill, which guides the agent and the user through the preparation of the project's context files.
 
 ## Setup
 
@@ -58,7 +58,7 @@ Its commands support agents and interfaces, and are not listed in the general he
 | `console.sh` | Presents the questions, the plan, and the results of the setup |
 | `alias.sh` | Manages the optional `hey` shell alias |
 
-- **Skill:** `hey-setup` completes the steps of the setup that require an agent.
+- **Skill:** `hey-core-setup` completes the steps of the setup that require an agent.
 - **Links:** this module determines the links that each harness requires. [Link](system.md#link) creates them.
 - **Commands:** [`setup`](../reference/setup.md), [`alias`](../reference/alias.md), and [`adopt` and `relocate`](../reference/hey.md).
 

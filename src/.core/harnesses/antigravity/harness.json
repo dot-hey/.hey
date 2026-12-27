@@ -8,6 +8,7 @@
   ],
   "instructions": null,
   "skills": ".agents/skills/",
+  "rules": { "dir": ".agents/rules/", "frontmatter": ["trigger: always_on"] },
   "agents": null,
   "context": {
     "rule": [

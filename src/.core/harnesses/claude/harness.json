@@ -25,6 +25,7 @@
     "rule": "Bash(bash hey {command} *)"
   },
   "skills": ".claude/skills/",
+  "rules": { "dir": ".claude/rules/" },
   "agents": {
     "dir": ".claude/agents/"
   },

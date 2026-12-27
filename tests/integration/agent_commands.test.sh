@@ -18,9 +18,14 @@ test_context_show_prints_a_section_as_it_reads() {
   assert_not_contains "<!-- session -->" "$OUTPUT"
 }
 
+# The topic name context:show gives the first section of DOTHEY.md.
+first_topic() {
+  grep -m1 '^## ' "$DOTHEY/.core/DOTHEY.md" | cut -c4- | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9][^a-z0-9]*/-/g; s/^-//; s/-$//'
+}
+
 test_context_show_lists_its_topics_and_refuses_others() {
   hey context:show
-  assert_contains how-work-flows "$OUTPUT"
+  assert_contains "$(first_topic)" "$OUTPUT"
   hey context:show nope
   assert_status 4
 }
@@ -28,7 +33,7 @@ test_context_show_lists_its_topics_and_refuses_others() {
 test_codes_explain_reads_the_codes_table() {
   hey codes:explain HEY-SETUP --json
   assert_same HEY-SETUP "$(json .code "$OUTPUT")"
-  assert_contains hey-setup "$(json .next "$OUTPUT")"
+  assert_contains hey-core-setup "$(json .next "$OUTPUT")"
   hey codes:explain HEY-NOPE
   assert_status 4
 }
@@ -63,6 +68,78 @@ test_the_status_comes_with_its_meaning() {
   hey status:show --json
   assert_same HEY-SETUP "$(json .status "$OUTPUT")"
   assert_same "$explained" "$(json .message "$OUTPUT")"
+}
+
+# What is left to do, coded (moved here from the session context, f012).
+test_a_ready_project_is_coded_ready() {
+  ready_settings
+  hey status:show --json
+  assert_same READY "$(json .status "$OUTPUT")"
+}
+
+test_setup_still_due_is_coded() {
+  ready_settings
+  edit_settings '.state.setup.pending = ["context", "verify"]'
+  hey status:show --json
+  assert_same HEY-SETUP "$(json .status "$OUTPUT")"
+}
+
+test_no_setup_recorded_is_coded_as_setup_due() {
+  ready_settings
+  edit_settings 'del(.state.setup)'
+  hey status:show --json
+  assert_same HEY-SETUP "$(json .status "$OUTPUT")"
+}
+
+test_the_context_still_due_is_coded() {
+  ready_settings
+  edit_settings '.state.isReady = false | .state.setup.pending = ["context"]'
+  hey status:show --json
+  assert_same HEY-CONTEXT "$(json .status "$OUTPUT")"
+}
+
+# The status asks for the migration first, as every command but migrate does
+test_a_pending_migration_comes_before_the_status() {
+  ready_settings
+  pending_migration 9999-sample :
+  hey status:show --json
+  assert_status 5
+  hey migrate -y
+  assert_succeeded
+  hey status:show --json
+  assert_same READY "$(json .status "$OUTPUT")"
+}
+
+# @tag f011
+test_a_ready_project_without_its_name_is_told_to_write_it() {
+  ready_settings
+  edit_settings 'del(.project.name)'
+  hey status:show --json
+  assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
+}
+
+# @tag f011
+test_a_name_of_spaces_only_counts_as_missing() {
+  ready_settings
+  edit_settings '.project = {name: "   ", description: "A shop."}'
+  hey status:show --json
+  assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
+}
+
+# @tag f011
+test_a_description_that_is_no_text_counts_as_missing() {
+  ready_settings
+  edit_settings '.project = {name: "Acme", description: 42}'
+  hey status:show --json
+  assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
+}
+
+# @tag f011
+test_the_context_still_due_comes_before_the_project() {
+  ready_settings
+  edit_settings '.state.isReady = false | del(.project)'
+  hey status:show --json
+  assert_same HEY-CONTEXT "$(json .status "$OUTPUT")"
 }
 
 test_the_feature_changed_last_is_shown_with_its_stage() {
@@ -165,7 +242,8 @@ test_instructions_are_agents_the_harness_files_the_preferences_and_the_rules_in_
   printf 'x\n' > "$PROJECT/CLAUDE.md"
   context_file USER.md
   context_file OWN_RULE.md "type: rule"
-  rules=$(cd "$PROJECT" && grep -l '^type: rule$' "$(basename "$DOTHEY")"/*.md)
+  # The files marked rules and not switched off, as USER.example.md is
+  rules=$(cd "$PROJECT" && grep -l '^type: rule$' "$(basename "$DOTHEY")"/*.md | while IFS= read -r file; do grep -q '^ignore: true$' "$file" || printf '%s\n' "$file"; done)
   hey context:list --json
   assert_succeeded
   assert_same "$(printf '%s\n' "$(basename "$DOTHEY")/AGENTS.md" CLAUDE.md "$(basename "$DOTHEY")/USER.md" "$rules")" "$(listed instructions)"

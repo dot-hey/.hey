@@ -6,7 +6,8 @@
 
 # Claude Code caps each hook's additionalContext at 10,000 characters; bytes
 # are counted here, which is stricter, with room for its own wrapping. A long
-# answer comes in parts, one per hook (harness.json .hooks.parts).
+# answer comes in parts, one per hook (harness.json .hooks.parts; UNUSED
+# (d004) while every event has one).
 CLAUDE_HOOK_CAP=9600
 # What's read of an event, in the order run takes them.
 CLAUDE_HOOK_FIELDS=(.session_id .prompt .last_assistant_message .stop_hook_active .tool_name
@@ -109,6 +110,8 @@ core.harnesses.claude.hooks::style() {
   done < <(core.harnesses.harness::data claude '.hooks.styleSettings[]')
 }
 
+# UNUSED (d004): harness.json sets one part per event, as the session context
+# (DOTHEY.md and paths) fits one hook's cap; kept for a context that outgrows it.
 # Part <n> of <text>, cut at line ends into pieces that fit the cap; nothing
 # past the last piece.
 core.harnesses.claude.hooks::part() {

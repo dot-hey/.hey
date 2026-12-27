@@ -40,12 +40,18 @@ MODULES_DIR="$CORE_DIR/modules"
 DOTHEY_ROOT=$(dirname -- "$CORE_DIR")
 # The project is the nearest directory above dotHey whose hey entry runs this
 # dotHey (it may sit deeper, as .agents/.hey), else dotHey's parent; dotHey's
-# name is its path from there.
+# name is its path from there. The entry runs it when it is dotHey's wrapper
+# as written for this place (bin/entry), or a link to bin/hey as before.
+boot::is_entry() {
+  [ -f "$1/hey" ] || return 1
+  [ "$1/hey" -ef "$SYSTEM_DIR/bin/hey" ] && return 0
+  [ ! -L "$1/hey" ] && [ "$(< "$1/hey")" = "$(< "$SYSTEM_DIR/bin/entry")" ]
+}
 BASE=$(CDPATH='' cd -P -- "$DOTHEY_ROOT/.." && pwd)
-while [ "$BASE" != / ] && ! [ "$BASE/hey" -ef "$SYSTEM_DIR/bin/hey" ]; do
+while [ "$BASE" != / ] && ! boot::is_entry "$BASE"; do
   BASE=$(dirname -- "$BASE")
 done
-[ "$BASE/hey" -ef "$SYSTEM_DIR/bin/hey" ] || BASE=$(CDPATH='' cd -P -- "$DOTHEY_ROOT/.." && pwd)
+boot::is_entry "$BASE" || BASE=$(CDPATH='' cd -P -- "$DOTHEY_ROOT/.." && pwd)
 DOTHEY_NAME="${DOTHEY_ROOT#"$BASE"/}"
 
 . "$SYSTEM_DIR/paths.sh"
@@ -667,7 +673,7 @@ hey::seal_functions() {
 hey::seal() {
   hey::seal_functions hey:: paths:: guards:: kernel::
   readonly BASE DOTHEY_ROOT DOTHEY_NAME CORE_DIR SYSTEM_DIR FRAMEWORK_DIR MODULES_DIR BIN_DIR HEY_BIN \
-    PLUGINS_DIR PLUGINS_LOCK SETTINGS_FILE SETTINGS_DEFAULTS HOST_ENV_FILE LINK_MAP_SEPARATOR USER_FILE USER_EXAMPLE_FILE ENTRY_LINK \
+    PLUGINS_DIR PLUGINS_LOCK SETTINGS_FILE SETTINGS_DEFAULTS HOST_ENV_FILE LINK_MAP_SEPARATOR USER_FILE USER_EXAMPLE_FILE ENTRY_FILE \
     EXIT_FAILURE EXIT_USAGE EXIT_NOT_FOUND EXIT_PRECONDITION HEY_PACKAGES HEY_PRIVATE_SEGMENT HEY_MODULE_PATTERN HEY_COMMAND_PATTERN HEY_COMMAND_MAX_DEPTH HEY_CORE_COMMAND_MAX_DEPTH HEY_INTERNAL \
     GUARDS_DOCUMENT_PATTERN GUARDS_SEGMENT_PATTERN GUARDS_OWNER_PATTERN GUARDS_REPOSITORY_PATTERN GUARDS_SETTING_PATTERN GUARDS_RESERVED_ENV_PATTERN GUARDS_ENV_KEY_PATTERN GUARDS_JSON_ONLY_SETTINGS \
     GUARDS_DOTHEY

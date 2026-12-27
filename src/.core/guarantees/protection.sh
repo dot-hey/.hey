@@ -89,8 +89,17 @@ core.guarantees.protection::links() {
   done
 }
 
+# What the project's hey entry is, to tell a change: a link's target, a file's
+# checksum (dotHey's wrapper), or none.
 core.guarantees.protection::entry_link() {
-  readlink "$PROTECTION_BASE/hey" 2>/dev/null || printf 'none\n'
+  local entry="$PROTECTION_BASE/hey"
+  if [ -L "$entry" ]; then
+    printf 'link %s\n' "$(readlink "$entry")"
+  elif [ -f "$entry" ]; then
+    printf 'file %s\n' "$(cksum < "$entry")"
+  else
+    printf 'none\n'
+  fi
 }
 
 core.guarantees.protection::same_core() {
@@ -106,6 +115,8 @@ core.guarantees.protection::copy_core() {
   done < <(core.guarantees.protection::entries "$PROTECTION_CORE")
   rm -rf -- "${PROTECTION_STATE:?}/$PROTECTION_COPY" && mv -- "$fresh" "$PROTECTION_STATE/$PROTECTION_COPY" || return 1
   core.guarantees.protection::entry_link > "$PROTECTION_STATE/entry"
+  rm -f -- "$PROTECTION_STATE/entry.copy"
+  [ ! -f "$PROTECTION_BASE/hey" ] && [ ! -L "$PROTECTION_BASE/hey" ] || cp -P -- "$PROTECTION_BASE/hey" "$PROTECTION_STATE/entry.copy"
 }
 
 # The core as the copy has it, what was in its place set aside.
@@ -134,10 +145,10 @@ core.guarantees.protection::restore_core() {
     fi
   done < <(cd -- "$source" && find . | sort | sed 's|^\./||')
   file=$(cat -- "$PROTECTION_STATE/entry")
-  if [ "$(core.guarantees.protection::entry_link)" != "$file" ] && [ "$file" != none ]; then
+  if [ "$(core.guarantees.protection::entry_link)" != "$file" ] && [ -e "$PROTECTION_STATE/entry.copy" ]; then
     core.guarantees.protection::set_aside "$PROTECTION_BASE/hey"
     rm -rf -- "$PROTECTION_BASE/hey"
-    ln -s -- "$file" "$PROTECTION_BASE/hey" || return 1
+    cp -P -- "$PROTECTION_STATE/entry.copy" "$PROTECTION_BASE/hey" || return 1
   fi
 }
 

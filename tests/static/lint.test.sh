@@ -30,7 +30,8 @@ set_up() {
 }
 
 test_dotheys_scripts_pass_shellcheck() {
-  lint source "$LINT_EXCLUSIONS" "$SOURCE_DIR" "$REPOSITORY_DIR/install.sh"
+  # The repository's own files, so the cache of what passed keeps its paths
+  lint source "$LINT_EXCLUSIONS" "$REPOSITORY_DIR/$SOURCE_NAME" "$REPOSITORY_DIR/install.sh"
 }
 
 test_the_tests_pass_shellcheck() {

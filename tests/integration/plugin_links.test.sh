@@ -169,14 +169,14 @@ test_the_users_own_entries_win_over_a_plugins() {
 
 test_a_plugin_never_replaces_what_dothey_links() {
   continue_from plugin_added
-  mkdir -p "$DOTHEY/.plugins/acme/widgets/skills/hey-onboarding"
-  : > "$DOTHEY/.plugins/acme/widgets/skills/hey-onboarding/SKILL.md"
+  mkdir -p "$DOTHEY/.plugins/acme/widgets/skills/hey-core-onboarding"
+  : > "$DOTHEY/.plugins/acme/widgets/skills/hey-core-onboarding/SKILL.md"
   links "link:@hey:AGENTS.md->AGENTS.md" "link:@dotheySkills->.claude/skills/" "link:@hey:RULES.md->rules/RULES.md" \
     "link:@pluginsSkills->.claude/skills" "link:$WIDGETS_ORIGIN->AGENTS.md" "link:@hey:SECURITY.md->rules/RULES.md"
   hey link -y
   assert_succeeded
   assert_links_to "$DOTHEY/AGENTS.md" "$PROJECT/AGENTS.md"
-  assert_links_to "$DOTHEY/.core/modules/onboarding/skills/hey-onboarding" "$PROJECT/.claude/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/.core/modules/onboarding/skills/hey-core-onboarding" "$PROJECT/.claude/skills/hey-core-onboarding"
   assert_links_to "$DOTHEY/RULES.md" "$PROJECT/rules/RULES.md"
 }
 
@@ -213,12 +213,12 @@ test_the_first_plugin_keeps_its_link_as_another_ones_are_taken() {
 
 test_a_clash_is_reported_before_adding_but_never_with_itself() {
   new_plugin acme/widgets
-  mkdir -p "$PROJECT/widgets/src/skills/hey-onboarding" "$PROJECT/widgets/src/skills/review"
+  mkdir -p "$PROJECT/widgets/src/skills/hey-core-onboarding" "$PROJECT/widgets/src/skills/review"
   : > "$PROJECT/widgets/src/skills/review/SKILL.md"
   manifest widgets "link:plugin.json->widgets.conf"
   validate_plugin acme/widgets widgets
   assert_succeeded
-  assert_contains skills/hey-onboarding "$ERRORS"
+  assert_contains skills/hey-core-onboarding "$ERRORS"
   assert_not_contains skills/review "$ERRORS"
   add_plugin acme/widgets widgets
   validate_plugin acme/widgets widgets

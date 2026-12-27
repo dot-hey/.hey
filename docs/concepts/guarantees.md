@@ -22,11 +22,11 @@ Guarantees are the parts of dotHey that run automatically through your harness's
 
 ## Session context
 
-At the start of every session, agents receive a summary with the status of dotHey, its main instructions, the location of your rules, your preferences, and an index of the other context files.
+At the start of every session, and again after a compaction, a resume, or a clear, agents receive dotHey's instructions in full (`.hey/.core/DOTHEY.md`), then the paths of what to read, in order: your product description, the other context files, your rules, your preferences, and the status of dotHey. Only paths are sent: no content of your files reaches the agent this way.
 
-The summary also instructs agents to onboard before their first reply: they read your product description and rules, review the available commands, features, and decisions, and confirm that they are ready.
+The instructions tell agents to read those files now, finish any setup step they can do on their own, onboard, and confirm that they're ready before they work on your request. Subagents receive a shorter text: the paths of your rules and preferences, to read before their task.
 
-To define a context file as a rule, add `type: rule` to its frontmatter. Agents are instructed to read the rules when they onboard, and the other files when a task requires them. `RULES.md`, `SECURITY.md`, and `STANDARDS.md` are rules by default.
+To define a context file as a rule, add `type: rule` to its frontmatter. Rules load in full from your harness's own rules folder, such as `.claude/rules/`, where `bash hey link` places them. `RULES.md`, `SECURITY.md`, `STANDARDS.md`, `TESTING.md`, and `USER.md` are rules by default; `USER.md` still ranks below the others. Where a harness has no rules folder, or runs no hooks, `AGENTS.md` tells its agents to read the instructions and the rules.
 
 ## Guards
 

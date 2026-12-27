@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+
+# dotHey's entry at the project's root: it runs dotHey's own hey, inside
+# dotHey's core, with every argument as given, under the shell that runs this
+# one (bash; any other gets hey's own refusal). dotHey writes this file at
+# install, setup and relocate.
+
+hey_core='.hey/.core/system/bin/hey'
+exec "${BASH:-sh}" "$(dirname -- "$0")/$hey_core" "$@"

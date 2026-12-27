@@ -46,6 +46,6 @@ Their effect on a project is described in [Guarantees, under Concepts](../concep
 - **Scope:** a guarantee is appropriate for behavior that dotHey requires and a script can verify. Project-specific rules belong in the project's rule files.
 - **Harness independence:** guarantees must not reference a specific harness. The translation between a harness and the guarantees belongs in [the harness's folder](harnesses.md).
 - **Failure behavior:** a guard that cannot evaluate a tool call must refuse it. The other guarantees must never block the user's work.
-- **Refusals:** every refusal requires a code with its meaning and the next step. The codes are defined in the `hey-codes` skill.
+- **Refusals:** every refusal requires a code with its meaning and the next step. The codes are defined in the `hey-core-codes` skill.
 - **Context size:** harnesses limit the size of the context they accept. Additions to the session context must be essential and brief.
 - **Fallback:** guarantees do not run when a harness has no hooks or has them disabled. `DOTHEY.md` must therefore contain equivalent instructions.

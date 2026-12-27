@@ -44,7 +44,7 @@ test('a skill that declares no process is a task: its finish places nothing', as
   session(on, { places })
   await start($)
   await $.turn.start({ turnId: 't' })
-  await skill($, 'hey-codes')
+  await skill($, 'hey-core-codes')
   await finish($)
   await end($)
   expect(places).toEqual([])

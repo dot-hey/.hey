@@ -10,6 +10,7 @@
   ],
   "instructions": null,
   "skills": ".agents/skills/",
+  "rules": { "dir": ".github/instructions/", "file": "{name}.instructions.md", "frontmatter": ["applyTo: \"**\""] },
   "agents": {
     "dir": ".github/agents/",
     "file": "{name}.agent.md"

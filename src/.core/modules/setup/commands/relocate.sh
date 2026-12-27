@@ -83,7 +83,7 @@ handle() {
   target="$BASE/$dir"
   framework.console.output::line "This will:"
   framework.console.output::entry blue "$UI_MARK_LINKED" "$old/ $UI_ARROW $dir/" "every path in dotHey's files rewritten"
-  framework.console.output::entry blue "$UI_MARK_LINKED" "hey $UI_ARROW $dir/.core/system/bin/hey"
+  framework.console.output::entry blue "$UI_MARK_LINKED" "hey" "runs $dir/.core/system/bin/hey"
   framework.console.output::entry blue "$UI_MARK_LINKED" "every link to $old/" "relinked to $dir/"
   if $preview || { ! $confirmed && ! framework.console.prompt::can_ask; }; then
     $preview || framework.console.output::line "No one at a terminal to confirm, so this is only a preview."
@@ -97,8 +97,8 @@ handle() {
   rewrite_paths "$old" "$dir" || framework.console.output::fail "Couldn't rewrite dotHey's paths; please check that its files are writable."
   mkdir -p -- "${target%/*}" && { [ ! -d "$target" ] || rmdir -- "$target"; } && mv -- "$DOTHEY_ROOT" "$target" \
     || framework.console.output::fail "Couldn't move $old/ to $dir/." "bash hey relocate $dir runs it again."
-  rm -f -- "$ENTRY_LINK" && ln -s -- "$dir/.core/system/bin/hey" "$ENTRY_LINK" \
-    || framework.console.output::fail "Moved dotHey, but couldn't point hey at it." "Please run: ln -sf $dir/.core/system/bin/hey hey"
+  rm -f -- "$ENTRY_FILE" && cp -- "$target/.core/system/bin/entry" "$ENTRY_FILE" && chmod +x -- "$ENTRY_FILE" \
+    || framework.console.output::fail "Moved dotHey, but couldn't point hey at it." "Please run: cp $dir/.core/system/bin/entry hey"
   framework.console.output::success "Moved dotHey to $dir/."
   HEY_INTERNAL_CALL=1 bash "$target/.core/system/bin/hey" link -y --relink-from "$old" \
     || framework.console.output::fail "Linking didn't finish; see above, then run: bash hey link"

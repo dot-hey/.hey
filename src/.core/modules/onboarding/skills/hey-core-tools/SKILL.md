@@ -1,5 +1,5 @@
 ---
-name: hey-tools
+name: hey-core-tools
 description: Does every dotHey operation through the bash hey command instead of by hand — records (features, decisions, notes, xrays), tasks, links, setup and scans of the project, plugins, frontmatter surveys. Use it whenever a task touches .hey/, its records, its links, or dotHey's settings, before grepping, globbing, or editing those files yourself, and whenever you need to know which command does something or how one is used.
 license: MIT
 metadata:

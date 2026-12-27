@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-hey::use framework.helpers.date framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.harnesses.transform core.harnesses.harness core.harnesses.capabilities.hooks core.harnesses.capabilities.permissions
+hey::use framework.helpers.date framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.harnesses.transform core.harnesses.harness core.harnesses.capabilities.hooks core.harnesses.capabilities.permissions core.guarantees.session
 
 LINK_SEPARATOR="->"
 LINK_TREE_SUFFIX="/*"
@@ -8,6 +8,8 @@ LINK_HEY_SHORTCUT="@hey:"
 LINK_MODULE_SHORTCUT="@module:"
 LINK_PLUGIN_SHORTCUT="@plugin:"
 LINK_HARNESS_SHORTCUT="@harness:"
+# Every rule of dotHey's, as a set (f012).
+LINK_RULES_ORIGIN="@dotheyRules"
 LINK_TAB=$'\t'
 LINK_DOTHEY_LABEL="dothey"
 LINK_AGENTS_DIR=".agents"
@@ -472,6 +474,22 @@ core.system.link.service::set_links() {
   done < <(core.system.link.service::set_roots "$set")
 }
 
+# Every rule (f012) into the rules folder <destination>, each under its own
+# name: the top-level files the session context reads as rules or
+# preferences, and USER.md as it is about to be seeded when its example is a
+# rule.
+core.system.link.service::rule_links() {
+  local destination="${1%/}" role file
+  while IFS=$'\t' read -r role file; do
+    case "$role" in rule | preferences) ;; *) continue ;; esac
+    [ "$role" != preferences ] || [ "$(framework.helpers.frontmatter::field "$file" type)" = rule ] || continue
+    printf '%s%s%s/%s\n' "${file#"$DOTHEY_ROOT"/}" "$LINK_SEPARATOR" "$destination" "${file##*/}"
+  done < <(core.guarantees.session::files)
+  if $LINK_SEED_USER && [ "$(framework.helpers.frontmatter::field "$USER_EXAMPLE_FILE" type)" = rule ]; then
+    printf '%s%s%s/%s\n' "${USER_FILE#"$DOTHEY_ROOT"/}" "$LINK_SEPARATOR" "$destination" "${USER_FILE##*/}"
+  fi
+}
+
 # An origin and destination as "<dotHey-relative origin>-><project path>"
 # lines (a set gives one per skill or agent); an origin no shortcut names
 # fails.
@@ -479,6 +497,7 @@ core.system.link.service::map_link() {
   local origin="$1" destination set kind module
   destination=$(core.system.link.service::destination_path "$2")
   case "$origin" in
+    "$LINK_RULES_ORIGIN") core.system.link.service::rule_links "$destination" ;;
     @dotheySkills | @pluginsSkills | @dotheyAgents | @pluginsAgents)
       set=plugins
       [ "${origin#@dothey}" = "$origin" ] || set=dothey
@@ -771,6 +790,10 @@ core.system.link.service::plan_transformed() {
   local entry="$1" override="$2" origin destination folder id status=0 child path name built
   origin="${entry%%"$LINK_SEPARATOR"*}"
   destination="${entry#*"$LINK_SEPARATOR"}"
+  if core.harnesses.transform::rules_harness "${destination%/*}" && [ "${origin%/*}" = "$origin" ]; then
+    core.system.link.service::plan_rule "$TRANSFORM_HARNESS" "$origin" "${destination%/*}" "$override"
+    return
+  fi
   if framework.helpers.fs::is_contents_pattern "$origin"; then
     folder="${destination%/}"
   elif core.harnesses.transform::is_agent "$origin"; then
@@ -821,6 +844,27 @@ core.system.link.service::plan_agent() {
   core.system.link.service::plan_mapping "$built$LINK_SEPARATOR$destination" "$override"
 }
 
+# One rule at <source> (a top-level file of dotHey's), built for harness <id>,
+# whose rules folder <folder> needs a frontmatter of its own, and linked into
+# it; when building fails, what is there stays as it is.
+core.system.link.service::plan_rule() {
+  local id="$1" source="$2" folder="$3" override="$4" name built destination
+  name="${source%.md}"
+  built=$(core.harnesses.transform::built_rule "$id" "$name")
+  destination="$folder/${built##*/}"
+  if [ ! -f "$DOTHEY_ROOT/$source" ] && $LINK_SEED_USER && [ "$DOTHEY_ROOT/$source" = "$USER_FILE" ]; then
+    source="${USER_EXAMPLE_FILE#"$DOTHEY_ROOT"/}"
+  fi
+  if ! $LINK_PREVIEW && ! core.harnesses.transform::build_rule "$id" "$source" "$built"; then
+    LINK_HELD="$LINK_HELD$BASE/$destination "
+    [ ! -e "$DOTHEY_ROOT/$built" ] || core.harnesses.transform::keep "$built"
+    core.system.link.service::fail "Couldn't build $destination from $DOTHEY_NAME/$source, so it stays as it was."
+    return
+  fi
+  core.harnesses.transform::keep "$built"
+  core.system.link.service::plan_mapping "$built$LINK_SEPARATOR$destination" "$override"
+}
+
 # How a destination's appended regions are marked: html comments in Markdown,
 # none in JSON (which has no comments; it is only created when missing), and
 # # everywhere else.
@@ -857,7 +901,7 @@ core.system.link.service::append_destination() {
   local destination="$1" target="$2" owner="$3" link_destination physical
   guards::stays_inside "$destination" \
     && core.system.link.service::resolve_under "$destination" "$BASE" link_destination \
-    && [ "$link_destination" != "$ENTRY_LINK" ] \
+    && [ "$link_destination" != "$ENTRY_FILE" ] \
     && framework.helpers.fs::resolve_to physical "$link_destination" \
     && guards::append_destination "$physical" "$owner" || return 1
   printf -v "$target" '%s' "$physical"
@@ -1051,7 +1095,7 @@ core.system.link.service::plan_pruning() {
   while IFS= read -r -d '' directory; do
     [ -d "$directory" ] && [ ! -L "$directory" ] || continue
     while IFS= read -r -d '' link; do
-      [ "$link" != "$ENTRY_LINK" ] || continue
+      [ "$link" != "$ENTRY_FILE" ] || continue
       [[ "$LINK_HELD" != *" $link "* ]] || continue
       framework.helpers.fs::resolve_to target "$link" || continue
       if [ "$scope" = all ]; then

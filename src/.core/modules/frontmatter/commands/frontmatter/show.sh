@@ -13,13 +13,14 @@ Prints each Markdown file's frontmatter, without its body, so a directory of
 docs can be surveyed cheaply before reading any of them in full.
 
 Usage:
-  bash hey frontmatter:show <path>
+  bash hey frontmatter:show <path> [--all]
 
 Arguments:
   <path>       A directory (every *.md directly in it) or one Markdown file,
                inside $DOTHEY_NAME/; relative to $DOTHEY_NAME/ wherever you run it.
 
 Options:
+  --all        Also list a directory's files marked ignore: true.
   --json       [{"file", "frontmatter": {<key>: <value>} or null}], one per file.
   -h, --help   Show this help.
 
@@ -29,6 +30,8 @@ Examples:
 
 Notes:
   - A file without frontmatter shows as $SCAN_MISSING_FRONTMATTER.
+  - A directory's files marked ignore: true (unfilled, or switched off) are
+    left out unless --all is given; a file named on its own is always shown.
 EOF
 }
 
@@ -73,6 +76,7 @@ scan_directory() {
       framework.console.output::warn "Skipped $label/$(basename -- "$file"): it leads outside $DOTHEY_NAME/."
       continue
     fi
+    $SCAN_ALL || ! is_ignored "$file" || continue
     $HEY_JSON || ! $found || framework.ui.rule::show
     found=true
     print_frontmatter "$file" "$label/$(basename -- "$file")"
@@ -80,10 +84,26 @@ scan_directory() {
   $found || $HEY_JSON || framework.console.output::line "No Markdown files in $label."
 }
 
+# Whether <file> is switched off: ignore: true in its frontmatter.
+is_ignored() {
+  framework.helpers.frontmatter::exists "$1" && [ "$(framework.helpers.frontmatter::field "$1" ignore)" = true ]
+}
+
 handle() {
-  local label target
-  [ $# -eq 1 ] || framework.console.args::invalid "Please give one directory or Markdown file in $DOTHEY_NAME/."
-  label="$1"
+  local label="" target
+  SCAN_ALL=false
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --all) SCAN_ALL=true ;;
+      -*) framework.console.args::unexpected "$1" ;;
+      *)
+        [ -z "$label" ] || framework.console.args::invalid "Please give one directory or Markdown file in $DOTHEY_NAME/."
+        label="$1"
+        ;;
+    esac
+    shift
+  done
+  [ -n "$label" ] || framework.console.args::invalid "Please give one directory or Markdown file in $DOTHEY_NAME/."
   while [ "${label%/}" != "$label" ] && [ "$label" != "/" ]; do
     label="${label%/}"
   done

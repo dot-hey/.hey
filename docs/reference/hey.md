@@ -75,10 +75,11 @@ Links:
                                        they are activated
 
   Origins: @hey:<path>, @module:<name>:<path>, @plugin:<owner>.<name>:<path>,
-  @dotheySkills, @dotheyAgents, @pluginsSkills, @pluginsAgents; a /* ending
-  links each entry inside. Destinations are project paths outside .hey/
-  and .git/, never .env; appends may also go to @hey:<Doc>.md. When two entries
-  claim one destination, your own links win, then the first declared.
+  @dotheySkills, @dotheyAgents, @dotheyRules (every type: rule file),
+  @pluginsSkills, @pluginsAgents; a /* ending links each entry inside.
+  Destinations are project paths outside .hey/ and .git/, never .env;
+  appends may also go to @hey:<Doc>.md. When two entries claim one
+  destination, your own links win, then the first declared.
 
 Notes:
   - Link a plugin's own links with bash hey plugins:link.

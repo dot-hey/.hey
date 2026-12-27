@@ -40,7 +40,7 @@ whole_session() {
   engine turn.step ended 7 '"result":{"usage":{"input_tokens":5,"output_tokens":3,"cache_read_input_tokens":100,"cache_creation_input_tokens":0}}'
   engine hey.metrics.usage ended 0 '"result":{"feature":"f001","stage":"coding","ms":4000,"usd":0.5,"tokens":{"read":300,"written":40,"new":10,"output":2}}' 8
   engine hey.metrics.usage ended 0 '"result":{"feature":"f001","stage":"coding","ms":6000,"usd":0.25,"tokens":{"read":100,"written":0,"new":5,"output":3}}' 9
-  engine skill.prompt started 10 '"input":{"skill":"hey-tools","text":"twelve chars"}'
+  engine skill.prompt started 10 '"input":{"skill":"hey-core-tools","text":"twelve chars"}'
   engine tool.call ended 11 '"result":{"deny":"HEY-G-GITDIR: Nothing reads or changes it."}'
   engine prompt.attachment ended 12 '"result":{"text":"a reminder"}'
   engine prompt.attachment ended 13 '"result":{"text":null}'
@@ -84,7 +84,7 @@ test_a_session_gives_dotheys_part() {
   whole_session
   hey metrics:show --json
   assert_same '[["f001","coding",10000,0.75,460]]' "$(shown '[.features[] | [.feature, .stage, .durationMs, .usd, (.tokens | add)]]')"
-  assert_same '[["hey-tools",12]]' "$(shown '[.skills[] | [.name, .characters]]')"
+  assert_same '[["hey-core-tools",12]]' "$(shown '[.skills[] | [.name, .characters]]')"
   assert_same '[["HEY-G-GITDIR",1]]' "$(shown '[.refusals[] | [.code, .count]]')"
   assert_same '[1,2000]' "$(shown '[.reminders, .addedMs]')"
 }

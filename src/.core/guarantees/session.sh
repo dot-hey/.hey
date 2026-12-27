@@ -1,68 +1,92 @@
 # shellcheck shell=bash
 
-# The session context: SESSION.md, its placeholders filled. dotHey's rules
-# are the session regions of DOTHEY.md, verbatim (written once, there); the
-# project's rules (top-level context files marked type: rule) and the other
-# context files are listed by path and description; the user's preferences
-# come in full while short. A section left empty is dropped.
+# The session context (f012): SESSION.md's frame around DOTHEY.md, in full,
+# then the paths to read, in order: the project, its context, the rules, the
+# user's preferences, and dotHey's status code. Nothing of any other file
+# reaches it, and no part of DOTHEY.md is picked out. A subagent gets
+# SUBAGENT.md's frame: the paths of the rules and the preferences.
 
-hey::use framework.helpers.frontmatter framework.helpers.json core.guarantees.codes
+hey::use framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.guarantees.codes
 
 SESSION_TEMPLATE="$CORE_DIR/SESSION.md"
+SESSION_AGENT_TEMPLATE="$CORE_DIR/SUBAGENT.md"
 SESSION_REFERENCE="$CORE_DIR/DOTHEY.md"
 SESSION_REPLIES="$CORE_DIR/REPLIES.md"
+SESSION_PRODUCT="PRODUCT.md"
+# Where SESSION.md takes DOTHEY.md's body.
+SESSION_DOTHEY_SLOT="{dothey}"
 # What a harness takes in, in bytes, when its adapter doesn't say
-# (GUARANTEE_CAPACITY), and the most of USER.md given in full.
+# (GUARANTEE_CAPACITY).
 SESSION_CAPACITY=9600
+# UNUSED (d004): the most of USER.md once given in full; USER.md is a rule
+# now, loaded from the rules folder, and the session names only its path.
 SESSION_USER_LIMIT=1536
+# The names of the files the session names: any other is left out, so no
+# name can break a line or a list.
+SESSION_NAME_PATTERN='^[A-Za-z0-9][A-Za-z0-9._-]*[.]md$'
 
 # Sets GUARANTEE_CONTEXT to the context for a <kind> (session or agent), and
 # adds a warning for each file left out or misread.
 core.guarantees.session::block() {
-  local kind="$1" role file type description rules="" preferences="" index="" status="" version
+  local kind="$1" role file type product="" context="" rules="" preferences="" version dothey frame
   while IFS=$'\t' read -r role file; do
     type=$(framework.helpers.frontmatter::field "$file" type)
-    description=$(framework.helpers.frontmatter::field "$file" description)
     [ -z "$type" ] || [ "$type" = rule ] || GUARANTEE_WARNINGS+=("dotHey read ${file##*/} as context: its type is \"$type\", and only \"rule\" makes it a rule.")
+    file=$(hey::relative "$file")
     case "$role" in
-      rule) rules="$rules- $(hey::relative "$file")${description:+: $description}"$'\n' ;;
-      preferences) [ "$kind" = agent ] || { core.guarantees.session::preferences "$file"; preferences="$SESSION_PREFERENCES"; } ;;
-      index) [ -z "$description" ] || index="$index- $(hey::relative "$file"): $description"$'\n' ;;
+      index)
+        if [ "${file##*/}" = "$SESSION_PRODUCT" ]; then product="$file"; else context="$context${context:+, }$file"; fi
+        ;;
+      rule) rules="$rules${rules:+, }$file" ;;
+      preferences) preferences="$file" ;;
     esac
   done < <(core.guarantees.session::files)
-  if [ "$kind" != agent ]; then
-    status=$(core.guarantees.codes::line "$(core.guarantees.session::status)")
-  fi
   version=$(hey::version)
+  if [ "$kind" = agent ]; then
+    GUARANTEE_CONTEXT=$(core.guarantees.session::render "$SESSION_AGENT_TEMPLATE" version "${version:+ · v$version}" \
+      dothey "$(hey::relative "$SESSION_REFERENCE")" rules "$rules" preferences "$preferences")
+    return 0
+  fi
   set -- version "${version:+ · v$version}" \
-    status "$status" \
-    imperatives "$(core.guarantees.session::imperatives)" \
-    rules "${rules%$'\n'}" \
-    preferences "$preferences" \
-    dothey "$(hey::relative "$DOTHEY_ROOT")" \
-    topics "$(awk '/^## / { topic = tolower(substr($0, 4)); gsub(/[^a-z0-9]+/, "-", topic); gsub(/^-|-$/, "", topic); printf "%s%s", sep, topic; sep = ", " }' "$SESSION_REFERENCE" "$SESSION_REPLIES")"
-  core.guarantees.session::index "$(core.guarantees.session::render "$@" index "")" "${index%$'\n'}"
-  GUARANTEE_CONTEXT=$(core.guarantees.session::render "$@" index "$SESSION_INDEX")
+    status "$(core.guarantees.codes::line "$(core.guarantees.session::status)")" \
+    product "$product" context "$context" rules "$rules" preferences "$preferences"
+  # DOTHEY.md goes in last, as it is: nothing of it is rendered or dropped
+  frame=$(core.guarantees.session::render "$SESSION_TEMPLATE" "$@")
+  dothey=$(framework.helpers.frontmatter::body "$SESSION_REFERENCE")
+  GUARANTEE_CONTEXT="${frame%%"$SESSION_DOTHEY_SLOT"*}$dothey${frame#*"$SESSION_DOTHEY_SLOT"}"
+  core.guarantees.session::fits "$GUARANTEE_CONTEXT" && return 0
+  GUARANTEE_WARNINGS+=("$(hey::relative "$SESSION_REFERENCE") is too long for what a session takes in (${GUARANTEE_CAPACITY:-$SESSION_CAPACITY} bytes), so sessions are told to read it rather than given it; shorten it to have it given in full.")
+  dothey="Read \`$(hey::relative "$SESSION_REFERENCE")\` now, in full, and follow it."
+  GUARANTEE_CONTEXT="${frame%%"$SESSION_DOTHEY_SLOT"*}$dothey${frame#*"$SESSION_DOTHEY_SLOT"}"
 }
 
-# The top-level context files, one "<role>\t<path>" line each: rule (marked
-# type: rule), preferences (USER.md), or index (any other). Files with no
-# frontmatter, or marked ignore, are left out.
+# Whether <context> fits what the harness takes in.
+core.guarantees.session::fits() {
+  [ "$(LC_ALL=C; printf '%s' "$1" | wc -c)" -le "${GUARANTEE_CAPACITY:-$SESSION_CAPACITY}" ]
+}
+
+# The top-level context files, one "<role>\t<path>" line each: preferences
+# (USER.md, whatever its type), rule (marked type: rule), or index (any
+# other). Files with no frontmatter, marked ignore, named outside
+# SESSION_NAME_PATTERN, or leading out of the project are left out.
 core.guarantees.session::files() {
   local file role
   for file in "$DOTHEY_ROOT"/*.md; do
-    [ -f "$file" ] && framework.helpers.frontmatter::exists "$file" || continue
+    [[ "${file##*/}" =~ $SESSION_NAME_PATTERN ]] || continue
+    [ -f "$file" ] && framework.helpers.fs::within "$file" "$BASE" > /dev/null && framework.helpers.frontmatter::exists "$file" || continue
     [ "$(framework.helpers.frontmatter::field "$file" ignore)" != true ] || continue
     role=index
-    if [ "$(framework.helpers.frontmatter::field "$file" type)" = rule ]; then
-      role=rule
-    elif [ "$file" = "$USER_FILE" ]; then
+    if [ "$file" = "$USER_FILE" ]; then
       role=preferences
+    elif [ "$(framework.helpers.frontmatter::field "$file" type)" = rule ]; then
+      role=rule
     fi
     printf '%s\t%s\n' "$role" "$file"
   done
 }
 
+# UNUSED (d004): the session context gives DOTHEY.md whole, so no region of it
+# or of REPLIES.md is picked out any more.
 # dotHey's imperatives: the session regions of DOTHEY.md, and of REPLIES.md
 # only while no output style is selected: dotHey's carries them, and another
 # one turns them off.
@@ -72,6 +96,8 @@ core.guarantees.session::imperatives() {
   awk '/^<!-- session -->$/ { inside = 1; next } /^<!-- \/session -->$/ { inside = 0 } inside' "${files[@]}"
 }
 
+# UNUSED (d004): USER.md is a rule, loaded from the rules folder; the session
+# context names only its path.
 # USER.md's body while it's short, into SESSION_PREFERENCES; past the limit,
 # its path, with a warning.
 core.guarantees.session::preferences() {
@@ -117,11 +143,13 @@ core.guarantees.session::status() {
   fi
 }
 
-# SESSION.md's body with each {<name>} replaced by its value (pairs of
-# arguments), dropping a "key: {x}" line or a "## " section left empty.
+# <template>'s body with each {<name>} replaced by its value (pairs of
+# arguments after it), dropping a "key: {x}" line or a "## " section left
+# empty, and a "- <label>: {x}" line left empty.
 core.guarantees.session::render() {
-  local text name
-  text=$(framework.helpers.frontmatter::body "$SESSION_TEMPLATE")
+  local text name template="$1"
+  shift
+  text=$(framework.helpers.frontmatter::body "$template")
   while [ $# -ge 2 ]; do
     name="{$1}"
     text="${text//"$name"/"$2"}"
@@ -130,6 +158,7 @@ core.guarantees.session::render() {
   printf '%s\n' "$text" | awk '
     function flush() { if (heading != "" && body ~ /[^[:space:]]/) printf "%s%s", heading, body; heading = ""; body = "" }
     /^[a-z]+: *$/ { next }
+    /^- [^:]+: *$/ { next }
     /^## / { flush(); heading = $0 "\n"; next }
     heading != "" { body = body $0 "\n"; next }
     { printf "%s\n", $0 }
@@ -137,6 +166,9 @@ core.guarantees.session::render() {
   '
 }
 
+# UNUSED (d004): the session context names paths only, well within what a
+# session takes in, so nothing is trimmed; an oversized DOTHEY.md is named
+# instead (::block).
 # The index lines that fit beside <context> (the context without them) within
 # the capacity, in order, into SESSION_INDEX; the files left out are named in
 # a warning.

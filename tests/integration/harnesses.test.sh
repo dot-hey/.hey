@@ -4,7 +4,7 @@
 
 # @tags f001 f002
 
-ONBOARDING=".core/modules/onboarding/skills/hey-onboarding"
+ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 
 # --- Every format at once
 
@@ -63,7 +63,7 @@ test_an_agent_is_ported_under_its_file_name_whatever_it_calls_itself() {
 
 test_harnesses_that_read_agents_skills_are_linked_there_only() {
   outcome_of many_harnesses several
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
   assert_absent "$PROJECT/.cursor/skills"
   assert_absent "$PROJECT/.github/skills"
   assert_absent "$PROJECT/.codex/skills"
@@ -222,7 +222,7 @@ test_a_new_folder_is_a_new_harness() {
   hey adopt --scan --json
   assert_contains '"acme"' "$(json .detected "$OUTPUT")"
   given hey setup --harness acme --yes
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.acme/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.acme/skills/hey-core-onboarding"
 }
 
 test_a_broken_harness_is_named_and_the_rest_work() {
@@ -247,7 +247,7 @@ test_a_harness_aimed_at_a_place_dothey_keeps_out_of_links_nothing_there() {
     ids="$ids,aimed$index"
   done
   hey setup --harness "$ids" --yes
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-onboarding"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
   assert_absent "$PROJECT/../outside"
   assert_empty "$(find "$PROJECT/.git" -mindepth 1)"
   assert_absent "$DOTHEY/inner"

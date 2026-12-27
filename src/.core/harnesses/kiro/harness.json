@@ -6,6 +6,7 @@
   ],
   "instructions": null,
   "skills": ".kiro/skills/",
+  "rules": { "dir": ".kiro/steering/", "frontmatter": ["inclusion: always"] },
   "agents": null,
   "context": {
     "rule": [

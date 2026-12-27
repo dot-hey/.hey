@@ -15,8 +15,8 @@ Agents need three things to work well on your project, and dotHey provides each 
 ## The files that agents read
 
 - **dotHey's instructions** explain to every agent what dotHey is and how to work with it. They're updated with every upgrade, so you don't need to maintain them. Agents receive them [automatically](guarantees.md#session-context) or through the `AGENTS.md` file in your project's root.
-- **The rules** are `RULES.md`, `SECURITY.md`, and `STANDARDS.md`. They contain sensible defaults that apply from the start, and you can change them to suit your project.
-- **Your project's context** includes `PRODUCT.md`, `TECHSTACK.md`, `DATAMODEL.md`, and other files that describe your project. They're empty at first, and your agent completes them with you through the `hey-context` skill.
+- **The rules** are `RULES.md`, `SECURITY.md`, `STANDARDS.md`, and `TESTING.md`. They contain sensible defaults that apply from the start, and you can change them to suit your project.
+- **Your project's context** includes `PRODUCT.md`, `TECHSTACK.md`, `DATAMODEL.md`, and other files that describe your project. They're empty at first, and your agent completes them with you through the `hey-core-context` skill.
 
 ## Loading only the necessary files
 
