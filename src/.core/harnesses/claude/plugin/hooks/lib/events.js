@@ -182,7 +182,8 @@ function eventOf(compiled, rule, found, call, { isOnly, at }) {
   if (rule.payloadFrom === ENVELOPE) {
     // What the command printed proves it ran, whatever the call's other
     // commands came to; a refused call ran none of them
-    const sent = call.result.deny ? null : envelopeIn(call.output, fields.name)
+    if (call.result.deny) return []
+    const sent = envelopeIn(call.output, fields.name) ?? sentBy(compiled, found, call)
     return sent ? [make(compiled, rule, { name: sent.name, sent: sent.payload }, { ...call.source, kind: on })] : []
   }
   const outcome = call.hasFailed && (call.isSole || rule.needsStatus) ? 'error' : 'ok'
@@ -204,6 +205,17 @@ function envelopeIn(output, name) {
     }
   }
   return null
+}
+
+// The event a command names when what it printed never came back (silenced,
+// or lost among a call's other output): its name and key=value fields, as
+// events:emit reads them. None when the command alone failed, or names an
+// event no one declares.
+function sentBy(compiled, found, call) {
+  if (call.isSole && call.hasFailed) return null
+  const name = found.groups?.name
+  if (!name || !isDeclared(compiled, name)) return null
+  return { name, payload: parseArgs(found.input.slice(found.index + found[0].length)) }
 }
 
 // Whether a call ran to its end: one left in the background returns before it.

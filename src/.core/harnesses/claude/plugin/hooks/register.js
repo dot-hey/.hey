@@ -7,7 +7,7 @@
 // process, comes from lib/turns.js, and a process closes with the results
 // card lib/card.js makes of its facts (f010).
 
-import { compile, derive, reactionTo } from './lib/events.js'
+import { compile, derive, envelope, isClosing, reactionTo } from './lib/events.js'
 import { handle } from './listeners/index.js'
 import { initial, labelOf } from './listeners/progress.js'
 import { cardOf, createFacts } from './lib/card.js'
@@ -51,6 +51,10 @@ const PANEL_ACTION = 'command:hey-status'
 const SOURCE = { harness: 'claude' }
 // The run of bash hey that tells dotHey the mod loaded for the session (f013).
 const MOD_BEAT = ['hooks:run', 'ModStart', '--harness', 'claude']
+// A skill's banner line, and the finish its closing one stands for.
+const BANNER = 'hey.replies.banner.shown'
+const FINISHED = 'hey.work.finished'
+const OPENING = 'BEGIN'
 // The events whose result comes as a stream: a request to the model, with a
 // hook of its own, and a process another mod runs, whose
 // output goes on unrecorded.
@@ -137,6 +141,9 @@ let changed = new Map()
 const facts = createFacts()
 let spent = { ms: 0, usd: null }
 let finish = null
+// The banner that opened the process: its skill's closing one finishes the
+// work, should the skill never emit its finish.
+let opener = null
 let cardCount = 0
 const placedCards = new Map()
 const repliesCards = new Map()
@@ -222,6 +229,17 @@ function follow() {
 }
 
 const repliesOf = ({ kind, ids }) => (kind ? ids.flatMap((id) => derive(compiled, kind, { id }, SOURCE)) : [])
+
+// A reply's banners, for the process under way: the first opening one names
+// it, and the closing one of that name finishes the work, as the skill's
+// finish would, so the work closes even when the skill never emits it.
+async function followBanners($, text) {
+  for (const banner of split(compiled, text, SOURCE).events) {
+    if (banner.name !== BANNER || !turn.isProcess) continue
+    if (banner.payload.phase === OPENING) opener ??= banner.payload.name
+    else if (isClosing(banner) && banner.payload.name === opener) await publish($, [envelope(compiled, FINISHED, {}, SOURCE)])
+  }
+}
 
 // Takes what a piece of the stream or a new reply <found> about the replies.
 async function settle($, found) {
@@ -697,9 +715,15 @@ async function publish($, events, { isWaiting = false } = {}) {
     else if (effect.type === 'refresh') needsRefresh = true
     else if (effect.type === 'working') setWorking($, effect.isWorking)
     else if (effect.type === 'hide') hiddenReplies.add(effect.id)
-    else if (effect.type === 'process') turn = processStarted(turn)
-    else if (effect.type === 'card' && turn.isProcess) {
+    else if (effect.type === 'process') {
+      if (!turn.isProcess) opener = null
+      turn = processStarted(turn)
+    }
+    // A finish closes the process; one after it in the same turn (its skill's,
+    // once its banner closed it) still gives the card its fields
+    else if (effect.type === 'card' && turn.kind === PROCESS) {
       finish = effect.fields
+      opener = null
       turn = processFinished(turn)
     }
   }
@@ -814,6 +838,7 @@ export function register(on) {
     const hasText = e.door === 'response' && !e.agentId && Array.isArray(e.message?.content) && e.message.content.some((block) => block.type === 'text' && block.text?.trim())
     if (hasText && !replyKinds.has(e.uuid)) replyKinds.set(e.uuid, turn.kind)
     if (hasText) await settle($, arrived(replies, e.uuid))
+    if (hasText) await followBanners($, e.message.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'))
     return next(e)
   })
 

@@ -337,8 +337,8 @@ test('the current step names the stage, and a skill only where there is none', a
     await spinner.unmount()
     return isShown
   }
-  await $.tool.call({ tool: 'Skill', skill: 'hey-implement-feature', tool_use_id: 's' })
-  expect(await label('Implementing')).toBe(true)
+  await $.tool.call({ tool: 'Skill', skill: 'hey-xray', tool_use_id: 's' })
+  expect(await label('Working on an xray')).toBe(true)
   await emit($, 'hey.work.stage.started stage=coding')
   await $.tool.call({ tool: 'Skill', skill: 'hey-core-tools', tool_use_id: 's2' })
   expect(await label('Coding')).toBe(true)

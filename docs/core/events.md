@@ -50,7 +50,8 @@ dotHey doesn't extract results from the output, because every test runner has it
 
 - **Process:** a listener with `"process": true` makes the work a process, such as the skills of the feature workflow and `hey.work.stage.started`. A plugin declares its own workflows the same way.
 - **Results card:** `hey.work.finished`, whose listener has `"card": "results"`, closes a process with its card. Its payload fields `title`, `state`, `headsUp`, and `action` appear on the card as plain text.
-- **Emitted events:** an event from `bash hey events:emit` is read from the envelope that the command printed (`"payloadFrom": "envelope"`), and only for the event that the command itself names. Text that only looks like an envelope is not an event.
+- **Emitted events:** an event from `bash hey events:emit` is read from the envelope that the command printed (`"payloadFrom": "envelope"`), and only for the event that the command itself names. When no envelope comes back (its output silenced, or lost among other commands' output), the event is read from the command's own arguments, unless the command alone failed or names an event that isn't declared. Text that only looks like an envelope is not an event.
+- **Without emits:** the feature chain's skills move the work to their stage when they're called, and the closing banner of the skill that opened a process finishes it, as `hey.work.finished` would.
 
 ## Events from plugins
 
