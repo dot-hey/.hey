@@ -191,10 +191,15 @@ test('a stage change is toasted while the panel is closed', async ($, on) => {
   expect(toasts).toEqual(['dotHey: 3/8 Writing tests'])
 })
 
-test("the theme sets no colors, so Claude Code's defaults apply", () => {
-  for (const props of [CARD, PANEL, ...Object.values(ROLES)]) {
+test("text keeps Claude Code's own colors: no role but the error one sets any", () => {
+  const { error, ...others } = ROLES
+  for (const props of [CARD, PANEL, ...Object.values(others)]) {
     for (const name of ['color', 'backgroundColor', 'borderColor', 'inverse']) expect(props).not.toHaveProperty(name)
   }
+})
+
+test('an error is red as a whole, in the theme\'s error color', () => {
+  expect(ROLES.error.color).toBe('error')
 })
 
 // Edge

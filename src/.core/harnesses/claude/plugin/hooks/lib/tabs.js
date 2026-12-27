@@ -4,7 +4,7 @@
 // mod put together, and returns a tree.
 
 import { FILL, ICONS, PANEL, TAB } from './theme.js'
-import { READY, bar, line, span, stepper } from './components.js'
+import { READY, bar, icon, line, span, stepper } from './components.js'
 import { indexOf, labelOf } from '../listeners/progress.js'
 import { plainText } from './card.js'
 import { changesText } from './changes.js'
@@ -95,7 +95,7 @@ function tabRow(el, open, pick, columns) {
 // The session's <notices> ({ role, icon, text }), one line each.
 function noticeLines(el, notices) {
   if (!notices.length) return null
-  return el.Box({ flexDirection: 'column', children: notices.map(({ role, icon, text }) => line(el, [span(el, role, icon), span(el, 'text', text)])) })
+  return el.Box({ flexDirection: 'column', children: notices.map(({ role, icon: glyph, text }) => line(el, [icon(el, role, glyph), span(el, role === 'error' ? 'error' : 'text', text)])) })
 }
 
 // A button that opens or closes <key>'s list in place.
@@ -158,7 +158,7 @@ function dotheyTab(el, view, on) {
 // What's missing, as the status's meaning, and the step that ends it.
 function missingLines(el, status) {
   const rows = []
-  if (status.meaning) rows.push(line(el, [span(el, 'warning', ICONS.pending), span(el, 'text', plainText(status.meaning))]))
+  if (status.meaning) rows.push(line(el, [icon(el, 'warning', ICONS.pending), span(el, 'text', plainText(status.meaning))]))
   if (status.next) rows.push(line(el, [span(el, 'next', ICONS.next), span(el, 'text', plainText(status.next))]))
   return rows
 }

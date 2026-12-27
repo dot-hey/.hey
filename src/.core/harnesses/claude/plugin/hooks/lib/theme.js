@@ -1,7 +1,8 @@
 // dotHey's design tokens for the mod, mirroring framework/ui/theme.sh (the
-// CLI's): the same icons and text roles. No role sets a color: Claude Code's
-// defaults keep it readable in every theme, and weight, dimming and icons
-// carry the meaning.
+// CLI's): the same icons and text roles. Color only says what something means,
+// as the CLI's: on an icon (COLORS), and on an error as a whole, its text too;
+// all other text keeps Claude Code's own colors, and weight and dimming carry
+// the rest.
 
 export const ICONS = {
   success: '✓',
@@ -16,10 +17,23 @@ export const ICONS = {
   done: '✓',
   brand: '◆',
   added: '+',
+  removed: '-',
   step: '⏺',
   item: '└',
   question: '?',
   answer: '›',
+}
+
+// The semantic colors, by role, from Claude Code's theme names, so every theme
+// keeps them readable: green, red and yellow, and one for information.
+export const COLORS = {
+  success: 'success',
+  done: 'success',
+  added: 'success',
+  error: 'error',
+  removed: 'error',
+  warning: 'warning',
+  info: 'suggestion',
 }
 
 // Text roles: what a piece of text is, and how it's drawn.
@@ -36,7 +50,7 @@ export const ROLES = {
   note: { italic: true },
   brand: { weight: 'semibold' },
   success: { weight: 'semibold' },
-  error: { weight: 'semibold' },
+  error: { weight: 'semibold', color: COLORS.error },
   warning: { weight: 'semibold' },
   info: { weight: 'semibold' },
   next: { weight: 'semibold' },

@@ -2,7 +2,7 @@
 // resolved (`el`, from $.ui.resolve(e)) and plain data, and returns a tree,
 // so every drawing goes through the same tokens (theme.js).
 
-import { CARD, ICONS, ROLES, SPINNER } from './theme.js'
+import { CARD, COLORS, ICONS, ROLES, SPINNER } from './theme.js'
 import { indexOf } from '../listeners/progress.js'
 import { DEFAULT_TITLE, linkPieces } from './card.js'
 import { clip } from './format.js'
@@ -30,6 +30,11 @@ export function span(el, role, text, extra = {}) {
   return el.Text({ ...(ROLES[role] || {}), ...extra, children: [String(text)] })
 }
 
+// An icon in <role>, in the color of what it means, when it means one.
+export function icon(el, role, glyph) {
+  return span(el, role, glyph, COLORS[role] ? { color: COLORS[role] } : {})
+}
+
 // One line of spans.
 export function line(el, parts, extra = {}) {
   return el.Box({ flexDirection: 'row', columnGap: 1, ...extra, children: parts.filter(Boolean) })
@@ -42,9 +47,10 @@ export function nothing(el) {
 
 const spin = (frame) => SPINNER[frame % SPINNER.length]
 
-// A line under a step, its icon indented.
-function under(el, role, icon, text) {
-  return line(el, [span(el, role, icon), span(el, role === 'muted' ? 'muted' : 'text', clip(text, LINE_LIMIT))], { paddingLeft: 2 })
+// A line under a step, its icon indented: an error's red as a whole.
+const UNDER_TEXT = { muted: 'muted', error: 'error' }
+function under(el, role, glyph, text) {
+  return line(el, [icon(el, role, glyph), span(el, UNDER_TEXT[role] || 'text', clip(text, LINE_LIMIT))], { paddingLeft: 2 })
 }
 
 // A step (lib/steps.js): its title, then what it ran, found and came to, one
@@ -58,8 +64,8 @@ export function stepBlock(el, step, { frame = 0, root = '' } = {}) {
     const service = step.service ? span(el, 'title', '[' + step.service + ']') : null
     // Its state: turning while it runs, then done or failed
     const hasFailed = Boolean(step.outcome?.isError)
-    const icon = step.isRunning ? span(el, 'next', spin(frame)) : span(el, hasFailed ? 'error' : 'success', hasFailed ? ICONS.error : ICONS.success)
-    rows.push(line(el, [icon, service, span(el, 'title', clip(short(step.title), LINE_LIMIT))]))
+    const mark = step.isRunning ? span(el, 'next', spin(frame)) : icon(el, hasFailed ? 'error' : 'success', hasFailed ? ICONS.error : ICONS.success)
+    rows.push(line(el, [mark, service, span(el, hasFailed ? 'error' : 'title', clip(short(step.title), LINE_LIMIT))]))
   }
   for (const text of [...step.details, ...step.items.slice(0, ITEM_LIMIT)]) rows.push(under(el, 'muted', ICONS.item, short(text)))
   if (step.items.length > ITEM_LIMIT) rows.push(under(el, 'muted', ICONS.item, step.items.length - ITEM_LIMIT + ' more'))
@@ -138,9 +144,9 @@ export function stepper(el, stages, state, { isWorking = false, frame = 0, spent
   const row = (stage, index) => {
     if (index === current) {
       const bullet = isWorking && stage.id !== 'done' ? spin(frame) : ICONS.current
-      return line(el, [span(el, stage.id === 'done' ? 'success' : 'next', bullet), span(el, 'title', stage.label)])
+      return line(el, [stage.id === 'done' ? icon(el, 'success', bullet) : span(el, 'next', bullet), span(el, 'title', stage.label)])
     }
-    if (state.reached.includes(stage.id) || (current >= 0 && index < current)) return line(el, [span(el, 'success', ICONS.done), span(el, 'secondary', stage.label)])
+    if (state.reached.includes(stage.id) || (current >= 0 && index < current)) return line(el, [icon(el, 'success', ICONS.done), span(el, 'secondary', stage.label)])
     return line(el, [span(el, 'muted', ICONS.pending), span(el, 'muted', stage.label)])
   }
   const numbers = (stage) => (spent.has(stage.id) ? [line(el, [span(el, 'muted', spentText(spent.get(stage.id)))], { paddingLeft: 2 })] : [])
