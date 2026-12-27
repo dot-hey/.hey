@@ -604,9 +604,29 @@ core.system.link.service::load_denied() {
   done)
 }
 
-# Every applied link as "<group>\t<mapping>", the general ones first: a
-# destination keeps its first origin.
+# Every applied link as "<group>\t<mapping>", the general ones first, then
+# the rules: a destination keeps its first origin.
 core.system.link.service::mappings() {
+  {
+    core.system.link.service::map_mappings
+    core.system.link.service::rule_mappings
+  } | awk '!seen[$0]++'
+}
+
+# The rules of each harness setup chose, into its rules folder: found from
+# the files marked type: rule on every run, never kept in the links (f012).
+core.system.link.service::rule_mappings() {
+  local chosen id folder entry
+  chosen=$(hey::state setup.harnesses "[]" 2>/dev/null) || chosen="[]"
+  while IFS= read -r id; do
+    folder=$(core.harnesses.harness::dir "$id" rules) && [ -n "$folder" ] || continue
+    while IFS= read -r entry; do
+      printf '.\t%s\n' "$entry"
+    done < <(core.system.link.service::rule_links "$folder")
+  done < <(framework.helpers.json::values "$chosen" '.[]')
+}
+
+core.system.link.service::map_mappings() {
   local group origin destination entry
   while IFS="$LINK_TAB" read -r group _ origin destination; do
     if core.system.link.service::is_denied "$group" link "$origin" "$destination"; then

@@ -48,9 +48,9 @@ test_claude_code_gets_each_rule_linked_into_its_rules_folder() {
   assert_links_to "$DOTHEY/TESTING.md" "$PROJECT/.claude/rules/TESTING.md"
 }
 
-test_setup_writes_one_rules_row_for_claude_code() {
+test_setup_keeps_no_rules_row_in_the_links() {
   outcome_of claude claude
-  assert_same '[".claude/rules/"]' "$(setting '.links["@dotheyRules"]')"
+  assert_empty "$(setting '.links["@dotheyRules"] // empty')"
 }
 
 test_the_persons_preferences_are_linked_as_a_rule() {
@@ -101,6 +101,32 @@ test_a_built_copy_follows_its_rule_on_the_next_link() {
 
 # --- Edge
 
+test_a_rules_row_an_older_setup_wrote_links_each_rule_once() {
+  continue_from claude claude
+  edit_settings '.links["@dotheyRules"] = [".claude/rules/"]'
+  hey link -y
+  assert_succeeded
+  assert_links_to "$DOTHEY/TESTING.md" "$PROJECT/.claude/rules/TESTING.md"
+}
+
+test_setup_drops_a_rules_row_an_older_setup_wrote() {
+  continue_from claude claude
+  edit_settings '.links["@dotheyRules"] = [".claude/rules/"]'
+  hey setup --harness claude --yes
+  assert_succeeded
+  assert_empty "$(setting '.links["@dotheyRules"] // empty')"
+  assert_links_to "$DOTHEY/RULES.md" "$PROJECT/.claude/rules/RULES.md"
+}
+
+test_a_skipped_rule_is_not_linked() {
+  continue_from claude claude
+  edit_settings '.links.skip["@hey:TESTING.md"] = [".claude/rules/TESTING.md"]'
+  hey link -y
+  assert_succeeded
+  assert_absent "$PROJECT/.claude/rules/TESTING.md"
+  assert_links_to "$DOTHEY/RULES.md" "$PROJECT/.claude/rules/RULES.md"
+}
+
 test_a_file_that_stops_being_a_rule_is_taken_out() {
   continue_from claude claude
   context_file DESIGN.md "description: Design.\ntype: rule" Body.
@@ -130,11 +156,6 @@ test_a_built_copy_is_taken_out_with_its_rule() {
   context_file DESIGN.md "description: Design." Body.
   hey link -y
   assert_absent "$(rule_at kiro DESIGN)"
-}
-
-test_a_harness_with_no_rules_folder_gets_no_rules_row() {
-  set_up_for codex
-  assert_empty "$(setting '.links["@dotheyRules"] // empty')"
 }
 
 test_a_harness_whose_format_is_unconfirmed_gets_nothing_in_its_folder() {

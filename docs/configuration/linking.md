@@ -57,7 +57,7 @@ An origin is the file or folder that you want to link:
 | `@module:<name>:<path>` | A file or folder in one of dotHey's modules |
 | `@plugin:<owner>.<name>:<path>` | A file or folder in a plugin |
 | `@dotheySkills`, `@dotheyAgents` | All of dotHey's skills or agents |
-| `@dotheyRules` | Every context file marked `type: rule`, in the format of the harness's rules folder |
+| `@dotheyRules` | Every context file marked `type: rule`, in the format of the harness's rules folder. Not needed for your harnesses: `bash hey link` links the rules into the rules folder of each harness setup chose, on every run |
 | `@pluginsSkills`, `@pluginsAgents` | All skills or agents from your plugins |
 
 ## Destinations

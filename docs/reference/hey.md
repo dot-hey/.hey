@@ -77,6 +77,8 @@ Links:
   Origins: @hey:<path>, @module:<name>:<path>, @plugin:<owner>.<name>:<path>,
   @dotheySkills, @dotheyAgents, @dotheyRules (every type: rule file),
   @pluginsSkills, @pluginsAgents; a /* ending links each entry inside.
+  The rules need no entry: every type: rule file is linked into the rules
+  folder of each harness setup chose, and taken back once it is no rule.
   Destinations are project paths outside .hey/ and .git/, never .env;
   appends may also go to @hey:<Doc>.md. When two entries claim one
   destination, your own links win, then the first declared.
