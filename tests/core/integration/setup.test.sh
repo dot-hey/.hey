@@ -143,6 +143,27 @@ test_it_appends_to_the_files_the_project_uses() {
   assert_absent "$PROJECT/CLAUDE.md"
 }
 
+# A harness's instructions file the project removed is never made again:
+# its agents read AGENTS.md instead
+test_a_removed_claude_md_is_not_made_again() {
+  project::new claude
+  own_instructions CLAUDE.md
+  given hey setup --harness claude --yes
+  rm "$PROJECT/CLAUDE.md"
+  hey link -y
+  assert_succeeded
+  assert_absent "$PROJECT/CLAUDE.md"
+  assert_links_to "$DOTHEY/AGENTS.md" "$PROJECT/AGENTS.md"
+}
+
+test_a_link_into_a_missing_claude_md_is_not_made() {
+  continue_from claude claude
+  edit_settings '.links["@hey:AGENTS.md"] += ["CLAUDE.md"]'
+  hey link -y
+  assert_succeeded
+  assert_absent "$PROJECT/CLAUDE.md"
+}
+
 # --- Moving it into dotHey (centralize)
 
 # Own skills: one alone, one in both harnesses, one that differs between them,

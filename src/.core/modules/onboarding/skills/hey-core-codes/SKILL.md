@@ -22,6 +22,6 @@ dotHey names its states and refusals with a code, so a short line can say a lot:
 | HEY-G-HTTP | Requests use https://, never plain http://. | Write the https:// address in the command. |
 | HEY-G-RESTORED | A call changed what only dotHey or the user changes, so it was put back. | Don't repeat the change; tell the user what you were doing and what was put back. |
 | HEY-G-UNWATCHED | dotHey can't watch over its core, so calls it can't check beforehand are refused. | Tell the user: its folder under ~/.cache/dothey/ must be writable; if it was deleted, start a new session. |
-| HEY-R-REPORT | A report's line was too long, or its label more than one word (REPLIES.md). | Keep every line of the next reports within the limit; this one needs no resending. |
+| HEY-R-REPORT | A report's line was too long, its label more than one word, or text followed the report without --verbose (REPLIES.md). | Keep the next reports to their lines and limits; this one needs no resending. |
 | HEY-R-FILLER | A reply carried filler dotHey's reply format leaves out (REPLIES.md). | Leave it out of the next replies; this one needs no resending. |
 | HEY-G-UNREADABLE | dotHey couldn't read the tool call, so its guards refused it. | Retry the call; if it keeps failing, tell the user. |

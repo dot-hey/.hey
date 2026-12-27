@@ -778,6 +778,7 @@ core.system.link.service::plan_mapping() {
     || { core.system.link.service::fail "Skipped $origin_path: it's outside $DOTHEY_NAME/."; return; }
   guards::link_destination "$destination_absolute" \
     || { core.system.link.service::fail "Skipped $destination: it's a protected place ($DOTHEY_NAME/, .git/, the hey entry point, or .env)."; return; }
+  [ -L "$destination_absolute" ] || ! core.system.link.service::is_missing_instructions "$destination_absolute" || return 0
   if [ ! -e "$origin_absolute" ] && ! { $LINK_SEED_USER && [ "$origin_absolute" = "$USER_FILE" ]; } \
     && ! core.harnesses.transform::is_kept "${origin_absolute#"$DOTHEY_ROOT"/}"; then
     core.system.link.service::fail "Skipped $origin_path: it doesn't exist."
@@ -986,6 +987,7 @@ core.system.link.service::plan_append() {
     core.system.link.service::add_append "" "$path" "$destination" "$label" unappend
     return
   fi
+  ! core.system.link.service::is_missing_instructions "$path" || return 0
   if ! core.system.link.service::append_origin "$origin" absolute; then
     if module=$(core.system.link.service::disabled_module_of "$origin"); then
       core.system.link.service::fail "Skipped appending $origin: the feature flag featureFlags.$module turns its module off."
@@ -1007,6 +1009,20 @@ core.system.link.service::plan_append() {
     ! core.system.link.service::has_region "$path" "$style" "$label" || action=appended
   fi
   core.system.link.service::add_append "$absolute" "$path" "$destination" "$label" "$action"
+}
+
+# Whether <path> is a harness's instructions file the project doesn't have:
+# never made, neither to link nor to append to, as AGENTS.md stands in for it.
+core.system.link.service::is_missing_instructions() {
+  local id file absolute
+  [ ! -e "$1" ] || return 1
+  while IFS= read -r id; do
+    while IFS= read -r file; do
+      absolute=$(core.harnesses.harness::project_path "$file") || continue
+      [ "$absolute" != "$1" ] || return 0
+    done < <(core.harnesses.harness::data "$id" '.instructions.existing[]')
+  done < <(core.harnesses.harness::ids)
+  return 1
 }
 
 # Whether another row still appends to <destination> under the label of

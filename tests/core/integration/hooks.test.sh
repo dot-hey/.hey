@@ -198,10 +198,11 @@ test_a_prompt_is_told_of_its_flags_and_of_the_last_replys_filler() {
   assert_contains '- --short:' "$(context)"
   prompt_submit 'go on'
   assert_succeeded
-  assert_empty "$OUTPUT"
-  hook UserPromptSubmit 'not json --s'
+  assert_not_contains HEY-R-FILLER "$(context)"
+  assert_contains '- --short:' "$(context)"
+  hook UserPromptSubmit 'not json --v'
   assert_succeeded
-  assert_empty "$OUTPUT"
+  assert_contains '- --short:' "$(context)"
 }
 
 # The settings closest to the user decide; dotHey's style counts as dothey.

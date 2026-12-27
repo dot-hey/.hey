@@ -24,7 +24,7 @@ The `links` setting in `.hey/hey.json` defines all links:
 
 ```json
 {
-  "@hey:AGENTS.md": ["AGENTS.md", ".claude/CLAUDE.md"],
+  "@hey:AGENTS.md": ["AGENTS.md"],
   "@dotheySkills": [".claude/skills/"],
   "append": { "@hey:STANDARDS.md": ["docs/STANDARDS.md"] },
   "skip": { "@hey:RULES.md": ["old/rules.md"] },

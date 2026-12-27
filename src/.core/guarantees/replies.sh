@@ -4,7 +4,7 @@
 # recorded when the turn stops and told to the model with the user's next
 # message, once. It never continues a turn.
 
-hey::use core.guarantees.codes
+hey::use core.guarantees.codes core.guarantees.flags
 
 # Filler, matched in lowercase, outside code: openers at the reply's start,
 # closers anywhere.
@@ -19,10 +19,11 @@ REPLIES_REPORT='^(✅|⚠|❌)'
 REPLIES_LABEL='^[A-Za-z][A-Za-z0-9-]*$'
 
 # The first line of the report <text> past the limits, with what's wrong with
-# it ("long" or "label"); nothing when every line keeps to them, or it's no
-# report. Characters are counted, not bytes.
+# it ("long", "label", or "after": text past the report, unless <verbose> is
+# true); nothing when every line keeps to them, or it's no report. Characters
+# are counted, not bytes.
 core.guarantees.replies::report_fault() {
-  local line label rest
+  local verbose="${2:-false}" line label rest started=false
   [[ "$(printf '%s\n' "$1" | sed -n '/[^[:space:]]/{p;q;}')" =~ $REPLIES_REPORT ]] || return 0
   [[ "$(printf '%s\n' "$1" | sed -n '/[^[:space:]]/{p;q;}')" != ✅✅* ]] || return 0
   while IFS= read -r line; do
@@ -36,15 +37,26 @@ core.guarantees.replies::report_fault() {
         [[ "$label" =~ $REPLIES_LABEL ]] || { printf 'label\t%s\n' "$line"; return 0; }
         ;;
       ⚠* | ❌* | 🔷*) rest="${line#* }" ;;
-      *) continue ;;
+      *)
+        core.guarantees.replies::is_text_after "$line" "$started" "$verbose" && { printf 'after\t%s\n' "$line"; return 0; }
+        started=true
+        continue
+        ;;
     esac
     rest="${rest# }"
     [ "$(printf '%s' "$rest" | LC_ALL=C tr -d '\200-\277' | wc -c)" -le "$REPLIES_REPORT_WIDTH" ] || { printf 'long\t%s\n' "$line"; return 0; }
   done < <(printf '%s\n' "$1" | awk '/^[[:space:]]*```/ { fenced = !fenced; next } !fenced')
 }
 
+# Whether <line> is text past the report: not blank, once the report has
+# <started>, and not asked for with --verbose.
+core.guarantees.replies::is_text_after() {
+  $2 && ! $3 || return 1
+  [ -n "${1//[[:space:]]/}" ]
+}
+
 core.guarantees.replies::check() {
-  local text mark phrase=""
+  local text mark phrase="" verbose
   ! $GUARANTEE_CONTINUED && [ "$GUARANTEE_REPLIES_STYLE" != other ] || return 0
   mark=$(core.guarantees.dispatch::mark replies) || return 0
   text=$(printf '%s\n' "$GUARANTEE_REPLY" | awk '/^[[:space:]]*```/ { fenced = !fenced; next } !fenced' | sed 's/`[^`]*`//g' | tr '[:upper:]' '[:lower:]')
@@ -57,7 +69,9 @@ core.guarantees.replies::check() {
     printf 'HEY-R-FILLER\t%s\n' "$phrase" > "$mark" 2>/dev/null || true
     return 0
   fi
-  phrase=$(core.guarantees.replies::report_fault "$GUARANTEE_REPLY")
+  verbose=false
+  ! core.guarantees.flags::verbose || verbose=true
+  phrase=$(core.guarantees.replies::report_fault "$GUARANTEE_REPLY" "$verbose")
   [ -z "$phrase" ] || printf 'HEY-R-REPORT\t%s\n' "${phrase#*$'\t'}" > "$mark" 2>/dev/null || true
 }
 

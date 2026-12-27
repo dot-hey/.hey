@@ -39,7 +39,7 @@ Some steps require your agent, such as preparing the project's context. Your age
 
 Setup never replaces your existing instruction files or settings. It adds the following to each selected harness:
 
-- **Instructions:** a link to `AGENTS.md`, or a reference to it in the harness's own instructions file. Claude Code reads `AGENTS.md` itself, so a `CLAUDE.md` gets the reference only where the project already has one; dotHey never makes one.
+- **Instructions:** a link to `AGENTS.md`, or a reference to it in the harness's own instructions file. Claude Code reads `AGENTS.md` itself, so a `CLAUDE.md` gets the reference only where the project already has one; dotHey never makes one, nor any harness's own instructions file, even when a link or an append names it. With both files, `AGENTS.md` gets dotHey and `CLAUDE.md` the reference to it.
 - **Skills and agents:** links to dotHey's skills and agents, where the harness supports them.
 - **Hooks, output style, and interface:** for Claude Code only. See [Guarantees](../concepts/guarantees.md#changes-to-your-settings).
 
