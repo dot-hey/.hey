@@ -1,14 +1,14 @@
 # shellcheck shell=bash
 
-# Loaded by bashunit once, before any test file. tests/run.sh prepares what it
+# Loaded by bashunit once, before any test file. tests/core/run.sh prepares what it
 # needs, so the suite only runs through it.
 
 if [ -z "${TESTS_RUN_DIR-}" ]; then
-  echo "Please run the tests with: bash tests/run.sh" >&2
+  echo "Please run the tests with: bash tests/core/run.sh" >&2
   exit 1
 fi
 
-TESTS_DIR="$PWD/tests"
+TESTS_DIR="$PWD/tests/core"
 REPOSITORY_DIR="$PWD"
 # The repository's one top-level folder that ships the core: its name is
 # declared only where upgrade reads it.

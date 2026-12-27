@@ -2,16 +2,16 @@
 
 # The source and the docs, read and never run.
 [suite:static]
-paths = tests/static
+paths = tests/core/static
 
 # One module at a time, in dotHey's runtime, what it reaches outside doubled.
 [suite:unit]
-paths = tests/unit
+paths = tests/core/unit
 
 # One command at a time, on a real project.
 [suite:integration]
-paths = tests/integration
+paths = tests/core/integration
 
 # What a person does, command after command, with dotHey as shipped.
 [suite:e2e]
-paths = tests/e2e
+paths = tests/core/e2e

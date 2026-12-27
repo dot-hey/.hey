@@ -131,5 +131,5 @@ test_claudes_mod_names_its_hooks_module() {
 # The mod's tests can't read outside the mod, so they have a copy.
 # @tag f006
 test_the_mods_copy_of_the_events_is_current() {
-  assert_same "export default $(cat "$CORE/events.json")" "$(cat "$CORE/harnesses/claude/plugin/tests/events.fixture.js")"
+  assert_same "export default $(cat "$CORE/events.json")" "$(cat "$REPOSITORY_DIR/tests/claudecode/events.fixture.js")"
 }

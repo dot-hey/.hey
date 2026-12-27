@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # dotHey's side of Claude Code's hooks: what's registered in its settings, and
 # what each event is answered. What the hooks and the answers hold is tested
-# in tests/unit/.
+# in tests/core/unit/.
 
 # @tags f004 f005
 

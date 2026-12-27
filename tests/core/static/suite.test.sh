@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The suite itself: bashunit loads every test file into one shell, so a name
-# two of them define, or one a file shares with tests/support/, would change
+# two of them define, or one a file shares with tests/core/support/, would change
 # under another file's tests.
 
 # The functions defined in the files on stdin, one per line.
@@ -114,11 +114,37 @@ test_the_home_and_the_cache_are_never_the_persons() {
 
 # --- The whole suite runs only when asked for by name.
 
-# tests/run.sh with <arguments>, from the repository, with nobody at a terminal.
+# tests/core/run.sh with <arguments>, from the repository, with nobody at a terminal.
 run_suite_with() {
   STATUS=0
   ERRORS=""
-  OUTPUT=$(cd "$REPOSITORY_DIR" && bash tests/run.sh "$@" 2>&1 < /dev/null) || STATUS=$?
+  OUTPUT=$(cd "$REPOSITORY_DIR" && bash tests/core/run.sh "$@" 2>&1 < /dev/null) || STATUS=$?
+}
+
+# How many tests a run of tests/core/run.sh with <arguments> ran, from
+# bashunit's JSON report.
+tests_run_with() {
+  project::scratch
+  run_suite_with "$@" --report-json "$SCRATCH/report.json"
+  jq -r '.summary.total' "$SCRATCH/report.json"
+}
+
+test_a_suite_runs_its_own_tests() {
+  assert_same 1 "$(tests_run_with --suite static --filter test_the_runner_refuses_to_run_without_arguments)"
+}
+
+test_a_suite_runs_no_test_of_another_suite() {
+  assert_same 0 "$(tests_run_with --suite static --filter test_several_values_of_bad_json_are_none)"
+}
+
+test_a_run_takes_one_suite() {
+  run_suite_with --suite static --suite unit
+  assert_status 2
+}
+
+test_a_suite_nobody_defined_is_refused() {
+  run_suite_with --suite nowhere
+  assert_status 2
 }
 
 test_the_runner_refuses_to_run_without_arguments() {

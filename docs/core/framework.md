@@ -92,5 +92,5 @@ Examples of each component are in [UI components](../extending/ui-components.md)
 The framework is covered by the unit tests of each helper (such as `fs` and `json`), `output`, `ui`, and `github`. The `architecture` file verifies its independence from the rest of dotHey.
 
 ```sh
-bash tests/run.sh tests/unit/json.test.sh
+bash tests/core/run.sh tests/core/unit/json.test.sh
 ```

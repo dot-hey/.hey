@@ -60,21 +60,20 @@ Every listed command of the core receives a permission rule. In the file of a co
 | `hooks/register.js` | Connects the mod to Claude Code |
 | `hooks/lib/` | The processing of events, the display modes, the steps and the report, the session's cost and changes, the suggestions for `/hey`, the interface components, and their visual style |
 | `hooks/listeners/` | The response of the interface to each event |
-| `tests/` | The tests of the mod |
 
 - **Presentation only:** the mod displays information provided by dotHey's commands. All other logic belongs in the core.
 - **Version dependency:** mods depend on the version of Claude Code and can be disabled by the user. No essential functionality may rely on the mod.
 - **Tests:** the mod has its own tests, separate from dotHey's test suite:
 
 ```sh
-claude plugin test src/.core/harnesses/claude/plugin
+bash tests/claudecode/run.sh      # the mod's tests, from tests/claudecode/
 claude plugin validate src/.core/harnesses/claude/plugin
 ```
 
 The tests include the replay of a recorded session, which verifies that displayed content doesn't disappear, change its title, or stay blank. To create a recording from an [activity log](../concepts/guarantees.md#activity-log), run the following command, which requires Node.js:
 
 ```sh
-node tools/recording.mjs <engine.jsonl> > src/.core/harnesses/claude/plugin/tests/<name>.fixture.js
+node tools/recording.mjs <engine.jsonl> > tests/claudecode/<name>.fixture.js
 ```
 
 Replies, outputs, identifiers, and the location of the project are replaced. The commands remain partly legible: read the complete recording before you commit it.
