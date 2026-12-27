@@ -3,7 +3,7 @@
 # dotHey's guarantees, harness-agnostic: one entry for every harness event a
 # harness adapter (harnesses/<id>/hooks.sh) turns into a neutral one. In,
 # the GUARANTEE_* fields the adapter fills (GUARANTEE_SESSION, the session's
-# id, when the harness gives one); out, GUARANTEE_CONTEXT (for the
+# id, when the harness gives one; GUARANTEE_HARNESS, the harness's id); out, GUARANTEE_CONTEXT (for the
 # model), GUARANTEE_DENY (a refusal's reason), GUARANTEE_NOTICE (what was put
 # back), and GUARANTEE_WARNINGS (for the person). See d003.
 
@@ -18,6 +18,7 @@ core.guarantees.dispatch::reset() {
   GUARANTEE_UNREADABLE=false
   GUARANTEE_SETTINGS_FILES=""
   GUARANTEE_SESSION=""
+  GUARANTEE_HARNESS=""
   GUARANTEE_CALL=""
   GUARANTEE_DIRECTORY=""
   GUARANTEE_WATCHED=false
@@ -43,12 +44,20 @@ core.guarantees.dispatch::reset() {
 
 # Runs the guarantees of the neutral <event>: session, agent, prompt, tool
 # (about to run), after (it ran, or failed), settings (the harness's changed,
-# and aren't applied yet), or stop.
+# and aren't applied yet), stop, or mod (the harness's mod loaded, f013).
 core.guarantees.dispatch::run() {
   case "$1" in
     session | agent)
       hey::use core.guarantees.session
       core.guarantees.session::block "$1"
+      if [ "$1" = session ] && [ -n "$GUARANTEE_SESSION" ]; then
+        hey::use core.guarantees.mod
+        core.guarantees.mod::started
+      fi
+      ;;
+    mod)
+      hey::use core.guarantees.mod
+      core.guarantees.mod::beat
       ;;
     prompt)
       hey::use core.guarantees.flags core.guarantees.replies core.guarantees.watch

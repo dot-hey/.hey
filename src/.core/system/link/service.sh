@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-hey::use framework.helpers.date framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.harnesses.transform core.harnesses.harness core.harnesses.capabilities.hooks core.harnesses.capabilities.permissions core.guarantees.session
+hey::use framework.helpers.date framework.helpers.frontmatter framework.helpers.fs framework.helpers.json core.harnesses.transform core.harnesses.harness core.harnesses.capabilities.hooks core.harnesses.capabilities.permissions core.harnesses.capabilities.mod core.guarantees.session
 
 LINK_SEPARATOR="->"
 LINK_TREE_SUFFIX="/*"
@@ -54,6 +54,13 @@ LINK_HOOK_PATHS=()
 LINK_HOOK_IDS=()
 LINK_HOOK_MODES=()
 LINK_HOOK_DOCUMENTS=()
+# dotHey's skills in each chosen harness's mod (f013): the links to make
+# (origin and path), the ones no skill wants any more, and the harnesses whose
+# mode link records once it applied.
+LINK_MOD_ORIGINS=()
+LINK_MOD_PATHS=()
+LINK_MOD_PRUNES=()
+LINK_MOD_IDS=()
 LINK_DENIED_ORIGINS=""
 LINK_DENIAL=""
 LINK_DENIED_DESTINATIONS=""
@@ -503,6 +510,7 @@ core.system.link.service::map_link() {
       [ "${origin#@dothey}" = "$origin" ] || set=dothey
       kind=agents
       [ "${origin%Skills}" = "$origin" ] || kind=skills
+      [ "$set$kind" != dotheyskills ] || ! core.system.link.service::is_carried "$destination" || return 0
       core.system.link.service::set_links "$set" "$kind" "$destination"
       ;;
     *)
@@ -520,6 +528,20 @@ core.system.link.service::map_link() {
       fi
       ;;
   esac
+}
+
+# Whether <destination> is the skills folder of a harness setup chose whose
+# mod carries dotHey's skills and beat for the session (f013).
+core.system.link.service::is_carried() {
+  local chosen id folder
+  chosen=$(hey::state setup.harnesses "[]" 2>/dev/null) || chosen="[]"
+  while IFS= read -r id; do
+    [ -n "$(core.harnesses.capabilities.mod::skills_dir "$id")" ] || continue
+    folder=$(core.harnesses.harness::dir "$id" skills) && [ -n "$folder" ] || continue
+    [ "${folder%/}" = "${1%/}" ] || continue
+    core.harnesses.capabilities.mod::is_active "$id" && return 0
+  done < <(framework.helpers.json::values "$chosen" '.[]')
+  return 1
 }
 
 # The module an @module: origin names, when a feature flag turns it off.
@@ -1215,6 +1237,64 @@ core.system.link.service::plan() {
   fi
   core.system.link.service::plan_appends
   [ -n "$LINK_ONLY_GROUP" ] || core.system.link.service::plan_hooks
+  [ -n "$LINK_ONLY_GROUP" ] || core.system.link.service::plan_mod_skills
+}
+
+# dotHey's skills in the skills folder of each harness's mod: every one of
+# the set (feature flags heeded) while setup chose the harness, none once it
+# doesn't; what's there and no skill wants goes, but what isn't a link.
+core.system.link.service::plan_mod_skills() {
+  local chosen id folder entry origin destination wanted link target
+  chosen=$(hey::state setup.harnesses "[]" 2>/dev/null) || chosen="[]"
+  chosen=" $(framework.helpers.json::values "$chosen" '.[]' | tr '\n' ' ')"
+  while IFS= read -r id; do
+    folder=$(core.harnesses.capabilities.mod::skills_dir "$id") && [ -n "$folder" ] || continue
+    wanted=" "
+    if [[ "$chosen" == *" $id "* ]]; then
+      LINK_MOD_IDS+=("$id")
+      while IFS= read -r entry; do
+        origin="$DOTHEY_ROOT/${entry%%"$LINK_SEPARATOR"*}"
+        destination="${entry#*"$LINK_SEPARATOR"}"
+        guards::mod_skill_destination "$destination" "$folder" || continue
+        wanted="$wanted${destination##*/} "
+        [ ! -e "$destination" ] || [ -L "$destination" ] || continue
+        if [ -L "$destination" ] && framework.helpers.fs::resolve_to target "$destination" && [ "$target" = "$origin" ]; then
+          continue
+        fi
+        LINK_MOD_ORIGINS+=("$origin")
+        LINK_MOD_PATHS+=("$destination")
+      done < <(core.system.link.service::set_links dothey skills "$folder")
+    fi
+    for link in "$folder"/*; do
+      [ -L "$link" ] || continue
+      [[ "$wanted" != *" ${link##*/} "* ]] || continue
+      LINK_MOD_PRUNES+=("$link")
+    done
+  done < <(core.harnesses.harness::ids)
+}
+
+# Makes the mod's skill links planned, then records for each harness setup
+# chose where its skills are now: through the mod, or linked.
+core.system.link.service::apply_mod_skills() {
+  local index id mode
+  for index in ${LINK_MOD_PRUNES[@]+"${!LINK_MOD_PRUNES[@]}"}; do
+    rm -f -- "${LINK_MOD_PRUNES[$index]}" || core.system.link.service::fail "Couldn't remove $(hey::relative "${LINK_MOD_PRUNES[$index]}")."
+  done
+  for index in ${LINK_MOD_PATHS[@]+"${!LINK_MOD_PATHS[@]}"}; do
+    rm -f -- "${LINK_MOD_PATHS[$index]}"
+    framework.helpers.fs::link "${LINK_MOD_ORIGINS[$index]}" "${LINK_MOD_PATHS[$index]}" \
+      || core.system.link.service::fail "Couldn't link $(hey::relative "${LINK_MOD_PATHS[$index]}")."
+  done
+  for id in ${LINK_MOD_IDS[@]+"${LINK_MOD_IDS[@]}"}; do
+    mode="$MOD_LINKED"
+    ! core.harnesses.capabilities.mod::is_active "$id" || mode="$MOD_THROUGH_MOD"
+    core.harnesses.capabilities.mod::record_applied "$id" "$mode" || true
+  done
+}
+
+# Whether the mod's skill links change.
+core.system.link.service::has_mod_changes() {
+  [ $((${#LINK_MOD_PATHS[@]} + ${#LINK_MOD_PRUNES[@]})) -gt 0 ]
 }
 
 # dotHey's hook entries, and the ask rules for the plugins' commands, in the
@@ -1310,6 +1390,7 @@ core.system.link.service::count_changes() {
   LINK_CHANGES=0
   ! $LINK_SEED_USER || LINK_CHANGES=$((LINK_CHANGES + 1))
   LINK_CHANGES=$((LINK_CHANGES + ${#LINK_MAP_NOTES[@]} + ${#LINK_HOOK_PATHS[@]}))
+  ! core.system.link.service::has_mod_changes || LINK_CHANGES=$((LINK_CHANGES + 1))
   for action in ${LINK_ACTIONS[@]+"${LINK_ACTIONS[@]}"} ${LINK_APPEND_ACTIONS[@]+"${LINK_APPEND_ACTIONS[@]}"}; do
     ! core.system.link.service::is_change "$action" || LINK_CHANGES=$((LINK_CHANGES + 1))
   done
@@ -1365,6 +1446,7 @@ core.system.link.service::apply() {
   done
   core.system.link.service::apply_appends
   core.system.link.service::apply_hooks
+  core.system.link.service::apply_mod_skills
 }
 
 # What an append writes between its markers: the origin as it is, or into

@@ -96,7 +96,7 @@ export default {
       "on": "tool",
       "tool": "Skill",
       "field": "skill",
-      "pattern": "^(?<skill>hey-[a-z-]+)$",
+      "pattern": "^(?:[a-z0-9-]+:)?(?<skill>hey-[a-z-]+)$",
       "event": "hey.skills.{skill}.started"
     },
     {

@@ -60,9 +60,11 @@ Every listed command of the core receives a permission rule. In the file of a co
 | `hooks/register.js` | Connects the mod to Claude Code |
 | `hooks/lib/` | The processing of events, the display modes, the steps and the report, the session's cost and changes, the suggestions for `/hey`, the interface components, and their visual style |
 | `hooks/listeners/` | The response of the interface to each event |
+| `skills/` | Links to dotHey's skills, which `bash hey link` writes. The feature flags apply |
 
 - **Presentation only:** the mod displays information provided by dotHey's commands. All other logic belongs in the core.
 - **Version dependency:** mods depend on the version of Claude Code and can be disabled by the user. No essential functionality may rely on the mod.
+- **Skills:** dotHey's skills load through the mod (as `dothey:<name>`; the bare name works too) while it's loaded. The mod reports that it loaded when each session starts, and dotHey keeps that report in its cache, outside the project. When a session starts without the report, dotHey links its skills in `.claude/skills/` again, whatever turned the mod off: a setting, an organization's policy, or a load error. The `hey-core-*` skills are left out of the `/` menu.
 - **Tests:** the mod has its own tests, separate from dotHey's test suite:
 
 ```sh

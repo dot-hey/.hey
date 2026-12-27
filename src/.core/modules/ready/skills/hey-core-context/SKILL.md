@@ -1,6 +1,7 @@
 ---
 name: hey-core-context
 description: Prepares the project's context in dotHey — turns what the user tells you about the project, its tech, the company, and their rules into the context files at the top of .hey/. Use it when `grep -qE '"isReady": *true' .hey/hey.json` exits non-zero, or when the user asks to prepare, fill, refine, or change the project's context or one file of it (e.g. "let's write PRODUCT.md"). Linking harnesses and the rest of setup is `hey-core-setup`'s job, not this one's.
+user-invocable: false
 license: MIT
 metadata:
   internal: true

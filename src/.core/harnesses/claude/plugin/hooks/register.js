@@ -49,6 +49,8 @@ const TIPS_FILE = '/.core/TIPS.md'
 // The action of the chords that open and close the status panel.
 const PANEL_ACTION = 'command:hey-status'
 const SOURCE = { harness: 'claude' }
+// The run of bash hey that tells dotHey the mod loaded for the session (f013).
+const MOD_BEAT = ['hooks:run', 'ModStart', '--harness', 'claude']
 // The events whose result comes as a stream: a request to the model, with a
 // hook of its own, and a process another mod runs, whose
 // output goes on unrecorded.
@@ -818,6 +820,9 @@ export function register(on) {
   on('session.start', async ($, e, next) => {
     root = await $.session.root()
     conversation = await $.session.id()
+    // Tells dotHey the mod is loaded for this session, so dotHey's skills load
+    // through it instead of links (f013); nothing waits on it
+    void heyJson($, MOD_BEAT, JSON.stringify({ hook_event_name: MOD_BEAT[1], session_id: conversation }))
     await measure($)
     await readDeclarations($)
     const wasOpen = await restore($)

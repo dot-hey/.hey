@@ -1,6 +1,7 @@
 ---
 name: hey-core-setup
 description: Finishes dotHey's setup for this project — links it to the user's harnesses, resumes a setup stopped halfway, splits the harnesses' instruction files into dotHey's docs, settles top-level docs no harness claims, and checks the integration. Use it when `bash hey adopt --scan --json` shows `setup.harnesses` empty or `setup.pending` holding any item other than `context`, or when the user asks to set up, link, or relink dotHey, or to add a harness. Filling the project's context files is `hey-core-context`'s job, not this one's.
+user-invocable: false
 license: MIT
 metadata:
   internal: true

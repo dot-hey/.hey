@@ -126,6 +126,17 @@ guards::plugin_origin() {
   esac
 }
 
+# Where dotHey links its own skills inside itself: a harness's mod's skills
+# folder (<folder>, resolved), and only an entry right inside it (f013).
+guards::mod_skill_destination() {
+  local destination="$1" folder="$2"
+  guards::is_inside "$folder" "$CORE_DIR/harnesses" || return 1
+  [ "${destination%/*}" = "$folder" ] || return 1
+  case "${destination##*/}" in
+    "" | . | ..) return 1 ;;
+  esac
+}
+
 # Where a link may land: inside the project, outside dotHey and git's own
 # files, never the hey entry point or the project's .env.
 guards::link_destination() {

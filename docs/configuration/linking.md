@@ -56,7 +56,7 @@ An origin is the file or folder that you want to link:
 | `@hey:<path>` | A file or folder in `.hey/` |
 | `@module:<name>:<path>` | A file or folder in one of dotHey's modules |
 | `@plugin:<owner>.<name>:<path>` | A file or folder in a plugin |
-| `@dotheySkills`, `@dotheyAgents` | All of dotHey's skills or agents |
+| `@dotheySkills`, `@dotheyAgents` | All of dotHey's skills or agents. While the [Claude Code mod](../core/harnesses.md#the-claude-code-mod) is loaded, it carries dotHey's skills, so they aren't linked in `.claude/skills/` |
 | `@dotheyRules` | Every context file marked `type: rule`, in the format of the harness's rules folder. Not needed for your harnesses: `bash hey link` links the rules into the rules folder of each harness setup chose, on every run |
 | `@pluginsSkills`, `@pluginsAgents` | All skills or agents from your plugins |
 

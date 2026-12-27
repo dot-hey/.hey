@@ -46,7 +46,7 @@ core.system.link.console::map_entry() {
 }
 
 core.system.link.console::print_seeds() {
-  local note index change
+  local note index change changed
   for note in ${LINK_MAP_NOTES[@]+"${LINK_MAP_NOTES[@]}"}; do
     core.system.link.console::map_entry "$note"
   done
@@ -60,6 +60,10 @@ core.system.link.console::print_seeds() {
       framework.console.output::entry red "$UI_MARK_REMOVED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "dotHey's hooks and ask rules"
     fi
   done
+  if core.system.link.service::has_mod_changes; then
+    changed="${LINK_MOD_PATHS[0]:-${LINK_MOD_PRUNES[0]-}}"
+    framework.console.output::entry green "$UI_MARK_ADDED" "$(hey::relative "${changed%/*}")" "dotHey's skills, for the mod"
+  fi
   case "$(core.system.link.service::user_state)" in
     create) framework.console.output::entry green "$UI_MARK_ADDED" "$DOTHEY_NAME/USER.md" "from USER.example.md" ;;
     existing) core.system.link.console::unchanged_entry "$DOTHEY_NAME/USER.md" "exists; keep" ;;

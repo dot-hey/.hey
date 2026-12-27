@@ -26,9 +26,12 @@ core.harnesses.claude.hooks::run() {
     SubagentStart) neutral=agent ;;
     ConfigChange) neutral=settings ;;
     Stop) neutral=stop ;;
+    # Sent by dotHey's mod once it loads, not by Claude Code (f013)
+    ModStart) neutral=mod ;;
     *) return 0 ;;
   esac
   core.guarantees.dispatch::reset
+  GUARANTEE_HARNESS=claude
   GUARANTEE_SETTINGS_FILES=$(core.harnesses.harness::data claude '.hooks.styleSettings[]' | sed "s|^|$(framework.helpers.text::escape_replacement "$BASE/")|")
   parts=$(core.harnesses.harness::data claude ".hooks.parts.$event")
   [[ "$parts" =~ ^[1-9][0-9]*$ ]] || parts=1

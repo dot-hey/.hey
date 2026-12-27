@@ -1,6 +1,7 @@
 ---
 name: hey-core-onboarding
 description: Onboards you to this project the way a team would onboard a new engineer — what the project is, the rules that bind your work, where the context lives, which tools and skills you have, and how work flows from feature to plan to tests to code. Use it when the user asks you to onboard, and at the start of a session, after a context compaction, or as a subagent when your context holds no block starting "# dotHey session context"; with that block, onboard as it says, without this skill.
+user-invocable: false
 license: MIT
 metadata:
   internal: true

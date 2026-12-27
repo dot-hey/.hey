@@ -35,6 +35,7 @@
     "key": "outputStyle"
   },
   "mod": ".claude/skills/dothey",
+  "modSkills": "skills/",
   "context": {
     "rule": [
       ".claude/rules/"
