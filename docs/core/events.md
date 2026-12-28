@@ -13,7 +13,7 @@ The file `.core/events.json` declares all events and documents its own format. I
 | Section | Purpose |
 |---|---|
 | `events` | The available events and the data included in each one |
-| `runners` | The commands that run tests, the commands that run other commands, and the names of test scripts |
+| `runners` | The commands that run tests, the commands that run other commands, the names of test scripts, and the arguments that run the full suite (`fullSuite`) |
 | `rules` | The activity of an agent that corresponds to each event |
 | `listeners` | The response of the interfaces to each event |
 | `stages` | The stages of the work, in order |
@@ -39,7 +39,7 @@ Rules for shell commands apply to each command of a call separately. For example
 
 ## Test runs
 
-A command is a test run when it matches the project's own commands (`tests.commands`) or the `runners` list. The displayed result has two sources:
+A command is a test run when it matches the project's own commands (`tests.commands`) or the `runners` list. It's a run of the full suite, shown as "Testing full suite", when nothing narrows it (no argument but where its output goes) or when it has an argument listed under `fullSuite`, such as `--run-full-test-suite`. The displayed result has two sources:
 
 - **Exit status:** determines whether the tests passed or failed, but only when the status certainly belongs to the tests. For example, the status of `npm test | tail` belongs to `tail`.
 - **The agent:** reports the number of passed and failed tests with `bash hey events:emit hey.tests.run.passed` or `hey.tests.run.failed`. The [skills](../work/skills.md) include the instruction.

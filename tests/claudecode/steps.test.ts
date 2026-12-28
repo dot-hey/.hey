@@ -39,19 +39,19 @@ test('a record created is named in every mode, its path only in verbose', () => 
 })
 
 test('a test run says whether it passed, and the results the agent tells join it', () => {
-  expect(stepOf(bash('a', 'npm test', '42 passed'), 'focus')).toMatchObject({ title: 'Testing', outcome: { text: 'Passed', isError: false } })
-  expect(stepOf(bash('a', 'npm test', 'x', failed), 'focus')).toMatchObject({ outcome: { text: 'Failed', isError: true } })
-  const steps = layout([bash('a', 'npm test | tail', 'x'), emitting('b', 'hey.tests.run.failed passed=41 failed=1 text="adds a user"')], 'default')
+  expect(stepOf(bash('a', 'npm test -- users', '42 passed'), 'focus')).toMatchObject({ title: 'Testing', outcome: { text: 'Passed', isError: false } })
+  expect(stepOf(bash('a', 'npm test -- users', 'x', failed), 'focus')).toMatchObject({ outcome: { text: 'Failed', isError: true } })
+  const steps = layout([bash('a', 'npm test -- users | tail', 'x'), emitting('b', 'hey.tests.run.failed passed=41 failed=1 text="adds a user"')], 'default')
   expect(steps.get('a')).toMatchObject([{ title: 'Testing', outcome: { text: '41 passed · 1 failed', isError: true }, items: ['adds a user'] }])
   expect(steps.get('b')).toEqual([])
 })
 
 test('a test run whose result nobody knows tells none', () => {
-  expect(stepOf(bash('a', 'npm test | tail', '42 passed'), 'focus')).toMatchObject({ title: 'Testing', outcome: null })
+  expect(stepOf(bash('a', 'npm test -- users | tail', '42 passed'), 'focus')).toMatchObject({ title: 'Testing', outcome: null })
 })
 
 test('results told after other steps make a step of their own', () => {
-  const steps = layout([bash('a', 'npm test | tail', 'x'), read('b', 'RULES.md'), emitting('c', 'hey.tests.run.passed passed=5 failed=0')], 'focus')
+  const steps = layout([bash('a', 'npm test -- users | tail', 'x'), read('b', 'RULES.md'), emitting('c', 'hey.tests.run.passed passed=5 failed=0')], 'focus')
   expect(steps.get('c')).toMatchObject([{ title: 'Testing', outcome: { text: '5 passed · 0 failed' } }])
 })
 
@@ -140,7 +140,7 @@ test('every call makes a step in verbose, whatever its tool', () => {
 // Several commands in one call
 
 test('each command of a call shows its own step, in order', () => {
-  const call = bash('a', 'cat .hey/RULES.md; bash hey features:create "X"\nphp artisan test', '✓ Documented\n.hey/Features/f002--x.md\n{"tests":5,"passed":5}')
+  const call = bash('a', 'cat .hey/RULES.md; bash hey features:create "X"\nphp artisan test --filter users', '✓ Documented\n.hey/Features/f002--x.md\n{"tests":5,"passed":5}')
   expect(stepsOf(call, 'focus').map((step) => step.title)).toEqual(['Grounding in project facts', 'Recording feature', 'Testing'])
   expect(stepsOf(call, 'focus')[1].items).toEqual(['f002 x'])
   expect(stepsOf(call, 'focus')[2].outcome).toMatchObject({ text: 'Passed', isError: false })
@@ -155,7 +155,7 @@ test("a step goes on over calls, from one's last to the next one's first", () =>
 test('what a call is for shows when none of its commands has a step', () => {
   const call = entry('a', 'Bash', { command: 'ls; bash hey tasks:list', description: 'Look around' }, 'x')
   expect(stepsOf(call, 'default').map((step) => step.title)).toEqual(['Look around'])
-  expect(stepsOf(entry('a', 'Bash', { command: 'ls; npm test', description: 'Look around' }), 'default').map((step) => step.title)).toEqual(['Testing'])
+  expect(stepsOf(entry('a', 'Bash', { command: 'ls; npm test -- users', description: 'Look around' }), 'default').map((step) => step.title)).toEqual(['Testing'])
 })
 
 test('a failure nobody can place is told under what the call was for', () => {

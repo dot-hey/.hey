@@ -1,7 +1,9 @@
 // Tells the commands that run tests: the project's own (tests.commands), and
 // the known ones each events.json lists under runners: commands, through (what
 // runs another command) and scripts (file names). In a list, * stands for any
-// part of a word. It goes word by word, each word once for each thing listed,
+// part of a word. A run is the full suite when nothing narrows it (no
+// argument but where its output goes) or when it has an argument listed under
+// fullSuite. It goes word by word, each word once for each thing listed,
 // so no command takes long to tell. Pure.
 
 import { commandsOf } from './shell.js'
@@ -18,6 +20,9 @@ const MOST_WORDS = 40
 const LONGEST_WORD = 300
 // The commands whose answer is remembered, as each is asked about many times.
 const MOST_KNOWN = 500
+// Where a run's output goes, which narrows nothing: > file, 2>&1, &> file.
+const REDIRECTION = /(?:^|\s)\d*(?:&>>?|>>?&?|<)\s*(?:&?\d+|\S+)?/g
+const FULL_SUITE = 'full suite'
 
 const texts = (list) => (Array.isArray(list) ? list.filter((one) => typeof one === 'string' && one.trim()) : [])
 const wordsOf = (text) => (text.match(/[^\s<>&]+|[<>&]+/g) || []).slice(0, MOST_WORDS)
@@ -56,6 +61,13 @@ export function testRunners(runners, own) {
   const commands = all('commands').map(patternsOf)
   const through = all('through').map(patternsOf)
   const scripts = all('scripts').map((name) => glob(name, '(?:.*/)?'))
+  const fullSuite = new Set(all('fullSuite'))
+  // A run's scope from its <args>: the full suite, or nothing to say
+  const suiteOf = (args) => {
+    const narrowing = args.replace(REDIRECTION, ' ').trim()
+    if (!narrowing || narrowing.split(/\s+/).some((word) => fullSuite.has(word))) return FULL_SUITE
+    return undefined
+  }
   // One of the project's, word for word: what leads to it (cd api &&, CI=1) is
   // left out, as it is from the commands it's compared with
   const ours = texts(own).map((command) => wordsOf(commandsOf(command).at(-1)?.text || '')).filter((words) => words.length)
@@ -75,7 +87,9 @@ export function testRunners(runners, own) {
     const words = wordsOf(text).map((word) => word.slice(0, LONGEST_WORD))
     const found = (end) => {
       const runner = words.slice(0, end).join(' ')
-      return { runner, args: text.split(/\s+/).join(' ').slice(runner.length) }
+      const args = text.split(/\s+/).join(' ').slice(runner.length)
+      const suite = suiteOf(args)
+      return suite ? { runner, args, suite } : { runner, args }
     }
     const mine = ours.find((one) => one.every((word, index) => word === words[index]))
     if (mine) return found(mine.length)
