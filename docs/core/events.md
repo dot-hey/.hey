@@ -17,7 +17,9 @@ The file `.core/events.json` declares all events and documents its own format. I
 | `rules` | The activity of an agent that corresponds to each event |
 | `listeners` | The response of the interfaces to each event |
 | `stages` | The stages of the work, in order. A stage with a `guide`, which tells the agent what to do in it, can be part of a plan |
-| `steps` | The labels of the current step, displayed during an operation |
+| `calls` | The step of a call that no event covers, by its tool and, for a shell command, by what it does |
+| `steps` | What each group of `bash hey` commands does, in words |
+| `verbs`, `services` | The words for the actions of an integration, and the names of services |
 
 The command `bash hey events:rules` displays the complete declarations, including those of the installed plugins.
 
@@ -36,6 +38,14 @@ Rules for shell commands apply to each command of a call separately. For example
 - **Start of the command:** a rule receives the command without the words that lead to it, such as `sudo` or `CI=1`. Anchor its pattern with `^`.
 - **Output:** the output of a call is available to a rule only when the call contains a single command. In other cases, a rule can read its own values with an `output` pattern.
 - **Changed files:** the files that a shell command changed correspond to the same events as files that were written directly.
+
+## Steps
+
+A listener's `row` declares the step that an event displays. Its fields are documented in `events.json`.
+
+- **Title:** an action and its object, such as "Checking decisions". It stays the same while the call runs and after it.
+- **Words:** they come from the declaration and from facts such as paths, identifiers, and results. Never display the description that the model wrote for a call.
+- **Lines under the title:** what was found or produced (`item`, `change`, `outcome`) is displayed from the mode `focused` on; the command (`detail`) and the material read (`source`), only in `verbose`.
 
 ## Test runs
 

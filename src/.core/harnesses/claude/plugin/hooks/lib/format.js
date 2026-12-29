@@ -51,6 +51,11 @@ export function duration(ms, { isLong = false } = {}) {
   return parts.slice(0, 2).filter(([count]) => count).map(([count, unit]) => count + ' ' + unit).join(' ') || '<1 min'
 }
 
+// A name of code in words: "createPull_request-now" is "create Pull request now".
+export function wordsOf(name) {
+  return String(name ?? '').replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/[\s_-]+/g, ' ').trim()
+}
+
 // <text> with only its first letter in uppercase.
 export function sentence(text) {
   const lower = String(text ?? '').toLowerCase()

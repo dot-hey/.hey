@@ -1,7 +1,7 @@
 // When work starts, goes on and ends: chat stays chat, work with no plan ends
 // with its turn, and planned work goes on until its finish (f014).
 import { expect, test } from 'claude-code/testing'
-import { inDefault, session, start } from '../session.ts'
+import { session, start } from '../session.ts'
 import { PANE_ID, READY, answering, onTab, shown } from '../f011--claude-mod-panel-tabs/panel.ts'
 import { finish, holds, append, reply } from '../f010--claude-mod-turns/turns.ts'
 import { end, play, working } from './work.ts'
@@ -80,7 +80,6 @@ test("a skill's closing banner doesn't finish the plan it runs in", async ($, on
 
 test('a reply of banners alone stays hidden in a turn with no call', async ($, on) => {
   await working($, on)
-  await inDefault($)
   await play($, 'hey-document-feature')
   await next($)
   const banner = '🧮🧮🧮 BEGIN DOCUMENTING FEATURE'

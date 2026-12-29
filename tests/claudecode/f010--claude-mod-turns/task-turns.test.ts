@@ -17,10 +17,10 @@ test('from its first call, a task names its current step in place of the spinner
   expect(await holds($, 'Spinner', SPIN, 'Checking decisions')).toBe(true)
 })
 
-test("a task's answer gets a line with its time, from default on", async ($, on) => {
+test("a task's answer gets a line with its time, from focused on", async ($, on) => {
   session(on)
   await start($)
-  await $.command.run({ command: 'hey-mode', args: 'default' })
+  await $.command.run({ command: 'hey-mode', args: 'focused' })
   await $.turn.start({ turnId: 't' })
   await $.tool.call({ tool: 'Read', file_path: '/work/a', tool_use_id: 'r' })
   expect((await end($)).text).toContain(duration(1500))
@@ -42,10 +42,10 @@ test("a task's line names the files it changed", async ($, on) => {
   expect((await end($)).text).toMatch(/1 file · \+1 −1/)
 })
 
-test("a task's answer gets no line in focus", async ($, on) => {
+test("a task's answer gets no line in quiet", async ($, on) => {
   session(on)
   await start($)
-  await $.command.run({ command: 'hey-mode', args: 'focus' })
+  await $.command.run({ command: 'hey-mode', args: 'quiet' })
   await $.turn.start({ turnId: 't' })
   await $.tool.call({ tool: 'Read', file_path: '/work/a', tool_use_id: 'r' })
   expect((await end($)).text).toBe('Done.')
@@ -91,7 +91,6 @@ test('the turn after a task starts as a chat again', async ($, on) => {
   await $.tool.call({ tool: 'Read', file_path: '/work/a', tool_use_id: 'r' })
   await end($, 'x', 't1')
   await $.turn.start({ turnId: 't2' })
-  expect(await holds($, 'Spinner', SPIN, NATIVE)).toBe(true)
   expect((await end($, 'y', 't2')).text).toBe('y')
 })
 

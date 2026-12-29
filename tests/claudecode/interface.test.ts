@@ -1,11 +1,12 @@
 import { expect, test } from 'claude-code/testing'
-import { CARD, PANEL, ROLES } from '../hooks/lib/theme.js'
-import { STATUS, emit, inDefault, ran, working, session, site, start, toolUse } from './session.ts'
+import { CARD, COLORS, ICONS, PANEL, ROLES, SPINNER } from '../hooks/lib/theme.js'
+import { STATUS, emit, ran, working, session, site, start, toolUse } from './session.ts'
 import { skill } from './f010--claude-mod-turns/turns.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const BAND = { hasSurvey: false, isWorking: true, maxRows: 3, bodyColumns: 120 }
 const NATIVE = 'drawn by Claude Code'
+const IS_TURNING = new RegExp('^[' + SPINNER.join('') + ']$')
 const shows = async ($, id, text) => {
   const message = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }, id))
   const isShown = (await message.find({ type: 'Text', text: NATIVE })) !== undefined
@@ -34,7 +35,7 @@ test('a step says it runs, then that it is done or failed', async ($, on) => {
   await start($)
   const icons = async (id, extra) => {
     const row = await $.ui.mount(site('ToolUse', toolUse('Read', { file_path: '/work/' + id }, extra), id))
-    const shown = { done: (await row.find({ type: 'Text', text: '✓' })) !== undefined, failed: (await row.find({ type: 'Text', text: '✗' })) !== undefined }
+    const shown = { done: (await row.find({ type: 'Text', text: ICONS.step }))?.props.color === COLORS.success, failed: (await row.find({ type: 'Text', text: ICONS.step }))?.props.color === COLORS.error }
     await row.unmount()
     return shown
   }
@@ -62,7 +63,7 @@ test('a stage in progress says its code changes, so they show only in verbose', 
   await emit($, 'hey.work.stage.started stage=coding')
   const input = { file_path: '/work/src/a.js' }
   await $.tool.call({ tool: 'Edit', ...input, tool_use_id: 'edit' })
-  for (const mode of ['focus', 'default', 'verbose']) {
+  for (const mode of ['focused', 'verbose']) {
     await $.command.run({ command: 'hey-mode', args: mode })
     const row = await $.ui.mount(site('ToolUse', toolUse('Edit', input), 'edit'))
     expect((await row.find({ type: 'Text', text: 'Changing code' })) !== undefined).toBe(mode === 'verbose')
@@ -73,7 +74,6 @@ test('a stage in progress says its code changes, so they show only in verbose', 
 test('the opening reply and the last one show as written; the narration between shows dimmed (f010)', async ($, on) => {
   session(on)
   await start($)
-  await inDefault($)
   await $.turn.start({ turnId: 't' })
   const texts = { m1: 'On it.', m2: 'Let me look at the tests.', m3: 'The answer is 42.' }
   for (const [id, text] of Object.entries(texts)) {
@@ -90,7 +90,6 @@ test('the opening reply and the last one show as written; the narration between 
 test('a later reply shows at once, before it is known to be the answer (f010)', async ($, on) => {
   session(on)
   await start($)
-  await inDefault($)
   await $.turn.start({ turnId: 't' })
   expect(await shows($, 'm1', 'On it.')).toBe(true)
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
@@ -100,7 +99,6 @@ test('a later reply shows at once, before it is known to be the answer (f010)', 
 test('no reply is held as an empty row (f010)', async ($, on) => {
   session(on)
   await start($)
-  await inDefault($)
   await $.turn.start({ turnId: 't' })
   await shows($, 'm1', 'On it.')
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
@@ -111,7 +109,6 @@ test('no reply is held as an empty row (f010)', async ($, on) => {
 test("a subagent's turn doesn't start the main one over", async ($, on) => {
   session(on)
   await start($)
-  await inDefault($)
   await $.turn.start({ turnId: 't' })
   await shows($, 'm1', 'On it.')
   await $.tool.call({ tool: 'Read', file_path: '/work/a' })
@@ -168,7 +165,7 @@ test('the status panel shows the stages, the current one spinning while Claude w
   await clock.advance(300)
   const pane = await $.ui.mount(site('Pane', PANE, 'dothey-status'))
   expect(await pane.find({ type: 'Text', text: 'Planning' })).toMatchObject({ props: { weight: 'semibold' } })
-  expect(await pane.find({ type: 'Text', text: /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]$/ })).toBeDefined()
+  expect(await pane.find({ type: 'Text', text: IS_TURNING })).toBeDefined()
   expect(await pane.find({ type: 'Text', text: 'Coding' })).toMatchObject({ props: { dimColor: true } })
 })
 
@@ -193,8 +190,8 @@ test('a stage change is toasted while the panel is closed', async ($, on) => {
   expect(toasts).toEqual(['dotHey: Writing tests'])
 })
 
-test("text keeps Claude Code's own colors: no role but the error one sets any", () => {
-  const { error, ...others } = ROLES
+test("text keeps Claude Code's own colors: only a result's and a question's roles set any", () => {
+  const { error, success, outcome, question, ...others } = ROLES
   for (const props of [CARD, PANEL, ...Object.values(others)]) {
     for (const name of ['color', 'backgroundColor', 'borderColor', 'inverse']) expect(props).not.toHaveProperty(name)
   }
@@ -281,7 +278,6 @@ test("narration is dimmed as its call begins to be written, and no reply is ever
   session(on)
   streams(on, [[PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0), PIECES.stop('end_turn')]])
   await start($)
-  await inDefault($)
   await $.turn.start({ turnId: 't' })
   const blanks: string[] = []
   for (const id of ['m1', 'm2', 'm3']) {
@@ -300,7 +296,6 @@ test('a reply left undecided by an interrupted turn shows as written, before and
   session(on)
   streams(on, [[PIECES.text(0), PIECES.tool(1), PIECES.stop('tool_use')], [PIECES.text(0)]])
   await start($)
-  await inDefault($)
   await $.turn.start({ turnId: 't' })
   for (const id of ['m1', 'm2']) await request($, on, async (piece) => { if (piece.kind === 'text') await append($, id, 'Reply') })
   expect(await shows($, 'm2', 'Reply')).toBe(true)
@@ -312,7 +307,6 @@ test("a subagent's request settles none of the main conversation's replies", asy
   session(on)
   streams(on, [[PIECES.text(0), PIECES.tool(1)], [PIECES.text(0)], [PIECES.tool(0), PIECES.stop('end_turn')]])
   await start($)
-  await inDefault($)
   await $.turn.start({ turnId: 't' })
   for (const id of ['m1', 'm2']) await request($, on, async (piece) => { if (piece.kind === 'text') await append($, id, 'Reply') })
   for await (const _ of $.turn.step({ turnId: 's', agentId: 'sub', index: 0, model: 'm', messageCount: 1 }));
@@ -325,7 +319,7 @@ test('a row draws nothing while its call is written, then is under way until its
   await start($)
   const row = async (extra, input = { command: 'ls', description: 'List the files' }) => {
     const mounted = await $.ui.mount(site('ToolUse', { tool: 'Bash', input, isRunning: false, isErrored: false, isInterrupted: false, ...extra }, 'r'))
-    const found = { title: (await mounted.find({ type: 'Text', text: 'List the files' })) !== undefined, done: (await mounted.find({ type: 'Text', text: '✓' })) !== undefined, any: (await mounted.find({ type: 'Text', text: 'Running a command' })) !== undefined }
+    const found = { title: (await mounted.find({ type: 'Text', text: 'Exploring' })) !== undefined, done: (await mounted.find({ type: 'Text', text: ICONS.step }))?.props.color === COLORS.success, any: (await mounted.find({ type: 'Text', text: 'List the files' })) !== undefined }
     await mounted.unmount()
     return found
   }
@@ -361,7 +355,7 @@ test('the spinner turns no more than four times a second', async ($, on) => {
   for (let time = 0; time < 1000; time += 50) {
     await clock.advance(50)
     const spinner = await $.ui.mount(site('Spinner', { word: 'x', message: '', suffix: '', mode: 'thinking' }))
-    frames.add((await spinner.find({ type: 'Text', text: /^[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]$/ })).children[0])
+    frames.add((await spinner.find({ type: 'Text', text: IS_TURNING })).children[0])
     await spinner.unmount()
   }
   expect(frames.size).toBeGreaterThan(1)

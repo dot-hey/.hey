@@ -1,4 +1,4 @@
-// A turn with no tool call is a chat: the mod leaves it as Claude Code draws it (f010).
+// A turn with no tool call is a chat: its messages are as Claude Code draws them (f010).
 import { expect, test } from 'claude-code/testing'
 import { session, start } from '../session.ts'
 import { NATIVE, SPIN, end, holds, reply } from './turns.ts'
@@ -10,13 +10,6 @@ test("a chat turn's reply is drawn as Claude Code draws it", async ($, on) => {
   await start($)
   await $.turn.start({ turnId: 't' })
   expect(await holds($, 'AssistantMessage', reply('The answer is 42.'), NATIVE, 'm1')).toBe(true)
-})
-
-test("a chat turn keeps Claude Code's own spinner", async ($, on) => {
-  session(on)
-  await start($)
-  await $.turn.start({ turnId: 't' })
-  expect(await holds($, 'Spinner', SPIN, NATIVE)).toBe(true)
 })
 
 test('a chat turn gets no line under its answer', async ($, on) => {
@@ -37,12 +30,12 @@ test('the text before the first tool call stays as written once a call follows i
   expect(await holds($, 'AssistantMessage', reply('On it.'), NATIVE, 'm1')).toBe(true)
 })
 
-test("a subagent's tool calls leave the main turn a chat", async ($, on) => {
+test("a subagent's tool calls name no step of the main turn (f015)", async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
   await $.tool.call({ tool: 'Read', file_path: '/work/a', agentId: 'sub' })
-  expect(await holds($, 'Spinner', SPIN, NATIVE)).toBe(true)
+  expect(await holds($, 'Spinner', SPIN, 'Exploring')).toBe(false)
 })
 
 test("a subagent's tool calls add no line under the main turn's answer", async ($, on) => {

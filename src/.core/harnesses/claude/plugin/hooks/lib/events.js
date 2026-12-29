@@ -3,7 +3,7 @@
 // harness's activity in, events out. An event is a fact: an envelope
 // ({ name, id, time, version, source }) and its payload.
 
-import { firstLine } from './format.js'
+import { firstLine, sentence, wordsOf } from './format.js'
 import { testRunners } from './runners.js'
 import { commandsOf, ownsStatus } from './shell.js'
 
@@ -17,6 +17,10 @@ const WRITE = 'Write'
 const CLOSING_ICON = '✅'
 // Where a rule's payload comes from: the envelope the command printed.
 const ENVELOPE = 'envelope'
+// What a bash hey command does, when steps doesn't say.
+const ACTIVITY = 'running dotHey'
+// What Claude Code puts before the name of a server of claude.ai, or a plugin's.
+const HARNESS_PREFIX = /^(?:claude_ai_|plugin_[^_]+_)/
 
 let sequence = 0
 
@@ -25,11 +29,11 @@ let sequence = 0
 // are the project's test commands (tests.commands).
 export function compile(answer, own = []) {
   const sources = [answer?.core, ...((answer?.plugins || []).map((plugin) => plugin.events))].filter(Boolean)
-  const compiled = { version: answer?.core?.version || 1, stages: [], events: {}, rules: [], listeners: [], calls: [], steps: {}, testRun: testRunners(sources.map((source) => source.runners), own) }
+  const compiled = { version: answer?.core?.version || 1, stages: [], events: {}, rules: [], listeners: [], calls: [], steps: {}, verbs: {}, services: {}, testRun: testRunners(sources.map((source) => source.runners), own) }
   for (const source of sources) {
     for (const call of source.calls || []) {
       try {
-        compiled.calls.push({ row: call.row, event: call.event, tools: new RegExp('^(?:' + call.tool + ')$') })
+        compiled.calls.push({ row: call.row, event: call.event, tools: new RegExp('^(?:' + call.tool + ')$'), command: call.command ? new RegExp(call.command) : null, every: call.every ? new RegExp(call.every) : null })
       } catch {
         // A row whose pattern doesn't compile is left out
       }
@@ -43,7 +47,7 @@ export function compile(answer, own = []) {
       }
     }
     compiled.events = { ...(source.events || {}), ...compiled.events }
-    compiled.steps = { ...(source.steps || {}), ...compiled.steps }
+    for (const words of ['steps', 'verbs', 'services']) compiled[words] = { ...(source[words] || {}), ...compiled[words] }
     for (const [key, reaction] of Object.entries(source.listeners || {})) {
       if (!compiled.listeners.some((listener) => listener.key === key)) compiled.listeners.push({ key, reaction, rank: rankOf(key) })
     }
@@ -259,7 +263,26 @@ export function reactionTo(compiled, event) {
     const row = merged.row && listener.reaction.row ? { ...merged.row, ...listener.reaction.row } : listener.reaction.row
     Object.assign(merged, listener.reaction, row === undefined ? {} : { row })
   }
-  return fillDeep(merged, event.payload)
+  return fillDeep(merged, { ...event.payload, ...wordsFor(compiled, event.payload) })
+}
+
+// What a row may say of <payload> in words: label, its slug's; activity, what
+// its bash hey namespace does; and stageLabels, its stages'.
+function wordsFor(compiled, payload) {
+  const labels = String(payload.stages ?? '').split(',').map((id) => compiled.stages.find((stage) => stage.id === id.trim())?.label).filter(Boolean)
+  const activity = Object.hasOwn(compiled.steps, payload.namespace ?? '') ? compiled.steps[payload.namespace] : ACTIVITY
+  return { label: sentence(wordsOf(payload.slug)), activity: activity.charAt(0).toUpperCase() + activity.slice(1), stageLabels: labels.join(' → ') }
+}
+
+// An integration's action and its service, in words: "Creating issue", "Linear".
+function wordsOfAction(compiled, { server = '', action = '' }) {
+  const service = wordsOf(server.replace(HARNESS_PREFIX, ''))
+  const said = wordsOf(action)
+  const isNamed = said.toLowerCase().startsWith(service.toLowerCase() + ' ')
+  const [verb, ...object] = (isNamed ? said.slice(service.length + 1) : said).toLowerCase().split(' ')
+  const known = Object.hasOwn(compiled.verbs, verb) ? compiled.verbs[verb] : sentence(verb)
+  const names = service.split(' ').map((word) => (Object.hasOwn(compiled.services, word.toLowerCase()) ? compiled.services[word.toLowerCase()] : word.charAt(0).toUpperCase() + word.slice(1)))
+  return { act: [known, ...object].join(' '), serviceName: names.join(' ') }
 }
 
 // The fact a call of <tool> is, as calls declares it: one event, or none.
@@ -269,14 +292,23 @@ export function factOfCall(compiled, tool, source) {
 }
 
 // The row of a call of <tool> with <input> that no listener declares one for:
-// the first in calls that names its tool; null when none does.
+// the first in calls that names its tool, and its commands when it says which;
+// null when none does. Only the input's texts and numbers fill it.
 export function rowOfCall(compiled, tool, input) {
+  const commands = typeof input?.[COMMAND] === 'string' ? commandsOf(input[COMMAND]).map((one) => one.text) : []
+  const values = Object.fromEntries(Object.entries(input || {}).filter(([, value]) => ['string', 'number'].includes(typeof value)))
   for (const call of compiled.calls) {
     const found = call.tools.exec(tool || '')
-    if (found) return fillDeep(call.row, { ...input, ...(found.groups || {}), tool })
+    if (!found || !isKindOf(call, commands)) continue
+    const words = found.groups?.action ? wordsOfAction(compiled, found.groups) : {}
+    return fillDeep(call.row, { ...values, ...(found.groups || {}), ...words, tool })
   }
   return null
 }
+
+// Whether <commands> are what <call> declares: one matches its command, and
+// all of them its every.
+const isKindOf = ({ command, every }, commands) => (!command || commands.some((one) => command.test(one))) && (!every || (commands.length > 0 && commands.every((one) => every.test(one))))
 
 // Whether <fields> has every field <template> names.
 function isFilled(template, fields) {

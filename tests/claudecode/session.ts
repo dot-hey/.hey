@@ -109,9 +109,6 @@ export function envelope(name: string, args = '') {
 
 export const start = ($, surface = 'terminal') => $.session.start({ surface, isInteractive: true, cwd: '/work' })
 
-// The default mode, where narration is hidden: a session starts in verbose.
-export const inDefault = ($) => $.command.run({ command: 'hey-mode', args: 'default' })
-
 // A turn that did work, as a report closes it.
 export const working = async ($, turnId = 't') => {
   await $.turn.start({ turnId })

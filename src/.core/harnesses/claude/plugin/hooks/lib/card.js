@@ -85,7 +85,8 @@ function named(items) {
 }
 
 // The card of a process: <facts> as read, the finish's <fields>, and what the
-// process <spent> ({ ms, usd }). Rows only for what happened.
+// process <spent> ({ ms, usd }), which is no result (isSpent). Rows only for
+// what happened.
 export function cardOf(facts, fields = {}, spent = null) {
   const rows = []
   if (facts.files.size) rows.push({ label: 'Changes', value: changesText(facts.files) })
@@ -93,7 +94,7 @@ export function cardOf(facts, fields = {}, spent = null) {
   if (facts.records.length) rows.push({ label: 'Records', value: named(facts.records) })
   if (facts.failed.length) rows.push({ label: 'Failed', value: named(facts.failed), role: 'error' })
   if (facts.refused.length) rows.push({ label: 'Refused', value: named(facts.refused), role: 'error' })
-  if (spent?.ms) rows.push({ label: spent.usd == null ? 'Time' : 'Cost', value: [spent.usd == null ? '' : cost(spent.usd), duration(spent.ms)].filter(Boolean).join(' · ') })
+  if (spent?.ms) rows.push({ label: spent.usd == null ? 'Time' : 'Cost', value: [spent.usd == null ? '' : cost(spent.usd), duration(spent.ms)].filter(Boolean).join(' · '), isSpent: true })
   const headsUp = plainText(fields.headsUp)
   const action = plainText(fields.action)
   return {

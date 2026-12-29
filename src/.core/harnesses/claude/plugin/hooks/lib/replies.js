@@ -9,7 +9,9 @@
 
 import { derive } from './events.js'
 
-const ANSWER = 'answer'
+export const ANSWER = 'answer'
+// How a report opens, as dotHey's reply format has it.
+const REPORT = /^\s*(?:✅|⚠️?|❌)/u
 const CALLS_A_TOOL = 'tool_use'
 
 // The state as a turn starts, the replies already seen kept. <blocks> is what
@@ -62,10 +64,21 @@ export function followed(replies) {
   return { replies: { ...replies, pending: [], hasOpening: true }, kind: replies.hasOpening ? 'narration' : 'opening', ids: replies.pending }
 }
 
-// Whether reply <id> may still turn out to be narration: it comes after the
-// turn's opening, and nothing has said yet what follows it.
-export function isUndecided(replies, id) {
-  if (!replies.hasOpening) return false
+// What the turn's replies turned out to be so far, as [id, kind] pairs.
+export const decided = (replies) => replies.arrivals.map((id, index) => [id, replies.blocks[index]]).filter(([, kind]) => kind)
+
+// What reply <id> is if a tool call follows it, while nothing has said yet
+// what does; empty once it's known, or for a reply of another turn.
+export function kindIfFollowed(replies, id) {
+  if (!isUndecided(replies, id)) return ''
+  return replies.hasOpening ? 'narration' : 'opening'
+}
+
+// Whether <text> is a report, which has a look of its own.
+export const isReport = (text) => REPORT.test(String(text || ''))
+
+// Whether nothing has said yet what follows reply <id> of the turn.
+function isUndecided(replies, id) {
   if (!replies.isStreamed) return replies.pending.includes(id)
   const index = replies.arrivals.indexOf(id)
   return index >= 0 && !replies.blocks[index]

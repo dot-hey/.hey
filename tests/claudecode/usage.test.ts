@@ -163,11 +163,11 @@ test("a turn that changed nothing says no changes, whatever the one before chang
   expect(lines[1]).not.toMatch(/file/)
 })
 
-test('the line shows in default and verbose, not in focus', async ($, on) => {
+test('the line shows in focused and verbose, not in quiet', async ($, on) => {
   session(on, { usage: () => costing(1) })
   await start($)
   const shown: boolean[] = []
-  for (const mode of ['focus', 'default', 'verbose']) {
+  for (const mode of ['quiet', 'focused', 'verbose']) {
     await $.command.run({ command: 'hey-mode', args: mode })
     await working($)
     shown.push((await complete($)) !== REPORT)

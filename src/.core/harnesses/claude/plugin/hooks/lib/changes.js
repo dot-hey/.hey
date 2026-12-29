@@ -26,17 +26,25 @@ function countLines(content) {
 
 // <files> (a Map of a file to its lines) with those of a call's <result> too.
 export function withChanges(files, result) {
+  return changesIn(result).reduce((all, { file, lines }) => mergedChanges(all, [[file, lines]]), files)
+}
+
+// The changes of two stretches of work as one.
+export function mergedChanges(files, others) {
   const all = new Map(files)
-  for (const { file, lines } of changesIn(result)) {
+  for (const [file, lines] of others) {
     const before = all.get(file)
     all.set(file, before && lines ? { added: before.added + lines.added, removed: before.removed + lines.removed } : before || lines)
   }
   return all
 }
 
+// "+13 −5"; empty when the lines weren't counted.
+export const linesText = (lines) => (lines ? '+' + lines.added + ' −' + lines.removed : '')
+
 // "2 files · +13 −5"; only the files when no line was counted.
 export function changesText(files) {
   const counted = [...files.values()].filter(Boolean)
-  const sum = (kind) => counted.reduce((total, lines) => total + lines[kind], 0)
-  return files.size + (files.size === 1 ? ' file' : ' files') + (counted.length ? ' · +' + sum('added') + ' −' + sum('removed') : '')
+  const total = counted.reduce((sum, lines) => ({ added: sum.added + lines.added, removed: sum.removed + lines.removed }), { added: 0, removed: 0 })
+  return files.size + (files.size === 1 ? ' file' : ' files') + (counted.length ? ' · ' + linesText(total) : '')
 }

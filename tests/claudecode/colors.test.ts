@@ -1,5 +1,5 @@
 // The mod's semantic colors: icons colored by what they mean, Claude Code's
-// own palette names, and only an error red as a whole, its text too.
+// own palette names, and a result in one color as a whole, its text too.
 import { expect, test } from 'claude-code/testing'
 import { COLORS, ICONS } from '../hooks/lib/theme.js'
 import { reportCard, stepBlock, stepper } from '../hooks/lib/components.js'
@@ -11,21 +11,21 @@ const el = {
 }
 const texts = (node): any[] => (node?.type === 'Text' ? [node] : (node?.children || []).flatMap(texts))
 const colorOf = (tree, text: string) => texts(tree).find((one) => one.text === text)?.props.color
-const step = (outcome?: { isError: boolean; text: string }) => ({ title: 'Ran tests', details: [], items: [], isRunning: false, outcome })
+const step = (outcome?: { isError: boolean; text: string }) => ({ title: 'Ran tests', details: [], sources: [], items: [], changes: new Map(), isRunning: false, outcome })
 const STAGES = [{ id: 'coding', label: 'Coding' }, { id: 'done', label: 'Done' }]
 
 // Golden
 
-test("a step done shows its icon in the success color", () => {
-  expect(colorOf(stepBlock(el, step()), ICONS.success)).toBe(COLORS.success)
+test("a step done shows its dot in the success color", () => {
+  expect(colorOf(stepBlock(el, step()), ICONS.step)).toBe(COLORS.success)
 })
 
 test("a step done keeps its title in the text's own color", () => {
   expect(colorOf(stepBlock(el, step()), 'Ran tests')).toBeUndefined()
 })
 
-test('a step that failed shows its icon in the error color', () => {
-  expect(colorOf(stepBlock(el, step({ isError: true, text: 'exit 1' })), ICONS.error)).toBe(COLORS.error)
+test('a step that failed shows its dot in the error color', () => {
+  expect(colorOf(stepBlock(el, step({ isError: true, text: 'exit 1' })), ICONS.step)).toBe(COLORS.error)
 })
 
 test('a step that failed shows its title in the error color too', () => {
@@ -36,8 +36,8 @@ test("a failure's outcome line is red as a whole", () => {
   expect(colorOf(stepBlock(el, step({ isError: true, text: 'exit 1' })), 'exit 1')).toBe(COLORS.error)
 })
 
-test("a success's outcome line colors its icon only", () => {
-  expect(colorOf(stepBlock(el, step({ isError: false, text: '42 passed' })), '42 passed')).toBeUndefined()
+test("a success's outcome line is green as a whole", () => {
+  expect(colorOf(stepBlock(el, step({ isError: false, text: '42 passed' })), '42 passed')).toBe(COLORS.success)
 })
 
 test('a stage reached shows its mark in the success color', () => {
@@ -45,7 +45,7 @@ test('a stage reached shows its mark in the success color', () => {
 })
 
 test("a failed card's state is red", () => {
-  const card = reportCard(el, { title: 'Built', state: 'Failed', hasFailed: true, rows: [], headsUp: [], actions: [] })
+  const card = reportCard(el, { title: 'Built', state: 'Failed', hasFailed: true, rows: [{ label: 'Changes', value: '1 file' }, { label: 'Tests', value: 'Failed' }], headsUp: [], actions: [] })
   expect(colorOf(card, ICONS.error + ' Failed')).toBe(COLORS.error)
 })
 

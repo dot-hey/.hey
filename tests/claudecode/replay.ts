@@ -5,7 +5,6 @@ import { envelope, site, start } from './session.ts'
 
 // How long a reply or a row may stay blank before it shows, in milliseconds.
 const BLANK_MS = 300
-const SPINNER = /[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]/g
 
 type Drawing = { at: number; id: string; kind: 'reply' | 'calls'; calls?: string[]; titles: string[]; text: string; rows: number }
 
@@ -62,8 +61,8 @@ export async function play($, clock, stubs, recording): Promise<Drawing[]> {
     const mounted = await $.ui.mount(site(component, props, id))
     const tree = await mounted.drawn()
     await mounted.unmount()
-    const all = textsOf(tree).map((text) => text.replace(SPINNER, '⏺').replace(/^[✓✗]$/, '⏺'))
-    drawings.push({ at, id, kind, calls, titles: titlesOf(tree).map((text) => text.replace(SPINNER, '⏺').replace(/^[✓✗]$/, '⏺')).filter((text) => text !== '⏺'), text: all.join('\n').trim(), rows: isEmpty(tree) ? 0 : 1 })
+    const all = textsOf(tree).map((text) => text)
+    drawings.push({ at, id, kind, calls, titles: titlesOf(tree).map((text) => text).filter((text) => text !== '⏺'), text: all.join('\n').trim(), rows: isEmpty(tree) ? 0 : 1 })
   }
   const propsOf = ({ id, hasInput, hasOutput, isRunning }) => {
     const call = stubs.calls.get(id)

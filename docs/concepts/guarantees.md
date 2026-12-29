@@ -72,13 +72,26 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 
 | Turn | Displays |
 |---|---|
-| Chat: no tool call | Claude Code's own interface |
-| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, Claude's text between the calls dimmed, and a line under the answer with the turn's changes, tests, time and cost |
+| Chat: no tool call | Claude Code's own messages: yours in a frame, and Claude's answer on a background of its own |
+| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, Claude's text between the calls dimmed (in `verbose`), and a line under the answer with the turn's changes, tests, time and cost |
 | Process: a dotHey workflow, such as building a feature, or work that the agent [planned](../work/workflow.md#other-work) from dotHey's stages | The task's steps, with the stages in the status panel and the line above the prompt. A process can last several turns, and closes with a results card when it's finished |
 
 Progress shows only the stages that the work reached or planned, whatever the kind of work, and counts them only when they're planned. The stages move with what the agent does: the files it changes and the tests it runs.
 
-The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the state of the tests after the last change to the code, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
+Each step names an action and its object in dotHey's own words, never in the model's. A command that dotHey doesn't recognize shows by its category, such as "Exploring" or "Installing dependencies". The mark of each line tells what it is:
+
+| Mark | Line |
+|---|---|
+| ⏺ | A step: plain while it runs, green once done, red when it failed |
+| • | The command behind it |
+| └ | What the step read, found, or changed |
+| ✓ or ✗ | Its result, all in green or in red |
+| `[Linear]` | The integration that a step calls, on a soft background |
+| ? | A question to you, in yellow |
+
+While Claude works, one line under the steps turns, with the name of the current step once it's known.
+
+The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the state of the tests after the last change to the code, the records created, and the commands that failed or were refused. With two results or more the card is a table; with fewer, a small box. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
 
 The status panel has three tabs:
 
@@ -100,10 +113,12 @@ The panel opens with every session until dotHey is ready. After that, it opens w
 
 | Mode | Displays |
 |---|---|
-| `focus` | Only the key steps |
-| `default` | The steps, with their key details |
-| `verbose` | Everything dotHey knows about each step: commands, paths, arguments, and files. Every session starts in this mode, and a mode chosen lasts the session, also when the extension reloads |
+| `quiet` | Your messages, the current step, and Claude's answers |
+| `focused` | The steps, with the results that matter, and the questions |
+| `verbose` | Everything dotHey knows about each step, such as commands and files read, and Claude's text between the calls. Every session starts in this mode, and a mode chosen lasts the session, also when the extension reloads |
 | `off` | Claude Code's own interface, without dotHey's output |
+
+The results card shows in every mode but `off`.
 
 Notices and the line above the prompt are disabled by default; in VS Code, the line above the prompt is displayed above the prompt box. To enable them, use the `ui.toasts` and `ui.promptLine` [settings](../configuration/settings.md).
 

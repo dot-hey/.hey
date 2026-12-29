@@ -56,7 +56,7 @@ test('what is still running is said once as the turn ends, in every mode but off
   session(on, { logs })
   await start($)
   const said: number[] = []
-  for (const mode of ['focus', 'default', 'verbose', 'off']) {
+  for (const mode of ['quiet', 'focused', 'verbose', 'off']) {
     logs.length = 0
     await $.command.run({ command: 'hey-mode', args: mode })
     await stop($, 3)
@@ -65,11 +65,11 @@ test('what is still running is said once as the turn ends, in every mode but off
   expect(said).toEqual([1, 1, 1, 0])
 })
 
-test('the protected files a call changed are named on its step, in every mode but off', async ($, on) => {
+test('the protected files a call changed are named on its step, in the modes that show steps', async ($, on) => {
   session(on, { hooks: { PostToolUse: NOTICE } })
   await start($)
   await run($)
-  for (const mode of ['focus', 'default', 'verbose']) {
+  for (const mode of ['focused', 'verbose']) {
     await $.command.run({ command: 'hey-mode', args: mode })
     expect(await onStep($, /settings\.one, settings\.two/)).toBe(true)
   }

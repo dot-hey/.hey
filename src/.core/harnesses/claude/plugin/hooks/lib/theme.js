@@ -1,8 +1,7 @@
 // dotHey's design tokens for the mod, mirroring framework/ui/theme.sh (the
-// CLI's): the same icons and text roles. Color only says what something means,
-// as the CLI's: on an icon (COLORS), and on an error as a whole, its text too;
-// all other text keeps Claude Code's own colors, and weight and dimming carry
-// the rest.
+// CLI's): the same icons and text roles. Color only says what something means:
+// a result as a whole, green or red, and a question, yellow; all other text
+// keeps Claude Code's own colors, and weight and dimming carry the rest.
 
 export const ICONS = {
   success: '✓',
@@ -20,6 +19,9 @@ export const ICONS = {
   removed: '-',
   step: '⏺',
   item: '└',
+  command: '•',
+  finished: '✅',
+  failed: '❌',
   question: '?',
   answer: '›',
 }
@@ -49,19 +51,27 @@ export const ROLES = {
   value: { italic: true },
   note: { italic: true },
   brand: { weight: 'semibold' },
-  success: { weight: 'semibold' },
+  success: { weight: 'semibold', color: COLORS.success },
+  outcome: { color: COLORS.success },
+  question: { weight: 'semibold', color: COLORS.warning },
   error: { weight: 'semibold', color: COLORS.error },
   warning: { weight: 'semibold' },
   info: { weight: 'semibold' },
   next: { weight: 'semibold' },
 }
 
-// The frames of the spinner on the stage in progress.
-export const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+// The frames of the spinner on the work in progress.
+export const SPINNER = ['◜', '◝', '◞', '◟']
 
 // The background of the panel's open tab and of its buttons (f011), from
 // Claude Code's own palette, so every theme keeps it readable.
 export const FILL = { backgroundColor: 'userMessageBackground' }
+
+// The backgrounds of the transcript, from the same palette: an integration's
+// label, the frame of what the person typed, and Claude's answer, on another.
+export const LABEL = { ...FILL, weight: 'semibold' }
+export const FRAME = { ...FILL, borderStyle: 'round', borderColor: 'promptBorder', paddingX: 1 }
+export const ANSWER = { backgroundColor: 'bashMessageBackgroundColor', paddingX: 1 }
 
 // The panel's tabs, as a web page's: a closed one gray on dark gray, the open
 // one and the one under the pointer white on black, the open one bold.

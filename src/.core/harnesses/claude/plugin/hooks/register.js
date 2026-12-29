@@ -13,7 +13,7 @@ import { handle } from './listeners/index.js'
 import { DONE, PLAN, PROCEDURE, initial, isUnderWay, labelOf, restored } from './listeners/progress.js'
 import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
-import { READY, currentStep, indicator, nothing, reply, reportCard, stepList } from './lib/components.js'
+import { READY, answerBox, currentStep, indicator, messageBox, nothing, reply, reportCard, stepList } from './lib/components.js'
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { firstTip, MOD_TIPS, tipsOf } from './lib/tips.js'
 import { PANEL, PANEL_ELSEWHERE, PANEL_SURFACES } from './lib/theme.js'
@@ -22,8 +22,8 @@ import { groupedByLoad, holds, NO_FILES, sentFiles } from './lib/context.js'
 import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
-import { choose, DEFAULT_MODE, MODES, OFF, showsIn } from './lib/modes.js'
-import { arrived, drawn, followed, split, streamed, turnStarted } from './lib/replies.js'
+import { choose, DEFAULT_MODE, MODES, OFF, savedMode, showsIn } from './lib/modes.js'
+import { ANSWER, arrived, decided, drawn, followed, isReport, kindIfFollowed, split, streamed, turnStarted } from './lib/replies.js'
 import { argumentsOf } from './lib/shell.js'
 import { layout, partsOf, restoredIn, stateOf } from './lib/steps.js'
 import { commandRows, recordRows, sourceOf, typedIn } from './lib/suggest.js'
@@ -69,13 +69,15 @@ const SESSION_END = 'session.end'
 // How often the spinners turn, in milliseconds: enough to look alive, as each
 // turn has everything drawn again.
 const FRAME_MS = 250
-// What the current step says when nothing names it.
-const WORKING = 'Working'
-// The mode each kind of reply before a tool call shows from: both in every
-// mode, narration dimmed (f010).
-const REPLIES_FROM = { opening: 'focus', narration: 'focus' }
+// The mode each kind of reply before a tool call shows from, narration dimmed;
+// any other shows in every mode (f015).
+const REPLIES_FROM = { opening: 'focused', narration: 'verbose' }
+// What a reply is when its turn was cut short before saying it.
+const CUT = 'cut'
 // The mode the line under a task's answer shows from.
-const LINE_FROM = 'default'
+const LINE_FROM = 'focused'
+// Where a message the person typed comes from: the prompt, or a device of theirs.
+const TYPED = ['composer', 'bridge']
 // Where the mod's state is kept for the session ($.state, types/index.d.ts).
 const SNAPSHOT = { plugin: 'dothey', key: 'snapshot' }
 // The results cards' rows in the transcript, each with an id of its own.
@@ -99,7 +101,11 @@ let status = null
 const told = new Map()
 let root = ''
 // What the current step says, and whether a stage in progress says it better.
-let step = { text: '', givesWay: false }
+const NO_STEP = { text: '', givesWay: false }
+let step = NO_STEP
+// The title of the turn's last call: what the spinner says when nothing else
+// names the work.
+let lastTitle = ''
 let stages = initial()
 let isPaneOpen = false
 // An open the session wanted, unasked, while no surface that draws the panel
@@ -112,8 +118,10 @@ let frame = 0
 let spinner = null
 let columns = 0
 let replies = turnStarted()
-// The replies a listener hides, and the kind of turn each reply came in.
-const hiddenReplies = new Set()
+// The replies a listener dims as narration, what each reply turned out to be
+// (opening, narration, answer or cut), and the kind of turn it came in.
+const narrated = new Set()
+const replyRoles = new Map()
 const replyKinds = new Map()
 // The main conversation's turn: chat, task or process (lib/turns.js).
 let turn = noTurn()
@@ -225,6 +233,7 @@ function follow() {
   const before = followed(replies)
   replies = before.replies
   if (before.kind) entries.push({ breaksFrom: REPLIES_FROM[before.kind] })
+  for (const id of before.ids) replyRoles.set(id, before.kind)
   return repliesOf(before)
 }
 
@@ -252,6 +261,7 @@ async function settle($, found) {
   const hadOpening = replies.hasOpening
   const wasOver = replies.blocks.every(Boolean)
   replies = found.replies
+  for (const [id, kind] of decided(replies)) replyRoles.set(id, kind)
   if (found.isFollowed) {
     entries.push({ breaksFrom: REPLIES_FROM[hadOpening ? 'narration' : 'opening'] })
     steps = null
@@ -285,9 +295,34 @@ function stepsOf(shown) {
   return shown.flatMap(([id]) => (calls.has(id) ? steps.get(id) : alone.get(id)) || [])
 }
 
-const isStepRunning = () => {
-  steps ??= layout(entries, mode)
-  return [...steps.values()].some((own) => own.some((one) => one.isRunning))
+// Whether reply <id> shows in the mode. One that may still turn out to be of a
+// kind that doesn't waits, so nothing shows and then goes.
+function isReplyShown(id) {
+  const from = REPLIES_FROM[replyRoles.get(id) || kindIfFollowed(replies, id)]
+  return !from || showsIn(mode, from)
+}
+
+// The replies of a turn that ended before anything said what they are.
+function settleRest(kind) {
+  for (const id of [...replies.arrivals, ...replies.pending]) if (!replyRoles.has(id)) replyRoles.set(id, kind)
+}
+
+// The name of the work under way: the stage's, over an ordinary call's; the
+// last one's until another is known, and none before the first.
+function workName() {
+  if (!isTakenOver(turn)) return ''
+  const stage = labelOf(compiled.stages, stageNow())
+  const name = step.givesWay && stage ? stage : step.text || stage || lastTitle
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+// Forgets what an earlier call named, when none of <events> names a step.
+function clearStep(events) {
+  const isNamed = events.some((event) => {
+    const reaction = reactionTo(compiled, event)
+    return Boolean(reaction.step || reaction.stepOfRow)
+  })
+  if (!isNamed && !step.givesWay) step = NO_STEP
 }
 
 // Runs bash hey <args> in the project, never through a shell.
@@ -419,7 +454,7 @@ async function restore($) {
   if (!saved || typeof saved !== 'object') return null
   const savedTab = RENAMED_TABS[saved.tab] || saved.tab
   if (TAB_IDS.includes(savedTab)) tab = savedTab
-  if (MODES.includes(saved.mode) && compiled.rules.length) mode = saved.mode
+  if (compiled.rules.length) mode = savedMode(saved.mode) ?? mode
   stages = restored(saved.stages) ?? stages
   if (saved.process === true) {
     turn = processStarted(noTurn())
@@ -726,7 +761,7 @@ async function publish($, events, { isWaiting = false } = {}) {
     } else if (effect.type === 'step') step = { text: effect.text, givesWay: Boolean(effect.givesWay) }
     else if (effect.type === 'refresh') needsRefresh = true
     else if (effect.type === 'working') setWorking($, effect.isWorking)
-    else if (effect.type === 'hide') hiddenReplies.add(effect.id)
+    else if (effect.type === 'hide') narrated.add(effect.id)
     else if (effect.type === 'process') {
       if (!turn.isProcess) opener = null
       turn = processStarted(turn)
@@ -1018,7 +1053,7 @@ export function register(on) {
       stages = initial()
       startFacts()
     }
-    entries.push({ breaksFrom: 'focus' })
+    entries.push({ breaksFrom: 'quiet' })
     meter.startTurn(await $.clock.now())
     await publish($, derive(compiled, 'turn-start', {}, { ...SOURCE, turn: e.turnId }))
     return next(e)
@@ -1029,6 +1064,8 @@ export function register(on) {
   on('turn.complete', async ($, e, next) => {
     if (e.agentId) return next(e)
     const source = { ...SOURCE, turn: e.turnId }
+    settleRest(e.isAborted ? CUT : ANSWER)
+    lastTitle = ''
     const usd = await closeTurn($, e.durationMs)
     // A call the turn's end cut short is no longer running
     for (const { id, call } of calls.values()) if (call.isRunning) track(id, { isRunning: false, isInterrupted: true })
@@ -1059,6 +1096,8 @@ export function register(on) {
     let before = []
     if (hasRow) before = begin(e.tool_use_id, { tool: e.tool, input: e })
     else if (!e.agentId) before = follow()
+    if (!e.agentId) clearStep(events)
+    if (hasRow) lastTitle = calls.get(e.tool_use_id).parts.findLast((part) => part.title)?.title || lastTitle
     await publish($, [...before, ...events])
     const result = await next(e)
     const output = result.result ?? result.output
@@ -1131,15 +1170,18 @@ export function register(on) {
     return indicator($.ui.resolve(e), compiled.stages, stages, status, { isWorking, frame })
   })
 
-  // The current step in place of Claude Code's spinner; nothing while a
-  // step's own row is turning
+  // The current step in place of Claude Code's spinner, from the turn's start:
+  // one line whose name comes once it's known, never another before it (f015)
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
-    if (mode === OFF || !isTakenOver(turn)) return next(e)
-    const el = $.ui.resolve(e)
-    if (isStepRunning()) return nothing(el)
-    const stage = labelOf(compiled.stages, stageNow())
-    const label = step.givesWay && stage ? stage : step.text || stage || WORKING
-    return currentStep(el, label.charAt(0).toUpperCase() + label.slice(1), frame)
+    if (mode === OFF) return next(e)
+    return currentStep($.ui.resolve(e), workName(), frame)
+  })
+
+  // What the person typed, framed; any other message as Claude Code draws it
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    const drawnByClaudeCode = await next(e)
+    if (mode === OFF || e.props.isExpanded || !TYPED.includes(e.props.origin?.kind)) return drawnByClaudeCode
+    return messageBox($.ui.resolve(e), drawnByClaudeCode)
   })
 
   // A tool call's row: the steps it starts, or nothing. Claude Code's own full
@@ -1148,25 +1190,24 @@ export function register(on) {
     if (mode === OFF || e.props.isExpanded) return next(e)
     const shown = [[e.requestId, e.props]]
     await beginDrawn($, shown)
-    return stepList($.ui.resolve(e), stepsOf(shown), { frame, root })
+    return stepList($.ui.resolve(e), stepsOf(shown), { root })
   })
 
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     if (mode === OFF || e.props.isExpanded) return next(e)
     const shown = e.props.calls.map((call, index) => [call.tool_use_id || e.requestId + '-' + index, call])
     await beginDrawn($, shown)
-    return stepList($.ui.resolve(e), stepsOf(shown), { frame, root })
+    return stepList($.ui.resolve(e), stepsOf(shown), { root })
   })
 
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => (mode === OFF || e.props.isExpanded ? next(e) : nothing($.ui.resolve(e))))
   on('ui.render', { component: 'ToolProgress' }, async ($, e, next) => (mode === OFF ? next(e) : nothing($.ui.resolve(e))))
 
-  // A reply: as Claude Code draws it in a chat. In a task or a process, a
-  // skill's banner lines left out, the rest as
-  // written, narration dimmed once the stream says it's narration. Nothing is
-  // held back while that's unknown, so no reply waits as an empty row (f010).
-  // A reply that carries a results card (where no row could be placed) has it
-  // under it
+  // A reply: as Claude Code draws it, on a background when it's an answer and no
+  // report. In a task or a process, a skill's banner lines are left out and
+  // narration is dimmed. One the mode hides takes no row, nor one it may yet
+  // hide (f015). A reply that carries a results card (where no row could be
+  // placed) has it under it
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     replies = drawn(replies, e.requestId, isWorking)
     if (!replyKinds.has(e.requestId)) replyKinds.set(e.requestId, replyKind())
@@ -1174,11 +1215,12 @@ export function register(on) {
     const card = repliesCards.get(e.requestId)
     const el = $.ui.resolve(e)
     const withCard = (body) => (card ? el.Box({ flexDirection: 'column', children: [body, reportCard(el, card, e.viewport?.columns)] }) : body)
-    if (replyKinds.get(e.requestId) === CHAT) return withCard(await next(e))
-    const { events, rest } = split(compiled, e.props.text, SOURCE)
-    const isNarration = hiddenReplies.has(e.requestId)
-    if (!events.length && !isNarration) return withCard(await next(e))
-    return withCard(reply(el, [], rest, { isDim: isNarration, frame, root }))
+    if (!isReplyShown(e.requestId)) return withCard(nothing(el))
+    const isAnswer = replyRoles.get(e.requestId) === ANSWER
+    const { events, rest } = replyKinds.get(e.requestId) === CHAT ? { events: [], rest: e.props.text } : split(compiled, e.props.text, SOURCE)
+    const isNarration = narrated.has(e.requestId)
+    const body = events.length || isNarration ? reply(el, rest, { isNarration }) : await next(e)
+    return withCard(isAnswer && rest && !isReport(rest) ? answerBox(el, body) : body)
   })
 
   // The results card, in a row of its own in the transcript

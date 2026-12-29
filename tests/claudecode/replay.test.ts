@@ -16,20 +16,20 @@ async function replayed($, on, mode, places: unknown[] = []) {
 
 // Golden
 
-for (const mode of ['focus', 'default', 'verbose']) {
+for (const mode of ['quiet', 'focused', 'verbose']) {
   test('nothing in a real session goes, changes its title or stays blank, in ' + mode, { timeoutMs: 60000 }, async ($, on) => {
     expect(faults(await replayed($, on, mode))).toEqual([])
   })
 }
 
 test('every step of a real session is there at its end', { timeoutMs: 60000 }, async ($, on) => {
-  const titles = titlesLeft(await replayed($, on, 'focus'))
+  const titles = titlesLeft(await replayed($, on, 'focused'))
   for (const title of ["Preparing the project's context", 'Grounding in project facts', 'Building feature', 'Documenting feature', 'Specifying', 'Recording feature', 'Checking decisions', 'Planning', 'Writing tests', 'Testing', 'Coding']) expect(titles).toContain(title)
 })
 
 test("the real session's finish closes it with one card (f010)", { timeoutMs: 60000 }, async ($, on) => {
   const places: unknown[] = []
-  await replayed($, on, 'focus', places)
+  await replayed($, on, 'focused', places)
   expect(places).toHaveLength(1)
 })
 

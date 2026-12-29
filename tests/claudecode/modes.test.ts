@@ -47,12 +47,12 @@ test("in a task, the current step stands in for Claude Code's spinner, except in
     expect(await shows($, NATIVE, 'Spinner', SPINNER)).toBe(mode === 'off')
     expect(await shows($, 'Exploring', 'Spinner', SPINNER)).toBe(mode !== 'off')
   }
-  await setMode($, 'default')
+  await setMode($, 'focused')
   await emit($, 'hey.work.stage.started stage=coding')
   expect(await shows($, 'Coding', 'Spinner', SPINNER)).toBe(true)
 })
 
-test("in a task, a skill's banner lines show only in off, and the rest of the reply stays (f010)", async ($, on) => {
+test("in a task, a skill's banner lines show only in off, and the rest of the reply stays where replies like it show (f010)", async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
@@ -64,13 +64,13 @@ test("in a task, a skill's banner lines show only in off, and the rest of the re
     const drawn = await $.ui.mount(site('AssistantMessage', begin, 'begin'))
     const markdown = await drawn.find({ type: 'Markdown' })
     await drawn.unmount()
-    expect(markdown?.props.text ?? null).toBe(mode === 'off' ? null : 'On it.')
+    expect(markdown?.props.text ?? null).toBe(['off', 'quiet'].includes(mode) ? null : 'On it.')
     expect(await shows($, NATIVE, 'AssistantMessage', begin, 'begin')).toBe(mode === 'off')
     expect(await shows($, /./, 'AssistantMessage', done, 'done')).toBe(mode === 'off')
   }
 })
 
-test('narration shows dimmed in every mode but off (f010)', async ($, on) => {
+test('narration shows dimmed, in verbose only (f015)', async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
@@ -79,13 +79,13 @@ test('narration shows dimmed in every mode but off (f010)', async ($, on) => {
     await $.tool.call({ tool: 'Read', file_path: '/work/a' })
   }
   const dimmed: boolean[] = []
-  for (const mode of ['focus', 'default', 'verbose']) {
+  for (const mode of ['quiet', 'focused', 'verbose']) {
     await setMode($, mode)
     const message = await $.ui.mount(site('AssistantMessage', { text: 'Looking.', isFirstOfReply: true }, 'narration'))
     dimmed.push((await message.find({ type: 'Markdown' }))?.props?.dimColor === true)
     await message.unmount()
   }
-  expect(dimmed).toEqual([true, true, true])
+  expect(dimmed).toEqual([false, false, true])
 })
 
 test('toasts and the line above the prompt turn on each on its own', async ($, on) => {
@@ -131,7 +131,7 @@ test("declarations that couldn't be read at the start are read with a later mess
   session(on, { fail: () => isDown })
   await start($)
   await $.prompt.submit({ text: 'hi', wait: false })
-  expect(await setMode($, 'focus')).toContain('stays off')
+  expect(await setMode($, 'focused')).toContain('stays off')
   isDown = false
   await $.prompt.submit({ text: 'hi', wait: false })
   expect(await setMode($, '')).toContain('The mode is verbose.')

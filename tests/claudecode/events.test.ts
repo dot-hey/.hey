@@ -148,9 +148,9 @@ test('listeners match by name, prefix or * and the more specific wins', () => {
   expect(catches('hey.commands.*.*.ran', 'hey.commands.link.ran')).toBe(false)
   expect(catches('hey.commands.*.*.ran', 'hey.commands.decisions.create.ran')).toBe(true)
   const emit = emitted('hey.work.note.added text=hi')
-  expect(emit.map((event) => reactionTo(compiled, event).row)).toEqual([{ item: 'hi', itemFrom: 'focus' }, null])
-  expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link' })[0]).row).toMatchObject({ title: 'bash hey link' })
-  expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link:list' })[0]).row).toMatchObject({ title: 'bash hey link:list' })
+  expect(emit.map((event) => reactionTo(compiled, event).row)).toEqual([{ item: 'hi' }, null])
+  expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link' })[0]).row).toMatchObject({ title: 'Linking dotHey', detail: 'bash hey link' })
+  expect(reactionTo(compiled, tool('Bash', { command: 'bash hey link:list' })[0]).row).toMatchObject({ title: 'Linking dotHey', detail: 'bash hey link:list' })
 })
 
 test('a plugin adds events, rules and listeners after core, never replacing them', () => {

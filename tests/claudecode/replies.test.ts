@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { arrived, drawn, followed, isUndecided, streamed, turnStarted } from '../hooks/lib/replies.js'
+import { arrived, drawn, followed, kindIfFollowed, streamed, turnStarted } from '../hooks/lib/replies.js'
 
 // Golden
 
@@ -11,12 +11,12 @@ test("a turn's first reply before a tool call is its opening, the next ones narr
   expect(second).toMatchObject({ kind: 'narration', ids: ['m2', 'm3'] })
 })
 
-test('only a reply after the opening is undecided, until a tool call follows it', () => {
+test('a reply is undecided until a tool call follows it: as the opening, or as narration after it', () => {
   const opening = drawn(turnStarted(), 'm1', true)
-  expect(isUndecided(opening, 'm1')).toBe(false)
+  expect(kindIfFollowed(opening, 'm1')).toBe('opening')
   const later = drawn(followed(opening).replies, 'm2', true)
-  expect(isUndecided(later, 'm2')).toBe(true)
-  expect(isUndecided(followed(later).replies, 'm2')).toBe(false)
+  expect(kindIfFollowed(later, 'm2')).toBe('narration')
+  expect(kindIfFollowed(followed(later).replies, 'm2')).toBe('')
 })
 
 // Edge
@@ -56,9 +56,9 @@ test('the piece after a reply settles it, whichever of the two comes first', () 
 
 test('the answer is settled by its end, before the turn is over', () => {
   const before = play(text(0), 'm1', tool, stop('tool_use'), text(0), 'm2')
-  expect(isUndecided(before.replies, 'm2')).toBe(true)
-  expect(isUndecided(streamed(before.replies, stop('end_turn')).replies, 'm2')).toBe(false)
-  expect(isUndecided(play(text(0), tool, stop('tool_use'), text(0), stop('end_turn'), 'm1', 'm2').replies, 'm2')).toBe(false)
+  expect(kindIfFollowed(before.replies, 'm2')).toBe('narration')
+  expect(kindIfFollowed(streamed(before.replies, stop('end_turn')).replies, 'm2')).toBe('')
+  expect(kindIfFollowed(play(text(0), tool, stop('tool_use'), text(0), stop('end_turn'), 'm1', 'm2').replies, 'm2')).toBe('')
 })
 
 test('many pieces of one text are one reply; a blank text is none', () => {
@@ -66,12 +66,12 @@ test('many pieces of one text are one reply; a blank text is none', () => {
 })
 
 test('a request that stops for a tool settles nothing as the answer', () => {
-  expect(isUndecided(play(text(0), 'm1', tool, stop('tool_use'), text(0), 'm2', stop('tool_use')).replies, 'm2')).toBe(true)
+  expect(kindIfFollowed(play(text(0), 'm1', tool, stop('tool_use'), text(0), 'm2', stop('tool_use')).replies, 'm2')).toBe('narration')
 })
 
 test('while the stream speaks, a tool call or a drawing settles nothing again', () => {
   const { replies } = play(text(0), 'm1', tool)
   expect(followed(replies).kind).toBe('')
   expect(followed(drawn(replies, 'old', true)).kind).toBe('')
-  expect(isUndecided(drawn(replies, 'old', true), 'old')).toBe(false)
+  expect(kindIfFollowed(drawn(replies, 'old', true), 'old')).toBe('')
 })

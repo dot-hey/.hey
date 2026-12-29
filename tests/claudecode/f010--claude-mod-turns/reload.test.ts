@@ -4,7 +4,7 @@ import { emit, session, start } from '../session.ts'
 import { ANY_STAGE, BAND, holds } from './turns.ts'
 
 // What the session kept from the mod before it reloaded.
-const SAVED = { mode: 'focus', stages: { current: 'coding', reached: ['specifying', 'coding'] }, process: true, isPaneOpen: false }
+const SAVED = { mode: 'focused', stages: { current: 'coding', reached: ['specifying', 'coding'] }, process: true, isPaneOpen: false }
 
 // Golden
 
@@ -12,8 +12,8 @@ test('the mode chosen is saved for the session', async ($, on) => {
   const written: any[] = []
   session(on, { written })
   await start($)
-  await $.command.run({ command: 'hey-mode', args: 'focus' })
-  expect(written.at(-1)).toMatchObject({ mode: 'focus' })
+  await $.command.run({ command: 'hey-mode', args: 'focused' })
+  expect(written.at(-1)).toMatchObject({ mode: 'focused' })
 })
 
 test('a stage reached is saved for the session', async ($, on) => {
@@ -36,7 +36,7 @@ test('the panel closed is saved for the session', async ($, on) => {
 test('after a reload the mode is the one saved', async ($, on) => {
   session(on, { saved: SAVED })
   await start($)
-  expect((await $.command.run({ command: 'hey-mode', args: '' })).text).toMatch(/^The mode is focus\./)
+  expect((await $.command.run({ command: 'hey-mode', args: '' })).text).toMatch(/^The mode is focused\./)
 })
 
 test('after a reload the process and its stage are the ones saved', async ($, on) => {
