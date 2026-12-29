@@ -76,12 +76,12 @@ main() {
   [ ${#SETUP_FLAGS[@]} -gt 0 ] || can_prompt || quietly "Linking AGENTS.md" env HEY_INTERNAL_CALL=1 bash "$base/$ENTRY_FILE" link -y
   rm -rf -- "$temp"
 
-  # Setup says how it went: what it asked, its steps, and the send-off.
-  if [ ${#SETUP_FLAGS[@]} -gt 0 ]; then
+  # Setup's own output is all that's left on screen: what it asks, its steps,
+  # and the send-off.
+  if can_prompt; then
+    bash "$base/$ENTRY_FILE" setup ${SETUP_FLAGS[@]+"${SETUP_FLAGS[@]}"} < /dev/tty
+  elif [ ${#SETUP_FLAGS[@]} -gt 0 ]; then
     HEY_INTERNAL_CALL=1 bash "$base/$ENTRY_FILE" setup "${SETUP_FLAGS[@]}"
-  elif can_prompt; then
-    printf '\n'
-    bash "$base/$ENTRY_FILE" setup < /dev/tty
   else
     printf '%s%s✓%s %s is installed in %s/.\n' "$BOLD" "$GREEN" "$RESET" "$name" "$DOTHEY_DIR"
     next_steps
@@ -225,8 +225,9 @@ download_and_unpack() {
   tar -xzf "$temp/dothey.tar.gz" -C "$temp/tree"
 }
 
-# Prints label $1, with a spinner after it on a terminal while "$@" runs in
-# the background; its output is kept in $log and shown only if it fails.
+# Label $1 while "$@" runs in the background: on a terminal with a spinner
+# after it, both gone once it's done; anywhere else as a line that stays. Its
+# output is kept in $log and shown only if it fails.
 spin() {
   local label="$1" pid tick=0
   shift
@@ -239,8 +240,9 @@ spin() {
       sleep "$SPINNER_INTERVAL"
     done
     printf '\r\033[K'
+  else
+    printf '%s\n' "$label"
   fi
-  printf '%s\n' "$label"
   if ! wait "$pid"; then
     printf "%s%s✗%s The download didn't work:\n" "$BOLD" "$RED" "$RESET" >&2
     sed 's/^/   /' "$log" >&2

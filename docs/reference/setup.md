@@ -16,9 +16,9 @@ dotHey where the chosen ones read it: AGENTS.md (or an import into their own
 instructions file), and dotHey's skills and agents. In parallel, the
 project's own skills and agents stay where they are; centralized, they move
 into .hey/Skills/ and .hey/Agents/ and are linked back.
-It shows the plan and asks before changing anything; with no one at a
-terminal to ask, it only shows the plan. Run it again to change the choice:
-harnesses no longer chosen are unlinked.
+At a terminal, it applies your answers right away; --preview shows the plan
+first. With no one at a terminal and no --yes, it only shows the plan. Run it
+again to change the choice: harnesses no longer chosen are unlinked.
 
 Usage:
   bash hey setup [--harness <a,b>] [--type parallel|centralize] [--dir <path>]

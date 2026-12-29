@@ -141,6 +141,9 @@ printf -v UI_SPINNER_INTERVAL '0.%03d' "$UI_SPINNER_REDRAW_MS"
 UI_SPINNER_GRACE_FRAMES=4
 # Whether the label stays once the command is done, or goes with the spinner.
 UI_SPINNER_KEEP=true
+# Where the spinner turns: after the label, or before it, where a check takes
+# its place once the command succeeds.
+UI_SPINNER_PLACE=after
 
 # Words.
 UI_LABEL_YES="Yes"

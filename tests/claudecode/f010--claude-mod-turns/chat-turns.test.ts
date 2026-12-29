@@ -21,13 +21,13 @@ test('a chat turn gets no line under its answer', async ($, on) => {
 
 // Edge
 
-test('the text before the first tool call stays as written once a call follows it', async ($, on) => {
+test('the text before the first tool call stops being drawn as an answer once a call follows it', async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
   await holds($, 'AssistantMessage', reply('On it.'), NATIVE, 'm1')
   await $.tool.call({ tool: 'Read', file_path: '/work/a', tool_use_id: 'r' })
-  expect(await holds($, 'AssistantMessage', reply('On it.'), NATIVE, 'm1')).toBe(true)
+  expect(await holds($, 'AssistantMessage', reply('On it.'), NATIVE, 'm1')).toBe(false)
 })
 
 test("a subagent's tool calls name no step of the main turn (f015)", async ($, on) => {

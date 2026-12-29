@@ -78,6 +78,21 @@ for (const [mode, shown] of Object.entries({ verbose: [true, true, true], focuse
   })
 }
 
+test('only the answer is not dimmed', async ($, on) => {
+  await played($, on, 'verbose', [TO_TOOL, TO_TOOL, TO_END])
+  const isDimmed = async (id: string) => elementsOf(await drawn($, 'AssistantMessage', reply(id), id), 'Markdown').some((text) => text.props.dimColor)
+  expect([await isDimmed('m1'), await isDimmed('m2'), await isDimmed('m3')]).toEqual([true, true, false])
+})
+
+for (const mode of MODES) {
+  test("Claude Code's summary of what Claude wrote between calls is narration in " + mode, async ($, on) => {
+    await played($, on, mode, [TO_TOOL, TO_END])
+    const tree = await drawn($, 'AssistantMessage', { ...reply('In short'), isSummary: true }, 'summary')
+    expect(elementsOf(tree, 'Markdown').map((text) => text.props.dimColor)).toEqual(mode === 'verbose' ? [true] : [])
+    expect(textsOf(tree)).not.toContain(NATIVE)
+  })
+}
+
 // Edge
 
 for (const mode of MODES) {

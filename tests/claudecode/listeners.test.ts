@@ -75,9 +75,9 @@ test('a session started refreshes; a turn starts and stops the work, clearing th
   expect(finished).toContainEqual({ type: 'step', text: '' })
 })
 
-test('narration is hidden by its listener; the opening reply is not', () => {
+test('the opening and narration are dimmed by their listeners', () => {
   expect(run(initial(), derive(compiled, 'narration', { id: 'm2' })).effects).toEqual([{ type: 'hide', id: 'm2' }])
-  expect(run(initial(), derive(compiled, 'opening', { id: 'm1' })).effects).toEqual([])
+  expect(run(initial(), derive(compiled, 'opening', { id: 'm1' })).effects).toEqual([{ type: 'hide', id: 'm1' }])
 })
 
 test('a summary names the stage, with no count where none is planned', () => {

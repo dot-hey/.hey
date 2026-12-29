@@ -1,13 +1,12 @@
 # shellcheck shell=bash
 
-hey::use core.modules.setup.service core.modules.setup.alias framework.console.output framework.helpers.json framework.helpers.text framework.ui.list
+hey::use core.modules.setup.service core.modules.setup.alias framework.console.output framework.helpers.json framework.helpers.text framework.ui.list framework.ui.rule
 
 SETUP_STEP=0
 SETUP_STEPS=0
 SETUP_VERB_WIDTH=11
 SETUP_ENDING="🚀 Build something amazing!"
-SETUP_ALIAS_TIP="Run bash hey alias:add to type hey instead of bash hey."
-SETUP_ALIAS_LINE_TIP="To type hey instead of bash hey, add this line to your shell's rc file:"
+SETUP_TIP_LABEL="Tip:"
 
 # A warning for each harness whose data couldn't be read.
 core.modules.setup.console::warn_invalid() {
@@ -170,28 +169,32 @@ core.modules.setup.console::skipped() {
   done
 }
 
-# Done, all of it in green as the one message about the whole run, then the
-# next step (by what's left in <pending>), for a person a tip to type hey
-# without bash (bash hey alias:add, or the line itself for a shell it doesn't
-# know, with dotHey's entry in <location>), and the send-off.
-core.modules.setup.console::finish() {
-  local pending="$1" location="$2"
+# A part of the setup's output: a blank line and a rule above it.
+core.modules.setup.console::section() {
   framework.console.output::newline
-  framework.console.output::line "$(framework.console.output::paint "$UI_STYLE_SUCCESS" "$UI_ICON_SUCCESS dotHey is set up for the selected harnesses.")"
+  framework.ui.rule::show
+}
+
+# Done, then the next step (by what's left in <pending>), for a person a tip to
+# type hey without bash (bash hey alias:add, or the line itself for a shell it
+# doesn't know, with dotHey's entry in <location>), and the send-off.
+core.modules.setup.console::finish() {
+  local pending="$1" location="$2" tip hey
+  core.modules.setup.console::section
+  framework.console.output::success "$(framework.console.output::bold "dotHey is set up")"
   if [ -n "$pending" ] && framework.console.output::is_agent; then
     framework.console.output::next "Finish what's left (setup.pending in bash hey adopt --scan --json) with the hey-core-context skill."
-  elif [ -n "$pending" ]; then
-    framework.console.output::next "Now just say 'hey' to your agent and it'll finish the rest."
   else
-    framework.console.output::next "Just say 'hey' to your agent to start building."
+    framework.console.output::next "Next, say 'hey' to your agent and it'll take care of the rest."
   fi
   if ! framework.console.output::is_unattended; then
-    framework.console.output::newline
+    tip=$(framework.console.output::bold "$SETUP_TIP_LABEL")
+    hey=$(framework.console.output::bold hey)
     if [ -n "$(core.modules.setup.alias::shell)" ]; then
-      framework.console.output::tip "$SETUP_ALIAS_TIP"
+      framework.console.output::next "$tip Run bash hey alias:add to make it easy to run $hey commands."
     else
-      framework.console.output::tip "$SETUP_ALIAS_LINE_TIP"
-      framework.console.output::line "$UI_INDENT$(framework.console.output::code "$(core.modules.setup.alias::line "" "$location/${HEY_BIN#"$DOTHEY_ROOT"/}")")"
+      framework.console.output::next "$tip Add this line to your shell's rc file to make it easy to run $hey commands:"
+      framework.console.output::detail "$UI_INDENT$(framework.console.output::code "$(core.modules.setup.alias::line "" "$location/${HEY_BIN#"$DOTHEY_ROOT"/}")")"
     fi
   fi
   framework.console.output::newline

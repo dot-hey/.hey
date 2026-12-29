@@ -71,7 +71,7 @@ test('a stage in progress says its code changes, so they show only in verbose', 
   }
 })
 
-test('the opening reply and the last one show as written; the narration between shows dimmed (f010)', async ($, on) => {
+test('only the last reply shows as written; the ones before a call show dimmed (f015)', async ($, on) => {
   session(on)
   await start($)
   await $.turn.start({ turnId: 't' })
@@ -82,7 +82,7 @@ test('the opening reply and the last one show as written; the narration between 
     if (id !== 'm3') await $.tool.call({ tool: 'Read', file_path: '/work/a' })
   }
   await $.turn.complete({ turnId: 't', answer: texts.m3, durationMs: 1, isAborted: false, usage: null })
-  expect(await shows($, 'm1', texts.m1)).toBe(true)
+  expect(await isDim($, 'm1', texts.m1)).toBe(true)
   expect(await isDim($, 'm2', texts.m2)).toBe(true)
   expect(await shows($, 'm3', texts.m3)).toBe(true)
 })
@@ -287,7 +287,7 @@ test("narration is dimmed as its call begins to be written, and no reply is ever
     })
   }
   expect(blanks).toEqual([])
-  expect(await shows($, 'm1', 'Reply m1')).toBe(true)
+  expect(await isDim($, 'm1', 'Reply m1')).toBe(true)
   expect(await isDim($, 'm2', 'Reply m2')).toBe(true)
   expect(await shows($, 'm3', 'Reply m3')).toBe(true)
 })

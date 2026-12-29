@@ -22,7 +22,8 @@ framework.ui.steps::show() {
   framework.ui.screen::draw "$(framework.ui.steps::frame "$current" "$(framework.ui.steps::marker 0)" "$label" "$@")"
 }
 
-# <function> called with each <item> in turn, under <label>: the current one
+# <function> called with each <item> in turn, under <label> (none when it's
+# empty, for a caller with its own title): the current one
 # marked as UI_STEPS_CURRENT says, a loader turning while it works. What the
 # function prints shows once the steps are done. A step that fails is marked
 # failed, ends the run, and its status is returned.
@@ -70,22 +71,23 @@ framework.ui.steps::marker() {
 
 # The frame of the steps at <current>, <marker> before the one under way.
 framework.ui.steps::frame() {
-  local current="$1" marker="$2" label="$3" first last index
+  local current="$1" marker="$2" label="$3" first last index lead=""
   shift 3
   last=$((current + 1))
   [ "$last" -ge "$UI_STEPS_VISIBLE" ] || last=$UI_STEPS_VISIBLE
   [ "$last" -le $# ] || last=$#
   first=$((last - UI_STEPS_VISIBLE + 1))
   [ "$first" -ge 1 ] || first=1
-  framework.console.output::bold "$label:"
+  [ -z "$label" ] || lead="$(framework.console.output::bold "$label:")"$'\n'
   for ((index = first; index <= last; index++)); do
     if [ "$index" -lt "$current" ]; then
-      printf '\n  %s' "$(framework.console.output::paint "$UI_STYLE_STEP_DONE" "$UI_ICON_SUCCESS ${!index}")"
+      printf '%s  %s' "$lead" "$(framework.console.output::paint "$UI_STYLE_STEP_DONE" "$UI_ICON_SUCCESS ${!index}")"
     elif [ "$index" -eq "$current" ]; then
-      printf '\n  %s %s' "$marker" "$(framework.console.output::paint "$UI_STYLE_STEP_CURRENT" "${!index}")"
+      printf '%s  %s %s' "$lead" "$marker" "$(framework.console.output::paint "$UI_STYLE_STEP_CURRENT" "${!index}")"
     else
-      printf '\n  %s' "$(framework.console.output::paint "$UI_STYLE_STEP_PENDING" "$UI_GLYPH_BULLET ${!index}")"
+      printf '%s  %s' "$lead" "$(framework.console.output::paint "$UI_STYLE_STEP_PENDING" "$UI_GLYPH_BULLET ${!index}")"
     fi
+    lead=$'\n'
   done
 }
 
@@ -95,7 +97,7 @@ framework.ui.steps::plain() {
   local current="$1" label="$2" index
   shift 2
   if [ "$current" -le 1 ] || [ "$UI_STEPS_SHOWN" -lt 0 ]; then
-    framework.console.output::emit 2 "$label:"
+    [ -z "$label" ] || framework.console.output::emit 2 "$label:"
     UI_STEPS_SHOWN=0
   fi
   for ((index = UI_STEPS_SHOWN + 1; index < current && index <= $#; index++)); do

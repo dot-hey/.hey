@@ -5,7 +5,7 @@ DOCS="getting-started/setup"
 WRITES_CORE=true
 
 hey::use framework.console.args framework.console.output framework.console.prompt framework.helpers.fs framework.helpers.json \
-  framework.ui.checkbox framework.ui.select framework.ui.confirm framework.ui.spinner framework.ui.steps framework.ui.message \
+  framework.ui.checkbox framework.ui.select framework.ui.spinner framework.ui.steps \
   core.modules.setup.service core.modules.setup.console
 
 SETUP_LABEL_MOVE="Move your skills and agents into dotHey"
@@ -16,8 +16,6 @@ SETUP_CHOSEN=""
 SETUP_TYPE=""
 SETUP_DIR=""
 SETUP_RESUME="Resume any time: bash hey setup"
-SETUP_CANCEL_INFO="Press Esc to stop at any time; nothing changes until you agree."
-SETUP_RERUN_INFO="Change your choices later by running bash hey setup again."
 
 usage() {
   cat <<EOF
@@ -26,9 +24,9 @@ dotHey where the chosen ones read it: AGENTS.md (or an import into their own
 instructions file), and dotHey's skills and agents. In parallel, the
 project's own skills and agents stay where they are; centralized, they move
 into $DOTHEY_NAME/Skills/ and $DOTHEY_NAME/Agents/ and are linked back.
-It shows the plan and asks before changing anything; with no one at a
-terminal to ask, it only shows the plan. Run it again to change the choice:
-harnesses no longer chosen are unlinked.
+At a terminal, it applies your answers right away; --preview shows the plan
+first. With no one at a terminal and no --yes, it only shows the plan. Run it
+again to change the choice: harnesses no longer chosen are unlinked.
 
 Usage:
   bash hey setup [--harness <a,b>] [--type parallel|centralize] [--dir <path>]
@@ -97,7 +95,7 @@ ask_type() {
 
 ask_dir() {
   local choice
-  choice=$(framework.ui.select::ask "$(core.modules.setup.console::question "You seem to keep your agent files in $SETUP_AGENTS_HOME/. Should dotHey live there too?")" \
+  choice=$(framework.ui.select::ask "$(core.modules.setup.console::question "You seem to keep your agentic files in $SETUP_AGENTS_HOME/. Should dotHey live there too?")" \
     "Yes, move it to $SETUP_AGENTS_HOME/.hey/" "No, keep it in $DOTHEY_NAME/") || return 1
   case "$choice" in
     Yes*) printf '%s\n' "$SETUP_AGENTS_HOME/.hey" ;;
@@ -167,7 +165,7 @@ apply_step() {
 }
 
 handle() {
-  local harnesses="" preview=false confirmed=false asking=false ask_type=false ask_dir=false id detected rows plan="" steps=()
+  local harnesses="" preview=false confirmed=false asking=false ask_type=false ask_dir=false id detected rows plan steps=()
   while [ $# -gt 0 ]; do
     case "$1" in
       --harness)
@@ -206,14 +204,16 @@ handle() {
       "Name them: bash hey setup --harness <a,b> (from: ${SETUP_IDS// /, })"
     asking=true
     framework.ui.screen::on_cancel "$SETUP_RESUME"
-    framework.ui.message::info "$SETUP_CANCEL_INFO" "$SETUP_RERUN_INFO"
-    framework.console.output::newline
   fi
+  # A person at a terminal has agreed by answering, or by the flags given.
+  $confirmed || ! framework.console.prompt::can_ask || confirmed=true
+  ! $preview || confirmed=false
   # Setup may move dotHey (--dir), so a fallback for its files can't be in it.
   FS_TEMP_FALLBACK="$BASE/$HEY_PROJECT_TEMP_DIR"
   framework.helpers.fs::make_temp_dir SETUP_WORK || framework.console.output::fail "Couldn't create a temporary directory; please check free space and \$TMPDIR."
-  if $asking; then
-    framework.ui.spinner::run "Getting dotHey ready for your project…" core.modules.setup.service::assess "$SETUP_WORK"
+  if $confirmed; then
+    framework.ui.rule::show
+    UI_SPINNER_PLACE=before framework.ui.spinner::run "$(framework.console.output::bold "Getting dotHey ready for your project…")" core.modules.setup.service::assess "$SETUP_WORK"
   else
     core.modules.setup.service::assess "$SETUP_WORK"
   fi || framework.console.output::fail "Couldn't look through the project's harnesses."
@@ -222,6 +222,7 @@ handle() {
   $asking && detected="$detected $(core.modules.setup.service::list "$SETUP_HARNESSES_SETTING" | tr '\n' ' ')"
   rows=$(cat -- "$SETUP_WORK/rows")
   if $asking; then
+    framework.console.output::newline
     SETUP_STEPS=1
     [ -n "$SETUP_TYPE" ] || ! core.modules.setup.service::holds_items "$rows" || { ask_type=true; SETUP_STEPS=$((SETUP_STEPS + 1)); }
     [ -n "$SETUP_DIR" ] || ! core.modules.setup.service::agents_home_in_use || { ask_dir=true; SETUP_STEPS=$((SETUP_STEPS + 1)); }
@@ -243,25 +244,14 @@ handle() {
   # shellcheck disable=SC2086
   [ "$SETUP_TYPE" != centralize ] || core.modules.setup.service::plan_moves $SETUP_CHOSEN
   core.modules.setup.service::plan_map "$SETUP_CHOSEN" "$SETUP_IDS"
-  if ! $confirmed || $preview; then
+  if ! $confirmed; then
     framework.console.output::newline
     plan=$(UI_SPINNER_KEEP=false framework.ui.spinner::run "Preparing the plan…" link_plan) || framework.console.output::fail "Couldn't plan the links."
-    if ! core.modules.setup.console::plan "$plan" "$SETUP_DIR" "$SETUP_TYPE"; then
-      # Nothing to change on disk; the choice is still saved, once agreed to.
-      ! $preview && framework.console.prompt::can_ask || return 0
-      save_choices || framework.console.output::fail "Couldn't save the setup."
-      core.modules.setup.console::finish "$(cat -- "$SETUP_WORK/pending" 2>/dev/null)" "${SETUP_DIR:-$DOTHEY_NAME}"
-      return 0
-    fi
-  fi
-  if $preview || { ! $confirmed && ! framework.console.prompt::can_ask; }; then
+    core.modules.setup.console::plan "$plan" "$SETUP_DIR" "$SETUP_TYPE" || return 0
     framework.console.output::newline
     $preview || framework.console.output::line "No one at a terminal to confirm, so this is only a preview."
     framework.console.output::line "Preview only — nothing changed."
     return 0
-  fi
-  if ! $confirmed; then
-    framework.ui.confirm::ask "Apply this setup?" y || { framework.console.output::aborted "$SETUP_RESUME"; return 1; }
   fi
   [ "$SETUP_TYPE" != centralize ] || steps+=("$SETUP_LABEL_MOVE")
   steps+=("$SETUP_LABEL_LINK" "$SETUP_LABEL_SAVE")
@@ -274,9 +264,11 @@ handle() {
   # Recorded first, so a setup stopped halfway shows what it was doing.
   core.modules.setup.service::save "$SETUP_CHOSEN" "$SETUP_TYPE" "$SETUP_APPLY_ITEM" \
     || framework.console.output::fail "Couldn't save the setup to $(hey::relative "$SETTINGS_FILE"); please check that it's writable."
+  core.modules.setup.console::section
+  framework.console.output::title "Setting up…"
   framework.console.output::newline
-  UI_STEPS_CURRENT=loader framework.ui.steps::run "Setting up" apply_step "${steps[@]}" \
+  UI_STEPS_CURRENT=loader framework.ui.steps::run "" apply_step "${steps[@]}" \
     || framework.console.output::fail "The setup didn't finish; run it again with: bash hey setup"
-  [ -n "$plan" ] || core.modules.setup.console::skipped
+  core.modules.setup.console::skipped
   core.modules.setup.console::finish "$(cat -- "$SETUP_WORK/pending" 2>/dev/null)" "${SETUP_DIR:-$DOTHEY_NAME}"
 }

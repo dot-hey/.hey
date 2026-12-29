@@ -272,6 +272,7 @@ export default {
     "hey.session.started": { "refresh": true },
     "hey.turns.turn.started": { "working": true },
     "hey.turns.turn.finished": { "working": false, "step": "" },
+    "hey.replies.opening.sent": { "hide": true },
     "hey.replies.narration.sent": { "hide": true },
     "hey.work.started": { "process": true, "plan": { "owner": "plan", "title": "{title}", "stages": "{stages}" }, "row": { "title": "{title}", "item": "{stageLabels}" } },
     "hey.work.facts.gathered": { "stage": { "outside": { "to": "exploring", "isFirst": true } } },

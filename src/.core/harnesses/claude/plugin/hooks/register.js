@@ -67,8 +67,8 @@ const PROCESS_STREAM = 'process.spawn'
 const STORE_MS = 1000
 const STORE_AFTER = ['turn.complete', 'session.end']
 const SESSION_END = 'session.end'
-// The mode each kind of reply before a tool call shows from, narration dimmed;
-// any other shows in every mode (f015).
+// The mode each kind of reply before a tool call shows from, dimmed; any other
+// shows in every mode (f015).
 const REPLIES_FROM = { opening: 'focused', narration: 'verbose' }
 // What a reply is when its turn was cut short before saying it.
 const CUT = 'cut'
@@ -1215,10 +1215,14 @@ export function register(on) {
 
   // A reply: as Claude Code draws it, on a background when it's an answer,
   // whatever it says. In a task or a process, a skill's banner lines are left out and
-  // narration is dimmed. One the mode hides takes no row, nor one it may yet
+  // what comes before a call is dimmed, as is Claude Code's summary of it. One the mode hides takes no row, nor one it may yet
   // hide (f015). A reply that carries a results card (where no row could be
   // placed) has it under it
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    if (mode !== OFF && e.props.isSummary) {
+      const el = $.ui.resolve(e)
+      return showsIn(mode, REPLIES_FROM.narration) ? reply(el, e.props.text, { isNarration: true }) : nothing(el)
+    }
     replies = drawn(replies, e.requestId, isWorking)
     if (!replyKinds.has(e.requestId)) replyKinds.set(e.requestId, replyKind())
     if (mode === OFF) return next(e)

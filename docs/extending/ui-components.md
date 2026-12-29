@@ -162,7 +162,7 @@ Linking  10/20                           count
 
 ## steps
 
-`steps::run <label> <function> <item>...` calls a function for each item and highlights the current one. If a call fails, it stops and returns the exit status of that call. To control the process yourself, use `steps::show <current> <label> <item>...`.
+`steps::run <label> <function> <item>...` calls a function for each item and highlights the current one. If a call fails, it stops and returns the exit status of that call. With an empty label, it displays only the steps. To control the process yourself, use `steps::show <current> <label> <item>...`.
 
 With `UI_STEPS_CURRENT=loader`, `steps::run` displays an animated icon next to the current item.
 
@@ -180,7 +180,7 @@ Linking:
 
 ## spinner
 
-Displays an animated icon next to a label while a command runs. Any errors from the command are printed at the end.
+Displays an animated icon next to a label while a command runs. Any errors from the command are printed at the end. With `UI_SPINNER_PLACE=before`, the icon is before the label, and a check replaces it when the command succeeds.
 
 ```bash
 framework.ui.spinner::run "Downloading dotHey…" download "$version"

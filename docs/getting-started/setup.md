@@ -13,7 +13,7 @@ The installer starts setup automatically. Without a terminal, it links only `AGE
 ```sh
 curl -fsSL https://raw.githubusercontent.com/dot-hey/.hey/main/install.sh | bash      # install, then set up
 curl … | bash -s -- --harness claude,cursor --type parallel --yes                           # install and set up
-bash hey setup                                       # ask, show the plan, and apply it
+bash hey setup                                       # ask, and apply the answers
 bash hey setup --harness claude --type centralize --preview
 bash hey adopt --scan --json                         # what the project already contains
 ```
@@ -23,13 +23,15 @@ bash hey adopt --scan --json                         # what the project already 
 | `--harness <a,b>` | The harnesses to link. Without it, setup asks |
 | `--type parallel\|centralize` | The treatment of [existing skills and agents](#existing-skills-and-agents) |
 | `--dir <path>` | The location of dotHey ([Relocating](../maintenance/relocating.md)) |
-| `--preview`, `-y` | Show the plan only, or apply it without asking. `-y` requires a terminal or an agent |
+| `--preview`, `-y` | Show the plan only, or apply without asking. `-y` requires a terminal or an agent |
 
 ## Steps
 
 1. **Detection:** setup identifies the harnesses in the project and their existing instructions, skills, agents, and rules.
 2. **Questions:** it asks only the questions relevant to your project, such as the harnesses to link.
-3. **Plan:** it displays all changes before applying them. Press Esc, `q`, or Ctrl-C during the questions to cancel without changes.
+3. **Setting up:** it applies your answers right away, and lists each step as it completes.
+
+Press Esc, `q`, or Ctrl-C during the questions to cancel without changes. To see all changes before you apply them, run `bash hey setup --preview`.
 
 To change your selection, run setup again. dotHey removes its links from the harnesses that you deselect. If setup is interrupted, run it again to complete it.
 

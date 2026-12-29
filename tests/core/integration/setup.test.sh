@@ -268,6 +268,17 @@ test_with_nobody_to_ask_it_never_applies_by_itself() {
   assert_not_set_up
 }
 
+# The answers are all it asks for: no plan waits to be agreed to
+test_a_persons_answers_are_applied_at_once() {
+  project::new
+  stub framework.console.prompt::can_ask
+  printf '1\n' > "$SCRATCH/answers"
+  INPUT="$SCRATCH/answers" hey setup
+  assert_succeeded
+  assert_same '["agents"]' "$(setting .state.setup.harnesses)"
+  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
+}
+
 test_a_choice_it_does_not_know_is_refused() {
   local flags
   project::new

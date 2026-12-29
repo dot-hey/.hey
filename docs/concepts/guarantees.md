@@ -76,7 +76,7 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 | Turn | Displays |
 |---|---|
 | Chat: no tool call | Claude Code's own messages: yours in a frame, and Claude's answer on a background of its own |
-| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, Claude's text between the calls dimmed (in `verbose`), and, when enabled, a line under the answer with the turn's changes, tests, time and cost |
+| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, Claude's text before the calls dimmed (all of it in `verbose`, only the first in `focused`), and, when enabled, a line under the answer with the turn's changes, tests, time and cost |
 | Process: a dotHey workflow, such as building a feature, or work that the agent [planned](../work/workflow.md#other-work) from dotHey's stages | The task's steps, with the stages in the status panel and the line above the prompt. A process can last several turns, and closes with a results card when it's finished |
 
 Progress shows only the stages that the work reached or planned, whatever the kind of work, and counts them only when they're planned. The stages move with what the agent does: the files it changes and the tests it runs.
