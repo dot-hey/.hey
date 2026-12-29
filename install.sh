@@ -39,12 +39,17 @@ REQUIRED_COMMANDS=(curl tar gzip mktemp cp mv)
 SPINNER_FRAMES=(◐ ◓ ◑ ◒)
 SPINNER_INTERVAL=0.07
 SPINNER_HOLD=3
+RULE_GLYPH="─"
+DEFAULT_COLUMNS=80
+# The same label as bash hey setup's, which goes on from it.
+READY_LABEL="Getting dotHey ready for your project…"
+PROGRESS_SHOWN=false
 USAGE="Usage: bash install.sh [--dir <path>] [--harness <a,b>] [--type parallel|centralize] [--yes]"
 
 main() {
-  local GREEN="" RED="" YELLOW="" MAGENTA="" BOLD="" RESET=""
+  local GREEN="" RED="" YELLOW="" MAGENTA="" GRAY="" BOLD="" RESET=""
   if [ -t 1 ] && [ -z "${NO_COLOR-}" ]; then
-    GREEN=$'\033[32m' RED=$'\033[31m' YELLOW=$'\033[33m' MAGENTA=$'\033[35m' BOLD=$'\033[1m' RESET=$'\033[0m'
+    GREEN=$'\033[32m' RED=$'\033[31m' YELLOW=$'\033[33m' MAGENTA=$'\033[35m' GRAY=$'\033[90m' BOLD=$'\033[1m' RESET=$'\033[0m'
   fi
   local name="${BOLD}dotHey${RESET}"
   DOTHEY_DIR="$DEFAULT_DIR"
@@ -61,7 +66,7 @@ main() {
   trap 'rm -rf -- "$temp"' EXIT
   trap 'exit 130' INT TERM HUP
   log="$temp/log"
-  spin "Downloading $name…" download_and_unpack
+  spin download_and_unpack
   local source
   source=$(find_source "$temp/tree") || fail "Couldn't find dotHey in the download ($SOURCE_DIR/$BOOT_FILE is missing); nothing was installed."
 
@@ -79,10 +84,14 @@ main() {
   # Setup's own output is all that's left on screen: what it asks, its steps,
   # and the send-off.
   if can_prompt; then
+    # Flags may be refused before setup draws anything.
+    if [ ${#SETUP_FLAGS[@]} -gt 0 ]; then clear_progress; else hand_over; fi
     bash "$base/$ENTRY_FILE" setup ${SETUP_FLAGS[@]+"${SETUP_FLAGS[@]}"} < /dev/tty
   elif [ ${#SETUP_FLAGS[@]} -gt 0 ]; then
+    clear_progress
     HEY_INTERNAL_CALL=1 bash "$base/$ENTRY_FILE" setup "${SETUP_FLAGS[@]}"
   else
+    clear_progress
     printf '%s%s✓%s %s is installed in %s/.\n' "$BOLD" "$GREEN" "$RESET" "$name" "$DOTHEY_DIR"
     next_steps
   fi
@@ -150,8 +159,14 @@ next_steps() {
 }
 
 fail() {
+  clear_progress
   printf '%s%s✗%s %s\n\n' "$BOLD" "$RED" "$RESET" "$*" >&2
   exit 1
+}
+
+warn() {
+  clear_progress
+  printf '%s%s! %s%s\n' "$BOLD" "$YELLOW" "$*" "$RESET"
 }
 
 # Runs "$@" with its output kept in $log, shown only if it fails as step $1.
@@ -159,6 +174,7 @@ quietly() {
   local label="$1"
   shift
   if ! "$@" >"$log" 2>&1; then
+    clear_progress
     printf "%s%s✗%s %s didn't finish:\n" "$BOLD" "$RED" "$RESET" "$label" >&2
     sed 's/^/   /' "$log" >&2
     fail "Please fix the errors above, then run: bash $ENTRY_FILE link"
@@ -225,29 +241,49 @@ download_and_unpack() {
   tar -xzf "$temp/dothey.tar.gz" -C "$temp/tree"
 }
 
-# Label $1 while "$@" runs in the background: on a terminal with a spinner
-# after it, both gone once it's done; anywhere else as a line that stays. Its
+# Runs "$@" in the background under a rule and READY_LABEL, a spinner before it
+# on a terminal, where both stay until hand_over or clear_progress. Off one,
+# the label is a line, left to setup when it runs next and says the same. The
 # output is kept in $log and shown only if it fails.
 spin() {
-  local label="$1" pid tick=0
-  shift
+  local pid tick=0 columns
+  if [ -t 1 ]; then
+    columns=$({ stty size < /dev/tty; } 2>/dev/null) || columns=""
+    columns="${columns##* }"
+    case "$columns" in '' | 0 | *[!0-9]*) columns="$DEFAULT_COLUMNS" ;; esac
+    printf '%s' "$GRAY"
+    printf "$RULE_GLYPH%.0s" $(seq 1 "$columns")
+    printf '%s\n' "$RESET"
+    PROGRESS_SHOWN=true
+  elif [ ${#SETUP_FLAGS[@]} -eq 0 ]; then
+    printf '%s\n' "$READY_LABEL"
+  fi
   "$@" >"$log" 2>&1 &
   pid=$!
-  if [ -t 1 ]; then
-    while kill -0 "$pid" 2>/dev/null; do
-      printf '\r%s %s ' "$label" "${SPINNER_FRAMES[$((tick / SPINNER_HOLD % ${#SPINNER_FRAMES[@]}))]}"
-      tick=$((tick + 1))
-      sleep "$SPINNER_INTERVAL"
-    done
-    printf '\r\033[K'
-  else
-    printf '%s\n' "$label"
-  fi
+  while $PROGRESS_SHOWN && kill -0 "$pid" 2>/dev/null; do
+    printf '\r%s %s' "${SPINNER_FRAMES[$((tick / SPINNER_HOLD % ${#SPINNER_FRAMES[@]}))]}" "$BOLD$READY_LABEL$RESET"
+    tick=$((tick + 1))
+    sleep "$SPINNER_INTERVAL"
+  done
   if ! wait "$pid"; then
+    clear_progress
     printf "%s%s✗%s The download didn't work:\n" "$BOLD" "$RED" "$RESET" >&2
     sed 's/^/   /' "$log" >&2
     fail "Nothing was installed."
   fi
+}
+
+# Takes the rule and the label off the screen, for what is printed next.
+clear_progress() {
+  ! $PROGRESS_SHOWN || printf '\r\033[A\033[J'
+  PROGRESS_SHOWN=false
+}
+
+# Puts the cursor back on the rule: setup draws the same rule and label over
+# them, so the two runs look like one.
+hand_over() {
+  ! $PROGRESS_SHOWN || printf '\r\033[A'
+  PROGRESS_SHOWN=false
 }
 
 # Prints the unpacked archive's single top-level folder, named after the repo
@@ -271,7 +307,7 @@ set_state() {
   # shellcheck source=/dev/null
   document=$(. "$base/$DOTHEY_DIR/$JSON_HELPER" && framework.helpers.json::set "$(cat -- "$settings")" ".state.$1" "$2" --keep-format) \
     && printf '%s\n' "$document" > "$settings" \
-    || printf "%s%s! Couldn't record state.%s in %s.%s\n" "$BOLD" "$YELLOW" "$1" "$SETTINGS_FILE" "$RESET"
+    || warn "Couldn't record state.$1 in $SETTINGS_FILE."
 }
 
 # A fresh install has nothing to migrate: every migration it ships is applied.
@@ -294,7 +330,7 @@ record_version() {
   if [ -n "$commit" ]; then
     set_state commit "\"$commit\""
   else
-    printf "%s%s! Couldn't read the installed version; the first bash hey upgrade won't clean up stale files.%s\n" "$BOLD" "$YELLOW" "$RESET"
+    warn "Couldn't read the installed version; the first bash hey upgrade won't clean up stale files."
   fi
 }
 
