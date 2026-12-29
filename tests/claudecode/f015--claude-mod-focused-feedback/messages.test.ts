@@ -51,10 +51,14 @@ test("the person's message is on a soft background with space below and no frame
   expect(elementsOf(tree, 'Box').some((box) => box.props.borderStyle)).toBe(false)
 })
 
-test('only the reply that ends the turn has space below, a report too', async ($, on) => {
+test('only the reply that ends the turn has the background and space below, whatever it opens with', async ($, on) => {
   await played($, on, 'verbose', [TO_TOOL, TO_TOOL, TO_END])
   for (const id of ['m1', 'm2']) expect(isSpaced(await drawn($, 'AssistantMessage', reply(id), id))).toBe(false)
-  for (const text of ['m3', '✅ Built it · Ready']) expect(isSpaced(await drawn($, 'AssistantMessage', reply(text), 'm3'))).toBe(true)
+  for (const text of ['m3', '✅ Built it · Ready', '⚠️ Partly', '❌ Failed']) {
+    const answer = await drawn($, 'AssistantMessage', reply(text), 'm3')
+    expect(backgrounds(answer)).toHaveLength(1)
+    expect(isSpaced(answer)).toBe(true)
+  }
 })
 
 test("the answer has a background other than the person's, its text as Claude Code draws it", async ($, on) => {
@@ -95,9 +99,8 @@ test('a reply an interruption cut short shows, with no background', async ($, on
   expect(backgrounds(await drawn($, 'AssistantMessage', reply('m1'), 'm1'))).toEqual([])
 })
 
-test('a report, an opening and a reply from before a resume have no background', async ($, on) => {
+test('an opening and a reply from before a resume have no background', async ($, on) => {
   await played($, on, 'verbose', [TO_TOOL, TO_END])
-  for (const icon of ['✅', '⚠️', '❌']) expect(backgrounds(await drawn($, 'AssistantMessage', reply(icon + ' Built it · Ready'), 'm2'))).toEqual([])
   for (const id of ['m1', 'old']) expect(backgrounds(await drawn($, 'AssistantMessage', reply('Hi'), id))).toEqual([])
 })
 

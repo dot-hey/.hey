@@ -1,5 +1,5 @@
 // What a reply is made of, and what follows it: a tool call makes it the turn's
-// opening (its first one) or narration, the end of the model's answer makes it
+// opening (when it's the turn's first call) or narration, the end of the model's answer makes it
 // the answer. Pure: state in, state out.
 //
 // The stream of a request says it first, as the piece after a reply's text: the
@@ -10,8 +10,6 @@
 import { derive } from './events.js'
 
 export const ANSWER = 'answer'
-// How a report opens, as dotHey's reply format has it.
-const REPORT = /^\s*(?:✅|⚠️?|❌)/u
 const CALLS_A_TOOL = 'tool_use'
 
 // The state as a turn starts, the replies already seen kept. <blocks> is what
@@ -35,7 +33,10 @@ export function streamed(replies, piece) {
     const isOver = piece.stopReason !== CALLS_A_TOOL
     return told({ ...next, request: next.request + 1, blocks: isOver ? next.blocks.map((block) => block || ANSWER) : next.blocks })
   }
-  if (piece.kind !== 'tool' || next.blocks.every(Boolean)) return told(next)
+  if (piece.kind !== 'tool') return told(next)
+  // Only what comes before the turn's first call opens it: past one, with text
+  // or without, every reply is narration
+  if (next.blocks.every(Boolean)) return told({ ...next, hasOpening: true })
   const kind = next.hasOpening ? 'narration' : 'opening'
   const ids = next.arrivals.filter((_, index) => next.blocks[index] === '')
   return told({ ...next, hasOpening: true, blocks: next.blocks.map((block) => block || kind) }, ids, true)
@@ -73,9 +74,6 @@ export function kindIfFollowed(replies, id) {
   if (!isUndecided(replies, id)) return ''
   return replies.hasOpening ? 'narration' : 'opening'
 }
-
-// Whether <text> is a report, which has a look of its own.
-export const isReport = (text) => REPORT.test(String(text || ''))
 
 // Whether nothing has said yet what follows reply <id> of the turn.
 function isUndecided(replies, id) {

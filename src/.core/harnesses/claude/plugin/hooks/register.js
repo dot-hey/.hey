@@ -13,7 +13,7 @@ import { handle } from './listeners/index.js'
 import { DONE, PLAN, PROCEDURE, initial, isUnderWay, labelOf, restored } from './listeners/progress.js'
 import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
-import { READY, answerBox, currentStep, indicator, messageBox, nothing, reply, reportCard, reportSpace, stepList } from './lib/components.js'
+import { READY, answerBox, currentStep, indicator, messageBox, nothing, reply, reportCard, stepList } from './lib/components.js'
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { firstTip, MOD_TIPS, tipsOf } from './lib/tips.js'
 import { PANEL, PANEL_ELSEWHERE, PANEL_SURFACES } from './lib/theme.js'
@@ -23,7 +23,7 @@ import { cost, duration, outputText } from './lib/format.js'
 import { createHealth, failureOf, RESERVED } from './lib/health.js'
 import { createLog, isDraft, isStoring, STORE } from './lib/log.js'
 import { choose, DEFAULT_MODE, MODES, OFF, savedMode, showsIn } from './lib/modes.js'
-import { ANSWER, arrived, decided, drawn, followed, isReport, kindIfFollowed, split, streamed, turnStarted } from './lib/replies.js'
+import { ANSWER, arrived, decided, drawn, followed, kindIfFollowed, split, streamed, turnStarted } from './lib/replies.js'
 import { argumentsOf } from './lib/shell.js'
 import { layout, partsOf, restoredIn, stateOf } from './lib/steps.js'
 import { commandRows, recordRows, sourceOf, typedIn } from './lib/suggest.js'
@@ -68,7 +68,7 @@ const STORE_AFTER = ['turn.complete', 'session.end']
 const SESSION_END = 'session.end'
 // How often the spinners turn, in milliseconds: enough to look alive, as each
 // turn has everything drawn again.
-const FRAME_MS = 250
+const FRAME_MS = 200
 // The mode each kind of reply before a tool call shows from, narration dimmed;
 // any other shows in every mode (f015).
 const REPLIES_FROM = { opening: 'focused', narration: 'verbose' }
@@ -1203,8 +1203,8 @@ export function register(on) {
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => (mode === OFF || e.props.isExpanded ? next(e) : nothing($.ui.resolve(e))))
   on('ui.render', { component: 'ToolProgress' }, async ($, e, next) => (mode === OFF ? next(e) : nothing($.ui.resolve(e))))
 
-  // A reply: as Claude Code draws it, with space below when it's an answer, on a
-  // background too when that's no report. In a task or a process, a skill's banner lines are left out and
+  // A reply: as Claude Code draws it, on a background when it's an answer,
+  // whatever it says. In a task or a process, a skill's banner lines are left out and
   // narration is dimmed. One the mode hides takes no row, nor one it may yet
   // hide (f015). A reply that carries a results card (where no row could be
   // placed) has it under it
@@ -1220,8 +1220,7 @@ export function register(on) {
     const { events, rest } = replyKinds.get(e.requestId) === CHAT ? { events: [], rest: e.props.text } : split(compiled, e.props.text, SOURCE)
     const isNarration = narrated.has(e.requestId)
     const body = events.length || isNarration ? reply(el, rest, { isNarration }) : await next(e)
-    if (!isAnswer || !rest) return withCard(body)
-    return withCard(isReport(rest) ? reportSpace(el, body) : answerBox(el, body))
+    return withCard(isAnswer && rest ? answerBox(el, body) : body)
   })
 
   // The results card, in a row of its own in the transcript

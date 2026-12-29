@@ -61,7 +61,7 @@ export const ROLES = {
 }
 
 // The frames of the spinner on the work in progress.
-export const SPINNER = ['◜', '◝', '◞', '◟']
+export const SPINNER = ['◐', '◓', '◑', '◒']
 
 // The background of the panel's open tab and of its buttons (f011), from
 // Claude Code's own palette, so every theme keeps it readable.
@@ -71,7 +71,7 @@ export const FILL = { backgroundColor: 'userMessageBackground' }
 // label, what the person typed, and Claude's answer, on another. SPACED is the
 // blank line below a message, to match the one above it.
 export const LABEL = { ...FILL, weight: 'semibold' }
-export const SPACED = { paddingBottom: 1 }
+const SPACED = { paddingBottom: 1 }
 export const MESSAGE = { ...FILL, ...SPACED, paddingX: 1 }
 export const ANSWER = { ...SPACED, backgroundColor: 'bashMessageBackgroundColor', paddingX: 1 }
 

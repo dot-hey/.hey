@@ -54,6 +54,12 @@ test('the piece after a reply settles it, whichever of the two comes first', () 
   expect(play(text(0), tool, 'm1', text(1), tool, 'm2').told).toEqual(['opening m1', 'narration m2'])
 })
 
+test('a turn that starts with a call has no opening: its first reply is narration', () => {
+  const before = play(tool, stop('tool_use'), text(0), 'm1')
+  expect(kindIfFollowed(before.replies, 'm1')).toBe('narration')
+  expect(play(tool, stop('tool_use'), text(0), 'm1', tool).told).toEqual(['narration m1'])
+})
+
 test('the answer is settled by its end, before the turn is over', () => {
   const before = play(text(0), 'm1', tool, stop('tool_use'), text(0), 'm2')
   expect(kindIfFollowed(before.replies, 'm2')).toBe('narration')
