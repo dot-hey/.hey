@@ -222,7 +222,6 @@ handle() {
   $asking && detected="$detected $(core.modules.setup.service::list "$SETUP_HARNESSES_SETTING" | tr '\n' ' ')"
   rows=$(cat -- "$SETUP_WORK/rows")
   if $asking; then
-    framework.console.output::newline
     SETUP_STEPS=1
     [ -n "$SETUP_TYPE" ] || ! core.modules.setup.service::holds_items "$rows" || { ask_type=true; SETUP_STEPS=$((SETUP_STEPS + 1)); }
     [ -n "$SETUP_DIR" ] || ! core.modules.setup.service::agents_home_in_use || { ask_dir=true; SETUP_STEPS=$((SETUP_STEPS + 1)); }

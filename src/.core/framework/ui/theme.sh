@@ -57,7 +57,9 @@ UI_STYLE_HOVERED="bold"
 UI_STYLE_ON="green"
 UI_STYLE_OFF="gray"
 UI_STYLE_HINT="dim"
-UI_STYLE_ANSWER="cyan"
+UI_STYLE_QUESTION="bold"
+UI_STYLE_QUESTION_NUMBER="gray"
+UI_STYLE_ANSWER="gray"
 UI_STYLE_ANSWER_YES="bold green"
 UI_STYLE_ANSWER_NO="bold red"
 UI_STYLE_YES="bold bg-green"
@@ -122,8 +124,9 @@ UI_STYLE_PROGRESS_LABEL="bold"
 # current one: pointer, or loader (the spinner's frames while steps::run works).
 UI_STEPS_VISIBLE=5
 UI_STEPS_CURRENT=pointer
+# The styles of what marks a step; its text stays as it is.
 UI_STYLE_STEP_DONE="green"
-UI_STYLE_STEP_CURRENT="bold cyan"
+UI_STYLE_STEP_CURRENT=""
 UI_STYLE_STEP_PENDING="gray"
 UI_STYLE_STEP_FAILED="bold red"
 

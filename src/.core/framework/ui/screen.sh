@@ -73,7 +73,7 @@ framework.ui.screen::width() {
 }
 
 framework.ui.screen::question() {
-  framework.console.output::paint "$UI_STYLE_HEADING" "$1"
+  framework.console.output::paint "$UI_STYLE_QUESTION" "$1"
 }
 
 # A hint under an input, dimmed.

@@ -81,11 +81,11 @@ framework.ui.steps::frame() {
   [ -z "$label" ] || lead="$(framework.console.output::bold "$label:")"$'\n'
   for ((index = first; index <= last; index++)); do
     if [ "$index" -lt "$current" ]; then
-      printf '%s  %s' "$lead" "$(framework.console.output::paint "$UI_STYLE_STEP_DONE" "$UI_ICON_SUCCESS ${!index}")"
+      printf '%s  %s' "$lead" "$(framework.console.output::paint "$UI_STYLE_STEP_DONE" "$UI_ICON_SUCCESS") ${!index}"
     elif [ "$index" -eq "$current" ]; then
-      printf '%s  %s %s' "$lead" "$marker" "$(framework.console.output::paint "$UI_STYLE_STEP_CURRENT" "${!index}")"
+      printf '%s  %s %s' "$lead" "$marker" "${!index}"
     else
-      printf '%s  %s' "$lead" "$(framework.console.output::paint "$UI_STYLE_STEP_PENDING" "$UI_GLYPH_BULLET ${!index}")"
+      printf '%s  %s' "$lead" "$(framework.console.output::paint "$UI_STYLE_STEP_PENDING" "$UI_GLYPH_BULLET") ${!index}"
     fi
     lead=$'\n'
   done

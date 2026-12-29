@@ -36,7 +36,7 @@ core.modules.setup.console::found() {
 # <text> as the next question, numbered (2/4) while questions are counted.
 core.modules.setup.console::question() {
   if [ "$SETUP_STEPS" -gt 0 ]; then
-    printf '%s  %s' "$(framework.console.output::paint "$UI_STYLE_MUTED" "$SETUP_STEP/$SETUP_STEPS")" "$1"
+    printf '%s  %s' "$(framework.console.output::paint "$UI_STYLE_QUESTION_NUMBER" "$SETUP_STEP/$SETUP_STEPS")" "$1"
   else
     printf '%s' "$1"
   fi
@@ -182,6 +182,7 @@ core.modules.setup.console::finish() {
   local pending="$1" location="$2" tip hey
   core.modules.setup.console::section
   framework.console.output::success "$(framework.console.output::bold "dotHey is set up")"
+  framework.console.output::newline
   if [ -n "$pending" ] && framework.console.output::is_agent; then
     framework.console.output::next "Finish what's left (setup.pending in bash hey adopt --scan --json) with the hey-core-context skill."
   else
