@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The commands agents and dotHey's own interface run, by the JSON they give.
 
-# @tags f004 f006 f007 status
+# @tags f004 f006 f007 f014 status
 
 set_up() {
   project::new
@@ -201,4 +201,53 @@ test_events_emit_refuses_what_is_not_declared_or_not_well_formed() {
 2|evil.thing.done|
 2|hey.work.stage.started|coding
 CASES
+}
+
+# --- work:start
+
+# @tag f014
+test_work_start_prints_the_plan_as_an_event() {
+  hey work:start 'Fix "the" login; $(id)' --stages coding,verifying
+  assert_succeeded
+  assert_same '["hey.work.started",{"title":"Fix \"the\" login; $(id)","stages":"coding,verifying"}]' "$(head -n 1 <<< "$OUTPUT" | jq -c '[.name, .payload]')"
+}
+
+# @tag f014
+test_work_start_as_json_gives_each_stages_guide() {
+  hey work:start "Fix login" --stages verifying,coding --json
+  assert_succeeded
+  assert_same '["verifying","coding"]' "$(json '[.guides[].stage]' "$OUTPUT")"
+  assert_same "$(jq -c '[.stages[] | select(.id == "coding") | .guide]' "$SOURCE_DIR/.core/events.json")" "$(json '[.guides[] | select(.stage == "coding") | .guide]' "$OUTPUT")"
+}
+
+# @tag f014
+test_a_stage_planned_twice_counts_once() {
+  hey work:start "Fix login" --stages coding,coding --json
+  assert_same coding "$(json .payload.stages "$OUTPUT")"
+}
+
+# @tag f014
+test_work_start_refuses_what_it_can_not_plan() {
+  local title stages
+  while IFS='|' read -r title stages; do
+    hey work:start ${title:+"$title"} ${stages:+--stages "$stages"}
+    assert_status 2 "$title $stages"
+    assert_empty "$OUTPUT"
+  done <<'CASES'
+|coding
+ |coding
+Fix login|
+Fix login|,
+Fix login|dancing
+Fix login|coding,done
+Fix login|exploring
+Fix login|coding;id
+CASES
+}
+
+# @tag f014
+test_a_title_of_several_lines_is_still_one_event() {
+  hey work:start $'Fix\nlogin\t\033[31m' --stages coding
+  assert_succeeded
+  assert_same '"hey.work.started"' "$(head -n 1 <<< "$OUTPUT" | jq -c .name)"
 }

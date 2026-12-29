@@ -39,6 +39,6 @@ The task's shape lives in `task-template.md`, in this skill's directory; `bash h
 
 Your very last step is to respond with exactly: ✅✅✅ DONE CREATING TASK
 
-Then run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card.
+Then, unless other work is under way (a skill's, or a plan you made with `bash hey work:start`), run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card.
 
 Then stop. Do not start the task.

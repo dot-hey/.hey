@@ -41,7 +41,7 @@ test("a success's outcome line colors its icon only", () => {
 })
 
 test('a stage reached shows its mark in the success color', () => {
-  expect(colorOf(stepper(el, STAGES, { current: 'done', reached: ['coding', 'done'] }), ICONS.done)).toBe(COLORS.success)
+  expect(colorOf(stepper(el, STAGES, { planned: [], current: 'done', reached: ['coding', 'done'] }), ICONS.done)).toBe(COLORS.success)
 })
 
 test("a failed card's state is red", () => {
@@ -56,7 +56,8 @@ test('a running step has no semantic color yet', () => {
 })
 
 test('a stage still to come stays uncolored', () => {
-  const tree = stepper(el, STAGES, { current: 'coding', reached: ['coding'] })
+  const tree = stepper(el, [...STAGES, { id: 'verifying', label: 'Verifying' }], { planned: ['verifying'], current: 'coding', reached: ['coding'] })
+  expect(texts(tree).some((one) => one.text === ICONS.pending)).toBe(true)
   expect(colorOf(tree, ICONS.pending)).toBeUndefined()
 })
 

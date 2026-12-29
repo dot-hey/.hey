@@ -1,6 +1,7 @@
 // Task: the work under way, laid out as WIP was, or the last one that finished (f011).
 import { expect, test } from 'claude-code/testing'
 import { emit, ran, session, start } from '../session.ts'
+import { skill } from '../f010--claude-mod-turns/turns.ts'
 import { READY, answering, onTab, shown } from './panel.ts'
 
 const EDITED = { filePath: '/work/src/a.js', structuredPatch: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 2, lines: [' same', '+new', '+new', '-old'] }] }
@@ -10,9 +11,10 @@ const EDITED = { filePath: '/work/src/a.js', structuredPatch: [{ oldStart: 1, ol
 test('Task shows the feature, the stages and where the work is', async ($, on) => {
   session(on, { status: () => READY, answers: answering() })
   await start($)
+  await skill($, 'hey-build-full-feature')
   await emit($, 'hey.work.stage.started stage=coding')
   const pane = await onTab($, 'task')
-  for (const text of [READY.feature.id, /Specifying/, /Coding/, /4\/8|━/, /─ Work/]) expect(await shown(pane, text)).toBe(true)
+  for (const text of [READY.feature.id, /Specifying/, /Coding/, /^1\/7$/, /━/, /─ Work/]) expect(await shown(pane, text)).toBe(true)
 })
 
 test('Task counts the files the work changed', async ($, on) => {

@@ -2,6 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import core from './events.fixture.js'
 import { catches, compile, derive, fill, isClosing, isDeclared, parseArgs, reactionTo } from '../hooks/lib/events.js'
 import { handle } from '../hooks/listeners/index.js'
+import { initial } from '../hooks/listeners/progress.js'
 import { envelope } from './session.ts'
 
 const compiled = compile({ core, plugins: [] })
@@ -93,7 +94,7 @@ test("every banner of dotHey's skills is one, opening or closing", () => {
 })
 
 test('only a command that changes the context or the status has them read again', () => {
-  const refreshes = (command) => result('Bash', { command }).some((event) => handle(compiled, [event], { stages: [], state: {}, steps: {} }, reactionTo).some((effect) => effect.type === 'refresh'))
+  const refreshes = (command) => result('Bash', { command }).some((event) => handle(compiled, [event], { stages: [], state: initial(), steps: {} }, reactionTo).some((effect) => effect.type === 'refresh'))
   for (const command of ['bash hey setup:done context', 'bash hey link -y', 'bash hey features:create X --description y', 'bash hey plugins:add a/b', 'bash hey upgrade']) expect([command, refreshes(command)]).toEqual([command, true])
   for (const command of ['bash hey tasks:list', 'bash hey', 'bash hey link --help', 'bash hey decisions:impact --term x', 'bash hey frontmatter:show .hey/', 'bash hey status:show']) expect([command, refreshes(command)]).toEqual([command, false])
 })

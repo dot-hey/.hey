@@ -1,6 +1,6 @@
 // dotHey's coded listeners. Each is { name, handle(event, reaction, context) }
-// returning effects ({ type: stage | toast | log | step | refresh | working |
-// hide | process | card, ... }), which the mod applies; none of them reaches the mods API. To add one,
+// returning effects ({ type: stage | restart | toast | log | step | refresh |
+// working | hide | process | card, ... }), which the mod applies; none of them reaches the mods API. To add one,
 // write its file here and list it below.
 
 import { declared } from './declared.js'

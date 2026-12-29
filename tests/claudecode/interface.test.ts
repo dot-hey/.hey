@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { CARD, PANEL, ROLES } from '../hooks/lib/theme.js'
 import { STATUS, emit, inDefault, ran, working, session, site, start, toolUse } from './session.ts'
+import { skill } from './f010--claude-mod-turns/turns.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const BAND = { hasSurvey: false, isWorking: true, maxRows: 3, bodyColumns: 120 }
@@ -161,6 +162,7 @@ test('a reply that only mentions an icon later is not a report', async ($, on) =
 test('the status panel shows the stages, the current one spinning while Claude works', async ($, on) => {
   const clock = session(on)
   await start($)
+  await skill($, 'hey-build-full-feature')
   await emit($, 'hey.work.stage.started stage=planning')
   await $.turn.start({ turnId: 't' })
   await clock.advance(300)
@@ -176,7 +178,7 @@ test('the band shows the status, the stage and the feature, and no button', asyn
   await emit($, 'hey.work.stage.started stage=coding')
   const band = await $.ui.mount(site('AbovePrompt', BAND))
   expect(await band.find({ type: 'Text', text: 'READY' })).toBeDefined()
-  expect(await band.find({ type: 'Text', text: /^4\/8 Coding$/ })).toBeDefined()
+  expect(await band.find({ type: 'Text', text: /^Coding$/ })).toBeDefined()
   expect(await band.find({ type: 'Text', text: 'f006' })).toBeDefined()
   expect(await band.findAll({ type: 'Button' })).toEqual([])
 })
@@ -188,7 +190,7 @@ test('a stage change is toasted while the panel is closed', async ($, on) => {
   await emit($, 'hey.work.stage.started stage=planning')
   await $.command.run({ command: 'hey-status', args: '' })
   await emit($, 'hey.work.stage.started stage=writing-tests')
-  expect(toasts).toEqual(['dotHey: 3/8 Writing tests'])
+  expect(toasts).toEqual(['dotHey: Writing tests'])
 })
 
 test("text keeps Claude Code's own colors: no role but the error one sets any", () => {
@@ -212,7 +214,7 @@ test('no toast while the panel is open; closing it brings them back', async ($, 
   expect(toasts).toEqual([])
   await $.command.run({ command: 'hey-status', args: '' })
   await emit($, 'hey.work.stage.started stage=planning')
-  expect(toasts).toEqual(['dotHey: 2/8 Planning'])
+  expect(toasts).toEqual(['dotHey: Planning'])
 })
 
 test('an emitted stage draws as its step, not as a command', async ($, on) => {

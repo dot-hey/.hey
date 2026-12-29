@@ -91,7 +91,10 @@ export function session(on, { surfaces = ['terminal'], fail = false, failOn = []
 // What a Bash call prints as Claude Code gives it back: bash hey events:emit
 // prints its event's envelope, as the command does; anything else, ok.
 const EMIT = /^bash hey events:emit (\S+)(.*)$/
+const PLAN = /^bash hey work:start "([^"]*)" --stages (\S+)$/
 export function ran(e) {
+  const plan = e.tool === 'Bash' ? PLAN.exec(e.command || '') : null
+  if (plan) return { result: { stdout: JSON.stringify(envelope('hey.work.started', ` title="${plan[1]}" stages=${plan[2]}`)) + '\n\nThe guides.\n', stderr: '', interrupted: false } }
   const found = e.tool === 'Bash' ? EMIT.exec(e.command || '') : null
   if (!found) return { result: 'ok' }
   return { result: { stdout: JSON.stringify(envelope(found[1], found[2])) + '\n', stderr: '', interrupted: false } }
@@ -118,5 +121,8 @@ export const working = async ($, turnId = 't') => {
 export const site = (component: string, props: Record<string, unknown>, requestId = 'id-1', surface = 'terminal') => ({ plugin: 'dothey', component, requestId, surface, viewport: { columns: 120, rows: 40 }, props })
 
 export const emit = ($, args: string) => $.tool.call({ tool: 'Bash', command: 'bash hey events:emit ' + args })
+
+// Work the agent plans from dotHey's stages (f014).
+export const plan = ($, title: string, stages: string, id = 'plan') => $.tool.call({ tool: 'Bash', command: `bash hey work:start "${title}" --stages ${stages}`, tool_use_id: id })
 
 export const toolUse = (tool: string, input: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ tool, input, output: 'ok', isRunning: false, isErrored: false, isInterrupted: false, ...extra })

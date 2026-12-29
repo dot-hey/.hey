@@ -3,7 +3,7 @@
 // so every drawing goes through the same tokens (theme.js).
 
 import { CARD, COLORS, ICONS, ROLES, SPINNER } from './theme.js'
-import { indexOf } from '../listeners/progress.js'
+import { DONE, shown, summary } from '../listeners/progress.js'
 import { DEFAULT_TITLE, linkPieces } from './card.js'
 import { clip } from './format.js'
 import { spentText } from './usage.js'
@@ -137,20 +137,19 @@ export function reportCard(el, report, columns = 0) {
   return el.Box({ ...CARD, flexDirection: 'column', marginTop: 1, width, children })
 }
 
-// The stages as a vertical stepper: done, current (spinning while Claude
-// works), and still to come; under each, what it <spent> (lib/usage.js).
+// The stages of the work as a vertical stepper: reached, current (spinning
+// while Claude works), and planned; under each, what it <spent> (lib/usage.js).
 export function stepper(el, stages, state, { isWorking = false, frame = 0, spent = new Map() } = {}) {
-  const current = indexOf(stages, state.current)
-  const row = (stage, index) => {
-    if (index === current) {
-      const bullet = isWorking && stage.id !== 'done' ? spin(frame) : ICONS.current
-      return line(el, [stage.id === 'done' ? icon(el, 'success', bullet) : span(el, 'next', bullet), span(el, 'title', stage.label)])
+  const row = (stage) => {
+    if (stage.id === state.current) {
+      const bullet = isWorking && stage.id !== DONE ? spin(frame) : ICONS.current
+      return line(el, [stage.id === DONE ? icon(el, 'success', bullet) : span(el, 'next', bullet), span(el, 'title', stage.label)])
     }
-    if (state.reached.includes(stage.id) || (current >= 0 && index < current)) return line(el, [icon(el, 'success', ICONS.done), span(el, 'secondary', stage.label)])
+    if (state.reached.includes(stage.id)) return line(el, [icon(el, 'success', ICONS.done), span(el, 'secondary', stage.label)])
     return line(el, [span(el, 'muted', ICONS.pending), span(el, 'muted', stage.label)])
   }
   const numbers = (stage) => (spent.has(stage.id) ? [line(el, [span(el, 'muted', spentText(spent.get(stage.id)))], { paddingLeft: 2 })] : [])
-  return el.Box({ flexDirection: 'column', children: stages.flatMap((stage, index) => [row(stage, index), ...numbers(stage)]) })
+  return el.Box({ flexDirection: 'column', children: shown(stages, state).flatMap((stage) => [row(stage), ...numbers(stage)]) })
 }
 
 // A progress bar of <width> cells for <done> of <total>.
@@ -163,10 +162,10 @@ export function bar(el, done, total, width = 16) {
 export function indicator(el, stages, state, status, { isWorking = false, frame = 0 } = {}) {
   const parts = [span(el, 'brand', ICONS.brand + ' dotHey')]
   if (status?.status) parts.push(span(el, status.status === READY ? 'success' : 'warning', status.status))
-  if (state.current) {
-    const current = indexOf(stages, state.current)
-    const bullet = isWorking && state.current !== 'done' ? spin(frame) : ICONS.current
-    parts.push(span(el, 'muted', ICONS.separator), span(el, 'next', bullet), span(el, 'title', current + 1 + '/' + stages.length + ' ' + stages[current].label))
+  const work = summary(stages, state)
+  if (work) {
+    const bullet = isWorking && state.current !== DONE ? spin(frame) : ICONS.current
+    parts.push(span(el, 'muted', ICONS.separator), span(el, 'next', bullet), span(el, 'title', work))
   }
   if (status?.feature) parts.push(span(el, 'muted', ICONS.separator), span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name))
   return line(el, parts, { flexWrap: 'nowrap' })

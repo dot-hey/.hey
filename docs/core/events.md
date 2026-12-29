@@ -16,7 +16,7 @@ The file `.core/events.json` declares all events and documents its own format. I
 | `runners` | The commands that run tests, the commands that run other commands, the names of test scripts, and the arguments that run the full suite (`fullSuite`) |
 | `rules` | The activity of an agent that corresponds to each event |
 | `listeners` | The response of the interfaces to each event |
-| `stages` | The stages of the work, in order |
+| `stages` | The stages of the work, in order. A stage with a `guide`, which tells the agent what to do in it, can be part of a plan |
 | `steps` | The labels of the current step, displayed during an operation |
 
 The command `bash hey events:rules` displays the complete declarations, including those of the installed plugins.
@@ -49,9 +49,11 @@ dotHey doesn't extract results from the output, because every test runner has it
 ## Processes and the results card
 
 - **Process:** a listener with `"process": true` makes the work a process, such as the skills of the feature workflow and `hey.work.stage.started`. A plugin declares its own workflows the same way.
-- **Results card:** `hey.work.finished`, whose listener has `"card": "results"`, closes a process with its card. Its payload fields `title`, `state`, `headsUp`, and `action` appear on the card as plain text.
+- **Plan:** for work that no skill covers, the agent chooses its stages with `bash hey work:start "<title>" --stages <stage>,<stage>`, which announces `hey.work.started`. A listener with `plan` opens the work with its title and the stages to come. The same title changes the plan, and another title starts other work.
+- **Results card:** `hey.work.finished`, whose listener has `"card": "results"`, closes a process or a plan with its card. Its payload fields `title`, `state`, `headsUp`, and `action` appear on the card as plain text.
 - **Emitted events:** an event from `bash hey events:emit` is read from the envelope that the command printed (`"payloadFrom": "envelope"`), and only for the event that the command itself names. When no envelope comes back (its output silenced, or lost among other commands' output), the event is read from the command's own arguments, unless the command alone failed or names an event that isn't declared. Text that only looks like an envelope is not an event.
-- **Inferred stages:** once the work has started, a changed test file moves it to writing tests, and changed code moves it to coding, so the display follows test-driven development back and forth. A test run doesn't change the stage, except that a failed run during verification returns it to coding. From verification on, a changed record, context file, or docs page moves it to updating docs.
+- **Stages from facts:** in a plan, and in work without one, the agent's activity moves the stages: reading, changed files, and test runs. The `outside` field of a listener's `stage` declares each move.
+- **Inferred stages in a process:** once the work has started, a changed test file moves it to writing tests, and changed code moves it to coding, so the display follows test-driven development back and forth. A test run doesn't change the stage, except that a failed run during verification returns it to coding. From verification on, a changed record, context file, or docs page moves it to updating docs.
 - **Without emits:** the feature chain's skills move the work to their stage when they're called, and the closing banner of the skill that opened a process finishes it, as `hey.work.finished` would.
 
 ## Events from plugins

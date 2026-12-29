@@ -42,6 +42,7 @@ Its commands support agents and interfaces, and are not listed in the general he
 | `codes:explain` | Displays the meaning of a code |
 | `status:show` | Displays the status of dotHey and of the current feature |
 | `events:emit` | Announces an event to dotHey's interfaces |
+| `work:start` | Plans a piece of work from dotHey's stages, and gives the guide of each one |
 | `events:rules` | Displays the declared events |
 
 ## Ready
@@ -76,7 +77,7 @@ Its commands support agents and interfaces, and are not listed in the general he
 
 The skills pass the work to each other through the `Implementation Plan` section of the feature file, whose parts are defined in `feature-template.md`.
 
-- **Progress:** dotHey's interfaces display the current stage based on the events announced by these skills. A new or modified stage requires the corresponding events.
+- **Progress:** dotHey's interfaces display the current stage based on the events announced by these skills. The stage's `guide` in `events.json` leads the agent to its skill when the stage is part of a plan. A new or modified stage requires the corresponding events.
 - **Commands:** [`features`](../reference/features.md).
 
 ## Decisions

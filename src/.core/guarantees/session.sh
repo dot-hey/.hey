@@ -191,7 +191,7 @@ core.guarantees.session::index() {
 }
 
 # Context for the session's first change (a file write): the project's rules,
-# once per session. Its record lives in the system's temp directory, keyed by
+# and the plan work of several stages needs (f014), once per session. Its record lives in the system's temp directory, keyed by
 # the project and the session, so nothing is left in the project.
 core.guarantees.session::first_change() {
   local file rules="" mark
@@ -204,5 +204,5 @@ core.guarantees.session::first_change() {
   done
   [ -n "$rules" ] || return 0
   : > "$mark" 2>/dev/null || return 0
-  GUARANTEE_CONTEXT="This is the session's first change: the project's rules ($rules) bind it; read any you haven't yet."
+  GUARANTEE_CONTEXT="This is the session's first change: the project's rules ($rules) bind it; read any you haven't yet. If the work takes more than one stage, and neither a dotHey skill nor a plan covers it, plan it now: bash hey work:start \"<title>\" --stages <stage>,<stage> (bash hey work:start --help lists them)."
 }

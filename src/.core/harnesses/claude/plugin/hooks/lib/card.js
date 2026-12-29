@@ -1,5 +1,5 @@
-// The results card of a process, from facts alone: what the mod saw while the
-// process ran (files changed, test runs, records created, commands that
+// The results card of a piece of work, from facts alone: what the mod saw while
+// it ran (files changed, test runs, records created, commands that
 // failed, calls refused), what it spent, and the fields its skill's finish
 // gave (hey.work.finished: title, state, headsUp, action). No reply's text is
 // read. Pure: facts in, the card's model out.
@@ -19,23 +19,36 @@ const ROW_ITEMS = 3
 // What the facts' events say, by their name.
 const IS_PASSED = /^hey\.tests\.run\.passed$/
 const IS_FAILED_RUN = /^hey\.tests\.run\.failed$/
+const IS_CODE_CHANGED = /^hey\.code\./
 const IS_CREATED = /^hey\.records\.[^.]+\.created$/
 const IS_FAILED_COMMAND = /^hey\.commands\.(?:[^.]+\.)?[^.]+\.failed$/
 const IS_REFUSED = /^hey\.guards\.call\.refused$/
 
-// The facts of one process, as they come.
+// What the tests came to, by the last run after the last change to the code.
+export const PASSED = 'passed'
+export const FAILED = 'failed'
+export const NOT_RUN = 'not run'
+const TEST_ROLES = { [PASSED]: 'success', [FAILED]: 'error' }
+
+// The facts of one piece of work, as they come.
 export function createFacts() {
   let files = new Map()
   let tests = ''
+  let isCodeChanged = false
   let records = []
   let failed = []
   let refused = []
   return {
-    // The events derived from the activity, in order.
+    // The events of one moment of the activity, in order: the files a call
+    // changed and the tests it ran come together, its run being the later.
     take(events) {
+      if (events.some(({ name }) => IS_CODE_CHANGED.test(name))) {
+        tests = ''
+        isCodeChanged = true
+      }
       for (const { name, payload } of events) {
-        if (IS_PASSED.test(name)) tests = 'passed'
-        else if (IS_FAILED_RUN.test(name)) tests = 'failed'
+        if (IS_PASSED.test(name)) tests = PASSED
+        else if (IS_FAILED_RUN.test(name)) tests = FAILED
         else if (IS_CREATED.test(name)) records = [...records, [payload.id, payload.slug].filter(Boolean).join(' ') || payload.kind]
         else if (IS_FAILED_COMMAND.test(name)) failed = [...failed, [payload.namespace, payload.verb].filter(Boolean).join(':')]
         else if (IS_REFUSED.test(name)) refused = [...refused, payload.code || payload.tool]
@@ -48,11 +61,12 @@ export function createFacts() {
     reset() {
       files = new Map()
       tests = ''
+      isCodeChanged = false
       records = []
       failed = []
       refused = []
     },
-    read: () => ({ files, tests, records, failed, refused }),
+    read: () => ({ files, tests: tests || (isCodeChanged && files.size ? NOT_RUN : ''), records, failed, refused }),
   }
 }
 
@@ -75,7 +89,7 @@ function named(items) {
 export function cardOf(facts, fields = {}, spent = null) {
   const rows = []
   if (facts.files.size) rows.push({ label: 'Changes', value: changesText(facts.files) })
-  if (facts.tests) rows.push({ label: 'Tests', value: facts.tests === 'passed' ? 'Passed' : 'Failed', role: facts.tests === 'passed' ? 'success' : 'error' })
+  if (facts.tests) rows.push({ label: 'Tests', value: facts.tests.charAt(0).toUpperCase() + facts.tests.slice(1), role: TEST_ROLES[facts.tests] })
   if (facts.records.length) rows.push({ label: 'Records', value: named(facts.records) })
   if (facts.failed.length) rows.push({ label: 'Failed', value: named(facts.failed), role: 'error' })
   if (facts.refused.length) rows.push({ label: 'Refused', value: named(facts.refused), role: 'error' })
@@ -85,7 +99,7 @@ export function cardOf(facts, fields = {}, spent = null) {
   return {
     title: plainText(fields.title) || '',
     state: plainText(fields.state) || STATE,
-    hasFailed: facts.tests === 'failed',
+    hasFailed: facts.tests === FAILED,
     rows,
     headsUp: headsUp ? [headsUp] : [],
     actions: action ? [action] : [],

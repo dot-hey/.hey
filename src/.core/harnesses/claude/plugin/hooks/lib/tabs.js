@@ -5,7 +5,7 @@
 
 import { FILL, ICONS, PANEL, TAB } from './theme.js'
 import { READY, bar, icon, line, span, stepper } from './components.js'
-import { indexOf, labelOf } from '../listeners/progress.js'
+import { DONE, PROCEDURE, labelOf, progressOf } from '../listeners/progress.js'
 import { plainText } from './card.js'
 import { changesText } from './changes.js'
 import { clip, cost, duration } from './format.js'
@@ -233,20 +233,23 @@ function projectTab(el, view, on) {
 // Task: the work under way, or what the last one came to.
 function taskTab(el, view) {
   const { task: wip, status } = view
-  const isUnderWay = Boolean(wip.state.current) && wip.state.current !== 'done'
-  if (!isUnderWay) {
+  const { state } = wip
+  const isShown = state.current !== DONE && Boolean(state.title || state.current)
+  if (!isShown) {
     const card = wip.lastCard
     if (!card) return [section(el, 'Work', [span(el, 'muted', 'Nothing ran yet in this session.')])]
     return [section(el, 'Last work', [span(el, 'title', card.title || 'Work done'), span(el, card.hasFailed ? 'error' : 'success', card.state), ...card.rows.map((one) => row(el, one.label, one.value, one.role))])]
   }
-  const current = indexOf(wip.stages, wip.state.current)
-  const work = [status?.feature ? line(el, [span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name)]) : null]
-  work.push(line(el, [bar(el, current + 1, wip.stages.length), span(el, 'muted', current + 1 + '/' + wip.stages.length)]))
-  work.push(stepper(el, wip.stages, wip.state, { isWorking: wip.isWorking, frame: wip.frame, spent: wip.spent }))
+  const work = [state.title ? span(el, 'title', recordText(state.title)) : null]
+  // The latest feature is a procedure's; any other work isn't known to be on it
+  if (state.owner === PROCEDURE && status?.feature) work.push(line(el, [span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name)]))
+  const count = progressOf(state)
+  if (count) work.push(line(el, [bar(el, count.done, count.total), span(el, 'muted', count.done + '/' + count.total)]))
+  work.push(stepper(el, wip.stages, state, { isWorking: wip.isWorking, frame: wip.frame, spent: wip.spent }))
   const now = []
   if (wip.step) now.push(row(el, 'Now', wip.step))
   if (wip.files.size) now.push(row(el, 'Files', changesText(wip.files)))
-  if (wip.tests) now.push(row(el, 'Tests', wip.tests === 'passed' ? 'passed' : 'failed'))
+  if (wip.tests) now.push(row(el, 'Tests', wip.tests))
   return [section(el, 'Work', work), section(el, 'Now', now)]
 }
 

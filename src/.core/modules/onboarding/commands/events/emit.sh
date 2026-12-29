@@ -4,7 +4,7 @@ DESCRIPTION="Emit a dotHey event, for dotHey's interfaces and listeners (e.g. a 
 HIDDEN=true
 FOR_AGENTS=true
 
-hey::use framework.console.output framework.helpers.json
+hey::use framework.console.output framework.helpers.json core.modules.onboarding.service
 
 usage() {
   cat <<EOF2
@@ -46,7 +46,7 @@ declared() {
 }
 
 handle() {
-  local name="${1-}" keys plugin file pair payload="" core
+  local name="${1-}" keys plugin file pair payload=() core
   [ -n "$name" ] || framework.console.output::fail_as "$EXIT_USAGE" "events:emit needs an event's name, such as hey.work.stage.started." "To list them, run: bash hey events:rules"
   shift
   [[ "$name" =~ ^hey(\.[a-z][a-z0-9-]*)+$ ]] || framework.console.output::fail_as "$EXIT_USAGE" "events:emit needs a name like hey.<domain>.<entity>.<verb> (got $name)."
@@ -60,11 +60,7 @@ handle() {
     || framework.console.output::fail_as "$EXIT_NOT_FOUND" "There's no dotHey event $name." "To list them, run: bash hey events:rules"
   for pair in "$@"; do
     [[ "$pair" =~ ^[A-Za-z][A-Za-z0-9_-]*=.*$ ]] || framework.console.output::fail_as "$EXIT_USAGE" "events:emit takes its payload as <key>=<value> (got $pair)."
-    payload="$payload${payload:+,}$(framework.helpers.json::string "${pair%%=*}"):$(framework.helpers.json::string "${pair#*=}")"
+    payload+=("${pair%%=*}" "${pair#*=}")
   done
-  printf '{"name":%s,"id":%s,"time":%s,"version":%s,"source":{"kind":"emit"},"payload":{%s}}\n' \
-    "$(framework.helpers.json::string "$name")" \
-    "$(framework.helpers.json::string "hey-$(date +%s)-$$-$RANDOM")" \
-    "$(framework.helpers.json::string "$(date -u +%Y-%m-%dT%H:%M:%SZ)")" \
-    "$(framework.helpers.json::values "$core" .version)" "$payload"
+  core.modules.onboarding.service::envelope "$name" "$(framework.helpers.json::values "$core" .version)" ${payload[@]+"${payload[@]}"}
 }

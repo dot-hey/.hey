@@ -36,6 +36,13 @@ A file with `ignore: true` in its frontmatter is skipped: unfilled or switched o
 - **bash hey command**, `bash hey` lists every command; each answers `--help`. Prefer commands over doing its work by hand.
 - **dotHey's skills**, prefixed with `hey-*`, use them smartly and accuratly.
 
+## Stages of work
+
+- Before you start a request, assess which of dotHey's stages it takes: specifying, planning, writing-tests, coding, verifying, documenting.
+- **A dotHey skill covers it from start to end** (such as `hey-build-full-feature` for a new feature): run it; it reports its own progress.
+- **More than one stage, and no such skill:** run `bash hey work:start "<title>" --stages <stage>,<stage>` with only the stages it needs. It gives each stage's guide and how to finish, and lets the user follow the progress.
+- **Chat, a question, or a single stage:** no plan, just do it.
+
 ## Artifacts
 
 - **Features** go through a few stages, each written down before the next. `hey-build-full-feature` chains them.

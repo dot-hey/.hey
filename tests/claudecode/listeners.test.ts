@@ -2,11 +2,13 @@ import { expect, test } from 'claude-code/testing'
 import core from './events.fixture.js'
 import { compile, derive, reactionTo } from '../hooks/lib/events.js'
 import { handle } from '../hooks/listeners/index.js'
-import { initial, summary } from '../hooks/listeners/progress.js'
+import { PROCEDURE, initial, summary } from '../hooks/listeners/progress.js'
 import { envelope } from './session.ts'
 
 const compiled = compile({ core, plugins: [] })
 const stages = compiled.stages
+// Work a dotHey skill runs, with no stage yet.
+const procedure = { ...initial(), owner: PROCEDURE }
 const run = (state, events, isPanelOpen = false) => {
   const effects = handle(compiled, events, { stages, state, steps: compiled.steps, isPanelOpen }, reactionTo)
   return { state: effects.filter((effect) => effect.type === 'stage').reduce((_, effect) => effect.state, state), effects }
@@ -27,7 +29,7 @@ test('the work emits its stages; the progress listener follows', () => {
   state = emit(state, 'hey.work.stage.started stage=planning').state
   state = emit(state, 'hey.work.stage.started stage=writing-tests').state
   state = emit(state, 'hey.work.stage.started stage=coding').state
-  expect(state).toEqual({ current: 'coding', reached: ['specifying', 'planning', 'writing-tests', 'coding'] })
+  expect(state).toEqual({ ...procedure, current: 'coding', reached: ['specifying', 'planning', 'writing-tests', 'coding'] })
 })
 
 test('a TDD loop goes back and forth between writing tests and coding', () => {
@@ -60,7 +62,7 @@ test('the declared listener gives steps, toasts and refreshes', () => {
 
 test('the progress listener toasts a stage change only while the panel is closed', () => {
   const started = emitted('hey.work.stage.started stage=coding')
-  const toast = { type: 'toast', text: 'dotHey: 4/8 Coding' }
+  const toast = { type: 'toast', text: 'dotHey: Coding' }
   expect(run(initial(), started).effects).toContainEqual(toast)
   expect(run(initial(), started, true).effects).not.toContainEqual(toast)
 })
@@ -78,17 +80,17 @@ test('narration is hidden by its listener; the opening reply is not', () => {
   expect(run(initial(), derive(compiled, 'opening', { id: 'm1' })).effects).toEqual([])
 })
 
-test('a summary counts the stages', () => {
-  expect(summary(stages, emit(initial(), 'hey.work.stage.started stage=planning').state)).toBe('2/8 Planning')
+test('a summary names the stage, with no count where none is planned', () => {
+  expect(summary(stages, emit(initial(), 'hey.work.stage.started stage=planning').state)).toBe('Planning')
   expect(summary(stages, initial())).toBe('')
 })
 
 // Edge
 
-test('inferred stages never start the work', () => {
-  expect(tool(initial(), 'Bash', { command: 'npm test' }).state).toEqual(initial())
-  for (const path of ['/p/src/a.js', '/p/tests/a.test.sh', '/p/docs/guide/login.md', '/p/.hey/Features/f006--x.md']) expect(tool(initial(), 'Edit', { file_path: path }).state).toEqual(initial())
-  expect(run(initial(), derive(compiled, 'reply', { text: '✅ Done' })).state).toEqual(initial())
+test('inferred stages never start a procedure', () => {
+  expect(tool(procedure, 'Bash', { command: 'npm test' }).state).toEqual(procedure)
+  for (const path of ['/p/src/a.js', '/p/tests/a.test.sh', '/p/docs/guide/login.md', '/p/.hey/Features/f006--x.md']) expect(tool(procedure, 'Edit', { file_path: path }).state).toEqual(procedure)
+  expect(run(procedure, derive(compiled, 'reply', { text: '✅ Done' })).state).toEqual(procedure)
 })
 
 test('a record edit before coding moves nothing', () => {
@@ -136,11 +138,11 @@ test('code in a folder named docs is code', () => {
 
 test('the first stage starts the work over; an unknown stage moves nothing', () => {
   const coding = emit(initial(), 'hey.work.stage.started stage=coding').state
-  expect(emit(coding, 'hey.work.stage.started stage=specifying').state).toEqual({ current: 'specifying', reached: ['specifying'] })
+  expect(emit(coding, 'hey.work.stage.started stage=specifying').state).toEqual({ ...procedure, current: 'specifying', reached: ['specifying'] })
   expect(emit(coding, 'hey.work.stage.started stage=nowhere').state).toEqual(coding)
 })
 
 test('the work finished goes through reporting to done', () => {
   const coding = emit(initial(), 'hey.work.stage.started stage=coding').state
-  expect(emit(coding, 'hey.work.finished').state).toEqual({ current: 'done', reached: ['coding', 'reporting', 'done'] })
+  expect(emit(coding, 'hey.work.finished').state).toEqual({ ...procedure, current: 'done', reached: ['coding', 'reporting', 'done'] })
 })

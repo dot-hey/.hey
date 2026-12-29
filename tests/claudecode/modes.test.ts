@@ -45,7 +45,7 @@ test("in a task, the current step stands in for Claude Code's spinner, except in
   for (const mode of MODES) {
     await setMode($, mode)
     expect(await shows($, NATIVE, 'Spinner', SPINNER)).toBe(mode === 'off')
-    expect(await shows($, 'Working', 'Spinner', SPINNER)).toBe(mode !== 'off')
+    expect(await shows($, 'Exploring', 'Spinner', SPINNER)).toBe(mode !== 'off')
   }
   await setMode($, 'default')
   await emit($, 'hey.work.stage.started stage=coding')

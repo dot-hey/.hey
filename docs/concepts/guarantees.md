@@ -73,16 +73,18 @@ dotHey extends the Claude Code interface to display the work as short steps, wit
 | Turn | Displays |
 |---|---|
 | Chat: no tool call | Claude Code's own interface |
-| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, Claude's text between the calls dimmed, and a line under the answer with the turn's time, cost and changes |
-| Process: a dotHey workflow, such as building a feature | The task's steps, with the workflow's stages in the status panel and the line above the prompt. A process can last several turns, and closes with a results card when its skill finishes it |
+| Task: tool calls | The calls as steps, the current step in place of Claude Code's spinner, Claude's text between the calls dimmed, and a line under the answer with the turn's changes, tests, time and cost |
+| Process: a dotHey workflow, such as building a feature, or work that the agent [planned](../work/workflow.md#other-work) from dotHey's stages | The task's steps, with the stages in the status panel and the line above the prompt. A process can last several turns, and closes with a results card when it's finished |
 
-The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the last test run, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
+Progress shows only the stages that the work reached or planned, whatever the kind of work, and counts them only when they're planned. The stages move with what the agent does: the files it changes and the tests it runs.
+
+The results card shows the outcome and state that the skill gives, and what the process did: the files changed, the state of the tests after the last change to the code, the records created, and the commands that failed or were refused. In the terminal the card is a row of its own in the transcript; in Desktop and VS Code it is displayed under the last reply.
 
 The status panel has three tabs:
 
 | Tab | Displays |
 |---|---|
-| Task | The workflow's stages with the time and cost of each, the current step, the files changed and the last test run; once the work is done, what it came to |
+| Task | The work's title and its stages with the time and cost of each, the current step, the files changed and the last test run; once the work is done, what it came to |
 | Project | The project's name, in bold, and its description, as setup wrote them in hey.json; then the project's instructions, context and work as paths in alphabetical order, kept up to date as the files change: first Context, the instructions (`AGENTS.md`, the harness files dotHey's links write such as `CLAUDE.md`, `USER.md`, and the files marked `type: rule`) with the other files at the top of `.hey/`; then the active Decisions, Features with their stage, Notes, Reports, Tasks still in play, and the open Xrays with their 🛎️ count; last, the Agents and Skills dotHey links |
 | dotHey | dotHey's version, with a ↺ button that checks for updates, and a newer version when one is out; tips from `.core/TIPS.md`, starting at a different one each session; while something is missing, what it is in words and the step that ends it, right under the version; the context window (the instruction files Claude Code confirms it sent to the model, grouped by how they were loaded: session start, imports with the file that imported them, memory, on demand); the plugins installed; and usage (the session's cost and spend per hour, the context and each plan limit with what to do past 80%, when they run out at this pace, the cost of each stage, the share of input read from the cache, and the model) |
 

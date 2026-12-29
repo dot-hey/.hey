@@ -101,6 +101,6 @@ The exact shape of a documented feature lives in `feature-template.md` (bundled 
 
 Your very last step before exiting the feature is to inform the user of task completion by responding with exactly: ✅✅✅ DONE DOCUMENTING FEATURE
 
-Then, unless `hey-build-full-feature` runs this skill, run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card. The chain closes it once, at its end.
+Then, unless this skill is a stage of larger work (`hey-build-full-feature`, or a plan you made with `bash hey work:start`), run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card. That work closes it once, at its end.
 
-Then stop, unless `hey-build-full-feature` runs this skill: it goes on to the plan. On its own, this skill never plans, implements, or touches code.
+Then stop, unless `hey-build-full-feature` runs this skill: it goes on to the plan; a plan of yours goes on to its next stage. On its own, this skill never plans, implements, or touches code.

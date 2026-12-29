@@ -1,7 +1,7 @@
 // A workflow is a process: started by a skill that declares it or by a stage, it lasts until its end (f010).
 import { expect, test } from 'claude-code/testing'
 import { emit, session, start } from '../session.ts'
-import { BAND, end, finish, holds, reply, skill } from './turns.ts'
+import { ANY_STAGE, BAND, end, finish, holds, reply, skill } from './turns.ts'
 
 const onBand = ($, text) => holds($, 'AbovePrompt', BAND, text, 'band')
 
@@ -34,7 +34,7 @@ test("a process's stage shows on the band", async ($, on) => {
   await start($)
   await $.turn.start({ turnId: 't' })
   await emit($, 'hey.work.stage.started stage=coding')
-  expect(await onBand($, /\/8 Coding$/)).toBe(true)
+  expect(await onBand($, /^Coding$/)).toBe(true)
 })
 
 // Edge
@@ -78,7 +78,7 @@ test('a stage events.json does not declare moves nothing', async ($, on) => {
   await start($)
   await $.turn.start({ turnId: 't' })
   await emit($, 'hey.work.stage.started stage=dancing')
-  expect(await onBand($, /\/8 /)).toBe(false)
+  expect(await onBand($, ANY_STAGE)).toBe(false)
 })
 
 // Adversarial

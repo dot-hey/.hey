@@ -5,11 +5,12 @@
 // which steps the tool calls make, and lib/components.js draws them (d003,
 // f006). What each turn is, a chat left as Claude Code draws it, a task or a
 // process, comes from lib/turns.js, and a process closes with the results
-// card lib/card.js makes of its facts (f010).
+// card lib/card.js makes of its facts (f010). The stages, of any work, are
+// moved and kept by listeners/progress.js (f014).
 
-import { compile, derive, envelope, isClosing, reactionTo } from './lib/events.js'
+import { compile, derive, envelope, factOfCall, isClosing, reactionTo } from './lib/events.js'
 import { handle } from './listeners/index.js'
-import { initial, labelOf } from './listeners/progress.js'
+import { DONE, PLAN, PROCEDURE, initial, isUnderWay, labelOf, restored } from './listeners/progress.js'
 import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
 import { READY, currentStep, indicator, nothing, reply, reportCard, stepList } from './lib/components.js'
@@ -26,7 +27,7 @@ import { arrived, drawn, followed, split, streamed, turnStarted } from './lib/re
 import { argumentsOf } from './lib/shell.js'
 import { layout, partsOf, restoredIn, stateOf } from './lib/steps.js'
 import { commandRows, recordRows, sourceOf, typedIn } from './lib/suggest.js'
-import { CHAT, PROCESS, called, initial as noTurn, isTakenOver, processFinished, processStarted, turnStarted as nextTurn } from './lib/turns.js'
+import { CHAT, PROCESS, TASK, called, initial as noTurn, isTakenOver, processFinished, processStarted, turnStarted as nextTurn } from './lib/turns.js'
 import { cacheDue, cacheText, createHistory, createMeter } from './lib/usage.js'
 
 const SESSION_HEADER = '# dotHey session context'
@@ -82,7 +83,6 @@ const CARD_ROW = 'dothey-card-'
 const OPEN_QUOTE = "A quote in /hey's arguments is left open: close it, then run it again."
 // What the log says of each stretch of work, for bash hey metrics:show.
 const SPENT = 'hey.metrics.usage'
-const DONE = 'done'
 // dotHey's instructions: at the project's root, or where they're linked from,
 // in a folder whose name starts with a dot.
 const INSTRUCTIONS = /^\/(?:\.[^/]+\/(?:[^/]+\/)*)?AGENTS\.md$/
@@ -135,8 +135,8 @@ let storedAt = 0
 // What the session spends (lib/usage.js), and the files the turn changed.
 const meter = createMeter()
 let changed = new Map()
-// The process's facts, what it spent, and its skill's finish (its fields)
-// once it came; the results cards, placed in the transcript by their row's
+// The work's facts, what a process spent, and its finish (its fields) once it
+// came; the results cards, placed in the transcript by their row's
 // id, or drawn under a reply, by the reply's id.
 const facts = createFacts()
 let spent = { ms: 0, usd: null }
@@ -215,7 +215,7 @@ function callOf(props) {
 // the two gives it its place and its stage, so it's drawn the same from then on.
 function begin(id, call) {
   const events = follow()
-  const hasStage = calls.get(id)?.call.hasStage ?? (Boolean(stages.current) && stages.current !== 'done')
+  const hasStage = calls.get(id)?.call.hasStage ?? (turn.isProcess && Boolean(stageNow()))
   track(id, { ...call, isRunning: true, hasStage })
   return events
 }
@@ -234,12 +234,18 @@ const repliesOf = ({ kind, ids }) => (kind ? ids.flatMap((id) => derive(compiled
 // it, and the closing one of that name finishes the work, as the skill's
 // finish would, so the work closes even when the skill never emits it.
 async function followBanners($, text) {
+  // A skill that runs as a stage of a plan never finishes it
+  if (stages.owner === PLAN) return
   for (const banner of split(compiled, text, SOURCE).events) {
     if (banner.name !== BANNER || !turn.isProcess) continue
     if (banner.payload.phase === OPENING) opener ??= banner.payload.name
     else if (isClosing(banner) && banner.payload.name === opener) await publish($, [envelope(compiled, FINISHED, {}, SOURCE)])
   }
 }
+
+// The kind of turn a reply comes in: a process's even before its first call,
+// so its skills' banners never show.
+const replyKind = () => (turn.isProcess ? PROCESS : turn.kind)
 
 // Takes what a piece of the stream or a new reply <found> about the replies.
 async function settle($, found) {
@@ -338,7 +344,7 @@ async function closeStretch($, stage) {
   meter.tick(await $.clock.now(), stage)
   const spent = meter.flush()
   if (!spent || !log.isWanted()) return
-  log.note(SPENT, { feature: stage ? status?.feature?.id ?? null : null, stage: stage || null, ...spent })
+  log.note(SPENT, { feature: stage && turn.isProcess ? status?.feature?.id ?? null : null, stage: stage || null, ...spent })
 }
 
 // What the turn that just ended came to: its cost, and its time and cost
@@ -351,19 +357,25 @@ async function closeTurn($, durationMs) {
   return usd
 }
 
-// The line under a task's answer: its time, cost and changes.
+// The line under a task's answer: its changes, tests, time and cost.
 function lineOf(durationMs, usd) {
-  return [duration(durationMs), usd === null ? '' : cost(usd), changed.size ? changesText(changed) : ''].filter(Boolean).join(' · ')
+  const { tests } = facts.read()
+  return [changed.size ? changesText(changed) : '', tests ? 'Tests ' + tests : '', duration(durationMs), usd === null ? '' : cost(usd)].filter(Boolean).join(' · ')
+}
+
+// Forgets what the work did and spent: another piece of it begins.
+function startFacts() {
+  facts.reset()
+  spent = { ms: 0, usd: null }
 }
 
 // The results card of the process its finish closed: a row of its own in the
-// transcript where one can be placed, else under the turn's last reply. The
-// process's facts then start over.
+// transcript where one can be placed, else under the turn's last reply. Its
+// title is the plan's when the finish gives none. The facts then start over.
 async function showCard($) {
-  const card = cardOf(facts.read(), finish, spent)
+  const card = cardOf(facts.read(), { ...finish, title: finish.title || (stages.owner === PLAN ? stages.title : '') }, spent)
   lastCard = card
-  facts.reset()
-  spent = { ms: 0, usd: null }
+  startFacts()
   finish = null
   cardCount += 1
   const id = CARD_ROW + cardCount
@@ -408,9 +420,11 @@ async function restore($) {
   const savedTab = RENAMED_TABS[saved.tab] || saved.tab
   if (TAB_IDS.includes(savedTab)) tab = savedTab
   if (MODES.includes(saved.mode) && compiled.rules.length) mode = saved.mode
-  const isStages = typeof saved.stages?.current === 'string' && Array.isArray(saved.stages.reached) && saved.stages.reached.every((id) => typeof id === 'string')
-  if (isStages) stages = { current: saved.stages.current, reached: [...saved.stages.reached] }
-  if (saved.process === true) turn = processStarted(noTurn())
+  stages = restored(saved.stages) ?? stages
+  if (saved.process === true) {
+    turn = processStarted(noTurn())
+    if (!stages.owner) stages = { ...stages, owner: PROCEDURE }
+  }
   return saved.isPaneOpen === true
 }
 
@@ -485,9 +499,6 @@ function confirmOnDemand($, text) {
 
 // The on-demand files both reported loaded and held by a sent attachment.
 const onDemandSent = () => [...onDemand].filter((path) => nestedTexts.some((text) => holds(text, path)))
-
-// Whether a piece of work is under way: a stage reached, and not done.
-const isUnderWay = (state) => Boolean(state.current) && state.current !== DONE
 
 // Opens the panel on <id>, as the person picked it; Task when work brings it up.
 async function showTab($, id) {
@@ -699,14 +710,15 @@ async function publish($, events, { isWaiting = false } = {}) {
   const stage = stageNow()
   if (events.some((event) => event.name.startsWith('hey.records.'))) listed.clear()
   const effects = handle(compiled, events, { stages: compiled.stages, state: stages, steps: compiled.steps, isPanelOpen: isPaneOpen }, reactionTo)
-  // The stage that starts a piece of work opens the panel, so it's no toast,
-  // unless no surface here draws the panel
+  // A plan, or the stage that starts a process, opens the panel, so it's no
+  // toast, unless no surface here draws the panel
   const moved = effects.findLast((effect) => effect.type === 'stage')?.state
   const isStarting = Boolean(moved) && isUnderWay(moved) && (!isUnderWay(before) || !before.reached.every((id) => moved.reached.includes(id)))
   const isShownOpening = isStarting && (await canShowPanel($))
   for (const effect of effects) {
     if (isShownOpening && effect.type === 'toast') continue
     if (effect.type === 'stage') stages = effect.state
+    else if (effect.type === 'restart') startFacts()
     else if (effect.type === 'toast') {
       if (hasToasts()) await $.ui.toast(effect.text)
     } else if (effect.type === 'log') {
@@ -721,17 +733,18 @@ async function publish($, events, { isWaiting = false } = {}) {
     }
     // A finish closes the process; one after it in the same turn (its skill's,
     // once its banner closed it) still gives the card its fields
-    else if (effect.type === 'card' && turn.kind === PROCESS) {
+    else if (effect.type === 'card' && (turn.isProcess || turn.kind === PROCESS)) {
       finish = effect.fields
       opener = null
       turn = processFinished(turn)
     }
   }
-  if (turn.kind === PROCESS) facts.take(events)
+  facts.take(events)
   if (stages !== before) {
     await closeStretch($, stage)
-    // A stage reached before and not any more: another piece of work began
-    if (!before.reached.every((id) => stages.reached.includes(id))) meter.startOver()
+    // The first stage, or one reached before and not any more: another piece
+    // of work began
+    if (!before.reached.length || !before.reached.every((id) => stages.reached.includes(id))) meter.startOver()
   }
   if (isStarting) await workStarted($)
   $.ui.invalidate('ui.render')
@@ -836,7 +849,7 @@ export function register(on) {
   // A reply as it joins the conversation, before it's drawn
   on('session.append', async ($, e, next) => {
     const hasText = e.door === 'response' && !e.agentId && Array.isArray(e.message?.content) && e.message.content.some((block) => block.type === 'text' && block.text?.trim())
-    if (hasText && !replyKinds.has(e.uuid)) replyKinds.set(e.uuid, turn.kind)
+    if (hasText && !replyKinds.has(e.uuid)) replyKinds.set(e.uuid, replyKind())
     if (hasText) await settle($, arrived(replies, e.uuid))
     if (hasText) await followBanners($, e.message.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'))
     return next(e)
@@ -1000,6 +1013,11 @@ export function register(on) {
     replies = turnStarted(replies)
     turn = nextTurn(turn)
     changed = new Map()
+    // Work with no process or plan ended with its turn
+    if (!turn.isProcess) {
+      stages = initial()
+      startFacts()
+    }
     entries.push({ breaksFrom: 'focus' })
     meter.startTurn(await $.clock.now())
     await publish($, derive(compiled, 'turn-start', {}, { ...SOURCE, turn: e.turnId }))
@@ -1017,6 +1035,10 @@ export function register(on) {
     await publish($, derive(compiled, 'turn-end', {}, source))
     await watchCache($)
     const ended = await next(e)
+    if (turn.kind === TASK) {
+      lastCard = cardOf(facts.read(), {}, { ms: e.durationMs, usd })
+      stages = initial()
+    }
     const hasCard = mode !== OFF && turn.kind === PROCESS && finish !== null
     if (hasCard) await showCard($)
     if (finish !== null && !hasCard) finish = null
@@ -1032,7 +1054,7 @@ export function register(on) {
   // follow none of the replies
   on('tool.call', async ($, e, next) => {
     const hasRow = !e.agentId && Boolean(e.tool_use_id)
-    const events = derive(compiled, 'tool', { tool: e.tool, input: e }, SOURCE)
+    const events = [...derive(compiled, 'tool', { tool: e.tool, input: e }, SOURCE), ...factOfCall(compiled, e.tool, SOURCE)]
     if (!e.agentId) turn = called(turn)
     let before = []
     if (hasRow) before = begin(e.tool_use_id, { tool: e.tool, input: e })
@@ -1041,9 +1063,9 @@ export function register(on) {
     const result = await next(e)
     const output = result.result ?? result.output
     const text = result.deny || outputText(output) || result.text || ''
-    if (!result.deny && !result.isError && !e.agentId) {
+    if (!result.deny && !result.isError) {
       changed = withChanges(changed, output)
-      if (turn.kind === PROCESS) facts.changed(output)
+      facts.changed(output)
     }
     if (hasRow) track(e.tool_use_id, { output, text, deny: result.deny, isRunning: false, isErrored: Boolean(result.deny || result.isError) })
     await publish($, derive(compiled, 'result', { tool: e.tool, input: e, result, output: text }, SOURCE))
@@ -1115,7 +1137,7 @@ export function register(on) {
     if (mode === OFF || !isTakenOver(turn)) return next(e)
     const el = $.ui.resolve(e)
     if (isStepRunning()) return nothing(el)
-    const stage = stages.current === 'done' ? '' : labelOf(compiled.stages, stages.current)
+    const stage = labelOf(compiled.stages, stageNow())
     const label = step.givesWay && stage ? stage : step.text || stage || WORKING
     return currentStep(el, label.charAt(0).toUpperCase() + label.slice(1), frame)
   })
@@ -1147,7 +1169,7 @@ export function register(on) {
   // under it
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     replies = drawn(replies, e.requestId, isWorking)
-    if (!replyKinds.has(e.requestId)) replyKinds.set(e.requestId, turn.kind)
+    if (!replyKinds.has(e.requestId)) replyKinds.set(e.requestId, replyKind())
     if (mode === OFF) return next(e)
     const card = repliesCards.get(e.requestId)
     const el = $.ui.resolve(e)

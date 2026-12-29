@@ -7,6 +7,9 @@ export const SPIN = { word: 'Thinking', message: null, suffix: '…', mode: 'thi
 export const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 export const BAND = { hasSurvey: false, isWorking: false, maxRows: 3, bodyColumns: 120 }
 
+// A stage's label alone or after a plan's count, as the band shows one.
+export const ANY_STAGE = /^(?:\d+\/\d+ )?(?:Exploring|Specifying|Planning|Writing tests|Coding|Verifying|Updating docs|Reporting)$/
+
 // Whether <component>, drawn with <props> as <id> on <surface>, holds <text>.
 export async function holds($, component: string, props: Record<string, unknown>, text: string | RegExp, id = 'id-1', surface = 'terminal') {
   const mounted = await $.ui.mount(site(component, props, id, surface))

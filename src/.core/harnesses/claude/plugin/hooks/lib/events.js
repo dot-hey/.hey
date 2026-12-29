@@ -29,7 +29,7 @@ export function compile(answer, own = []) {
   for (const source of sources) {
     for (const call of source.calls || []) {
       try {
-        compiled.calls.push({ row: call.row, tools: new RegExp('^(?:' + call.tool + ')$') })
+        compiled.calls.push({ row: call.row, event: call.event, tools: new RegExp('^(?:' + call.tool + ')$') })
       } catch {
         // A row whose pattern doesn't compile is left out
       }
@@ -183,7 +183,7 @@ function eventOf(compiled, rule, found, call, { isOnly, at }) {
     // What the command printed proves it ran, whatever the call's other
     // commands came to; a refused call ran none of them
     if (call.result.deny) return []
-    const sent = envelopeIn(call.output, fields.name) ?? sentBy(compiled, found, call)
+    const sent = envelopeIn(call.output, fields.name ?? rule.event) ?? sentBy(compiled, found, call)
     return sent ? [make(compiled, rule, { name: sent.name, sent: sent.payload }, { ...call.source, kind: on })] : []
   }
   const outcome = call.hasFailed && (call.isSole || rule.needsStatus) ? 'error' : 'ok'
@@ -260,6 +260,12 @@ export function reactionTo(compiled, event) {
     Object.assign(merged, listener.reaction, row === undefined ? {} : { row })
   }
   return fillDeep(merged, event.payload)
+}
+
+// The fact a call of <tool> is, as calls declares it: one event, or none.
+export function factOfCall(compiled, tool, source) {
+  const event = compiled.calls.find((call) => call.tools.test(tool || ''))?.event
+  return event ? [envelope(compiled, event, { tool }, source)] : []
 }
 
 // The row of a call of <tool> with <input> that no listener declares one for:

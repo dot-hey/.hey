@@ -39,6 +39,10 @@ While a feature is being built, its plan lists each scenario as `todo`, `red` (i
 
 A bug fix or a small adjustment to an existing feature doesn't need a specification or a plan. The agent starts with a failing test, fixes the code, and then verifies and documents the change in the same way.
 
+### Other work
+
+Many requests aren't a new feature: a bug fix, a set of tests, or a change across several files. For work of more than one stage, the agent chooses the stages that it needs and announces them, so that you can follow its [progress](../concepts/guarantees.md). Each stage comes with the same guidance as in the feature workflow. A question or a single change needs no plan.
+
 ### What the workflow can't guarantee
 
 Agents follow the workflow as instructions, and dotHey doesn't enforce the order of the stages. The specification, the tests, and the review also depend on the agent's judgment, so review the specification and the final result yourself.

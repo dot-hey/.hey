@@ -3,7 +3,7 @@
 // its card (f010).
 import { expect, test } from 'claude-code/testing'
 import { ran, session, start } from '../session.ts'
-import { BAND, append, drawn, end, holds, skill, textsOf } from './turns.ts'
+import { ANY_STAGE, BAND, append, drawn, end, holds, skill, textsOf } from './turns.ts'
 
 const onBand = ($, text) => holds($, 'AbovePrompt', BAND, text, 'band')
 const card = ($, places) => drawn($, 'Placed', { id: places[0].id, plugin: 'dothey' }, 'placed-' + places[0].id)
@@ -23,14 +23,14 @@ test('a stage emitted with its output silenced still moves the work', async ($, 
   session(on, { tool: silencing })
   await working($)
   await bash($, 'bash hey events:emit hey.work.stage.started stage=planning >/dev/null')
-  expect(await onBand($, /\/8 Planning$/)).toBe(true)
+  expect(await onBand($, /^Planning$/)).toBe(true)
 })
 
 test('a stage emitted among other commands still moves the work', async ($, on) => {
   session(on, { tool: silencing })
   await working($)
   await bash($, 'bash hey events:emit hey.work.stage.started stage=coding >/dev/null; bash hey decisions:citers 003')
-  expect(await onBand($, /\/8 Coding$/)).toBe(true)
+  expect(await onBand($, /^Coding$/)).toBe(true)
 })
 
 test('a finish emitted with its output silenced still gives the card its title', async ($, on) => {
@@ -47,7 +47,7 @@ test("a skill's call moves the work to its stage, with no emit", async ($, on) =
   session(on)
   await working($)
   await skill($, 'hey-draft-feature-plan')
-  expect(await onBand($, /\/8 Planning$/)).toBe(true)
+  expect(await onBand($, /^Planning$/)).toBe(true)
 })
 
 test("each skill of the feature chain moves the work to its own stage", async ($, on) => {
@@ -57,7 +57,7 @@ test("each skill of the feature chain moves the work to its own stage", async ($
   await skill($, 'hey-draft-feature-plan', 's2')
   await skill($, 'hey-write-feature-tests', 's3')
   await skill($, 'hey-implement-feature', 's4')
-  expect(await onBand($, /\/8 Coding$/)).toBe(true)
+  expect(await onBand($, /^Coding$/)).toBe(true)
 })
 
 test("the opening skill's closing banner places the card, with no finish emitted", async ($, on) => {
@@ -112,14 +112,14 @@ test('a refused emit moves nothing', async ($, on) => {
   session(on, { tool: (e) => (e.tool === 'Bash' ? { deny: 'refused' } : ran(e)) })
   await working($)
   await bash($, 'bash hey events:emit hey.work.stage.started stage=coding >/dev/null')
-  expect(await onBand($, /\/8 /)).toBe(false)
+  expect(await onBand($, ANY_STAGE)).toBe(false)
 })
 
 test('an emit of an event no one declares moves nothing', async ($, on) => {
   session(on, { tool: silencing })
   await working($)
   await bash($, 'bash hey events:emit hey.work.dancing stage=coding >/dev/null')
-  expect(await onBand($, /\/8 /)).toBe(false)
+  expect(await onBand($, ANY_STAGE)).toBe(false)
 })
 
 // Adversarial
