@@ -68,10 +68,12 @@ export const SPINNER = ['◜', '◝', '◞', '◟']
 export const FILL = { backgroundColor: 'userMessageBackground' }
 
 // The backgrounds of the transcript, from the same palette: an integration's
-// label, the frame of what the person typed, and Claude's answer, on another.
+// label, what the person typed, and Claude's answer, on another. SPACED is the
+// blank line below a message, to match the one above it.
 export const LABEL = { ...FILL, weight: 'semibold' }
-export const FRAME = { ...FILL, borderStyle: 'round', borderColor: 'promptBorder', paddingX: 1 }
-export const ANSWER = { backgroundColor: 'bashMessageBackgroundColor', paddingX: 1 }
+export const SPACED = { paddingBottom: 1 }
+export const MESSAGE = { ...FILL, ...SPACED, paddingX: 1 }
+export const ANSWER = { ...SPACED, backgroundColor: 'bashMessageBackgroundColor', paddingX: 1 }
 
 // The panel's tabs, as a web page's: a closed one gray on dark gray, the open
 // one and the one under the pointer white on black, the open one bold.

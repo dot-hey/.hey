@@ -13,7 +13,7 @@ import { handle } from './listeners/index.js'
 import { DONE, PLAN, PROCEDURE, initial, isUnderWay, labelOf, restored } from './listeners/progress.js'
 import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
-import { READY, answerBox, currentStep, indicator, messageBox, nothing, reply, reportCard, stepList } from './lib/components.js'
+import { READY, answerBox, currentStep, indicator, messageBox, nothing, reply, reportCard, reportSpace, stepList } from './lib/components.js'
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { firstTip, MOD_TIPS, tipsOf } from './lib/tips.js'
 import { PANEL, PANEL_ELSEWHERE, PANEL_SURFACES } from './lib/theme.js'
@@ -1177,7 +1177,7 @@ export function register(on) {
     return currentStep($.ui.resolve(e), workName(), frame)
   })
 
-  // What the person typed, framed; any other message as Claude Code draws it
+  // What the person typed, on a background; any other message as Claude Code draws it
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
     const drawnByClaudeCode = await next(e)
     if (mode === OFF || e.props.isExpanded || !TYPED.includes(e.props.origin?.kind)) return drawnByClaudeCode
@@ -1203,8 +1203,8 @@ export function register(on) {
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => (mode === OFF || e.props.isExpanded ? next(e) : nothing($.ui.resolve(e))))
   on('ui.render', { component: 'ToolProgress' }, async ($, e, next) => (mode === OFF ? next(e) : nothing($.ui.resolve(e))))
 
-  // A reply: as Claude Code draws it, on a background when it's an answer and no
-  // report. In a task or a process, a skill's banner lines are left out and
+  // A reply: as Claude Code draws it, with space below when it's an answer, on a
+  // background too when that's no report. In a task or a process, a skill's banner lines are left out and
   // narration is dimmed. One the mode hides takes no row, nor one it may yet
   // hide (f015). A reply that carries a results card (where no row could be
   // placed) has it under it
@@ -1220,7 +1220,8 @@ export function register(on) {
     const { events, rest } = replyKinds.get(e.requestId) === CHAT ? { events: [], rest: e.props.text } : split(compiled, e.props.text, SOURCE)
     const isNarration = narrated.has(e.requestId)
     const body = events.length || isNarration ? reply(el, rest, { isNarration }) : await next(e)
-    return withCard(isAnswer && rest && !isReport(rest) ? answerBox(el, body) : body)
+    if (!isAnswer || !rest) return withCard(body)
+    return withCard(isReport(rest) ? reportSpace(el, body) : answerBox(el, body))
   })
 
   // The results card, in a row of its own in the transcript

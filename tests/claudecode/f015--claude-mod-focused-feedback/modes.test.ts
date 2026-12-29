@@ -32,6 +32,20 @@ test('focused shows a result that matters, never the command behind it', () => {
   expect(focused.details).toEqual([])
 })
 
+test('a question reaches the person in every mode, and its answer Claude', async ($, on) => {
+  const asked: unknown[] = []
+  const questions = [{ question: 'Single-use?', header: 'Links', options: [{ label: 'Yes', description: '' }, { label: 'No', description: '' }], multiSelect: false }]
+  const result = { questions, answers: { 'Single-use?': 'Yes' } }
+  session(on, { tool: (e) => { asked.push(e.questions); return { result } } })
+  await start($)
+  await $.turn.start({ turnId: 't' })
+  for (const mode of MODES) {
+    await $.command.run({ command: 'hey-mode', args: mode })
+    expect((await $.tool.call({ tool: 'AskUserQuestion', questions, tool_use_id: mode })).result).toEqual(result)
+  }
+  expect(asked).toEqual(MODES.map(() => questions))
+})
+
 // Edge
 
 for (const old of ['focus', 'default']) {

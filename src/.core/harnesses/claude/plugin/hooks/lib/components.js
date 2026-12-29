@@ -2,7 +2,7 @@
 // resolved (`el`, from $.ui.resolve(e)) and plain data, and returns a tree,
 // so every drawing goes through the same tokens (theme.js).
 
-import { ANSWER, CARD, COLORS, FRAME, ICONS, LABEL, ROLES, SPINNER } from './theme.js'
+import { ANSWER, CARD, COLORS, ICONS, LABEL, MESSAGE, ROLES, SPACED, SPINNER } from './theme.js'
 import { DONE, shown, summary } from '../listeners/progress.js'
 import { DEFAULT_TITLE, linkPieces, plainText } from './card.js'
 import { linesText } from './changes.js'
@@ -130,9 +130,11 @@ export function narration(el, text) {
   return line(el, [span(el, 'muted', ICONS.step), body], { marginTop: 1 })
 }
 
-// What the person typed, framed around <body>, and Claude's answer.
-export const messageBox = (el, body) => el.Box({ ...FRAME, flexDirection: 'column', marginTop: 1, children: [body] })
+// What the person typed, Claude's answer, and an answer that is a report: the
+// same space below, with no background.
+export const messageBox = (el, body) => el.Box({ ...MESSAGE, flexDirection: 'column', marginTop: 1, children: [body] })
 export const answerBox = (el, body) => el.Box({ ...ANSWER, flexDirection: 'column', marginTop: 1, children: [body] })
+export const reportSpace = (el, body) => el.Box({ ...SPACED, flexDirection: 'column', children: [body] })
 
 // A reply's <text>; nothing when none is left of it.
 export function reply(el, text, { isNarration = false } = {}) {

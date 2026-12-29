@@ -12,6 +12,7 @@ const MODES = ['verbose', 'focused', 'quiet']
 
 const message = (text: string, kind = 'composer') => ({ text, origin: { kind }, isExpanded: false })
 const backgrounds = (tree) => elementsOf(tree, 'Box').map((box) => box.props.backgroundColor).filter(Boolean)
+const isSpaced = (tree) => elementsOf(tree, 'Box').some((box) => box.props.paddingBottom > 0)
 const isShown = async ($, id: string) => textsOf(await drawn($, 'AssistantMessage', reply(id), id)).length > 0
 
 // A turn in <mode> whose requests stream <streams>, a reply m1, m2… in each.
@@ -40,12 +41,20 @@ async function played($, on, mode: string, streams: any[][], look = async (_id: 
 
 // Golden
 
-test("the person's message is framed on a soft background, its text as Claude Code draws it", async ($, on) => {
+test("the person's message is on a soft background with space below and no frame, its text as Claude Code draws it", async ($, on) => {
   session(on)
   await start($)
   const tree = await drawn($, 'UserMessage', message('hi'))
   expect(textsOf(tree)).toEqual([NATIVE])
-  expect(elementsOf(tree, 'Box').some((box) => box.props.borderStyle && box.props.backgroundColor)).toBe(true)
+  expect(backgrounds(tree)).toHaveLength(1)
+  expect(isSpaced(tree)).toBe(true)
+  expect(elementsOf(tree, 'Box').some((box) => box.props.borderStyle)).toBe(false)
+})
+
+test('only the reply that ends the turn has space below, a report too', async ($, on) => {
+  await played($, on, 'verbose', [TO_TOOL, TO_TOOL, TO_END])
+  for (const id of ['m1', 'm2']) expect(isSpaced(await drawn($, 'AssistantMessage', reply(id), id))).toBe(false)
+  for (const text of ['m3', '✅ Built it · Ready']) expect(isSpaced(await drawn($, 'AssistantMessage', reply(text), 'm3'))).toBe(true)
 })
 
 test("the answer has a background other than the person's, its text as Claude Code draws it", async ($, on) => {
