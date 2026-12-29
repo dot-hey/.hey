@@ -18,5 +18,5 @@ Agents can use `--preview` to show you the changes in advance.
 
 There are two exceptions:
 
-- `bash hey upgrade` doesn't require confirmation, so you can automate it.
+- `bash hey update` doesn't require confirmation, so you can automate it.
 - `bash hey setup --yes` also works for agents, so you can ask your agent to set up dotHey for you.

@@ -22,7 +22,7 @@ for tool in bash curl tar gzip mktemp; do command -v "$tool" >/dev/null || echo 
 ```
 
 - **A tool is missing:** tell the user which one, and stop. dotHey needs macOS or Linux, with Bash 3.2 or later.
-- **`hey` and a dotHey folder exist:** dotHey is already installed. Skip step 2. Don't upgrade it unless the user asks (`bash hey upgrade`).
+- **`hey` and a dotHey folder exist:** dotHey is already installed. Skip step 2. Don't upgrade it unless the user asks (`bash hey update`).
 - **Only one of them exists:** the installer will refuse to run. Stop, and tell the user what is in the way.
 - **Nothing is listed:** go on.
 

@@ -45,7 +45,7 @@ EOF
 
 handle() {
   local name="" has_name=false sections_dir key slug path
-  [ -f "$FEATURE_TEMPLATE" ] || framework.console.output::fail "The template $(hey::relative "$FEATURE_TEMPLATE") is missing." "bash hey upgrade restores it."
+  [ -f "$FEATURE_TEMPLATE" ] || framework.console.output::fail "The template $(hey::relative "$FEATURE_TEMPLATE") is missing." "bash hey update restores it."
   framework.helpers.fs::make_temp_dir sections_dir || framework.console.output::fail "Couldn't create a temporary directory; please check free space and \$TMPDIR."
   while [ $# -gt 0 ]; do
     case "$1" in

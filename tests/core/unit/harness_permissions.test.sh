@@ -8,7 +8,7 @@ OWN='{
   "permissions": {
     "allow": ["Bash(npm test *)", "Bash(bash hey tasks:list *)"],
     "ask": ["Bash(bash hey tasks:delete *)", "Bash(git push *)"],
-    "deny": ["Bash(bash hey upgrade *)"]
+    "deny": ["Bash(bash hey update *)"]
   }
 }'
 

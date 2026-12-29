@@ -31,7 +31,7 @@ test_an_upgrade_that_cannot_fetch_changes_nothing_and_takes_no_yes_for_an_overwr
   project::new
   cp "$DOTHEY/hey.json" "$SCRATCH/before"
   bashunit::mock git 1
-  hey upgrade -y --overwrite
+  hey update -y --overwrite
   assert_status 1
   # Both options belong to link, which an upgrade may run after it
   assert_contains "-y and 1 more" "$ERRORS"

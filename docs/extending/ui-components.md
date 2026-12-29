@@ -180,12 +180,12 @@ Linking:
 
 ## spinner
 
-Displays an animated icon next to a label while a command runs. Any errors from the command are printed at the end. With `UI_SPINNER_PLACE=before`, the icon is before the label, and a check replaces it when the command succeeds.
+Displays an animated icon before a label while a command runs. Any errors from the command are printed at the end. A check replaces the icon when the command succeeds.
 
 ```bash
 framework.ui.spinner::run "Downloading dotHey…" download "$version"
 ```
 
 ```text
-Downloading dotHey… ◐
+◐ Downloading dotHey…
 ```

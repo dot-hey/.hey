@@ -383,7 +383,7 @@ core.system.plugins.manifest::validate() {
     || { hey::raise "$plugin needs a $PLUGIN_ROOT/$PLUGIN_MANIFEST with at least a \"$PLUGIN_DESCRIPTION_KEY\"."; return 1; }
   requires=$(core.system.plugins.manifest::value "$source" "$PLUGIN_REQUIRES_KEY")
   [ -z "$requires" ] || [ "$requires" = "$PLUGIN_API" ] \
-    || { hey::raise "$plugin is made for plugin API $requires, and this dotHey has $PLUGIN_API." "Please upgrade dotHey (bash hey upgrade) or use a matching plugin version."; return 1; }
+    || { hey::raise "$plugin is made for plugin API $requires, and this dotHey has $PLUGIN_API." "Please update dotHey (bash hey update) or use a matching plugin version."; return 1; }
   [ -z "$(find "$source" -type l -print -quit)" ] || { hey::raise "$plugin contains symlinks, which plugins can't have."; return 1; }
   [ -z "$(find "$source/$PLUGIN_STUBS_DIR" -name .git -print -quit 2>/dev/null)" ] \
     || { hey::raise "$plugin has stubs for .git/, which plugins can't touch."; return 1; }

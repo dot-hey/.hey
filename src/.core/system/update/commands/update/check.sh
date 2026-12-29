@@ -9,11 +9,11 @@ hey::use framework.helpers.fs framework.console.output core.system.update.servic
 usage() {
   cat <<EOF
 Asks $UPDATE_REPOSITORY_URL ($UPDATE_BRANCH) for its latest dotHey
-and compares it with the one installed. Changes nothing. bash hey upgrade
+and compares it with the one installed. Changes nothing. bash hey update
 reaches the remote the same way, and the status panel runs it every hour.
 
 Usage:
-  bash hey upgrade:check [--json]
+  bash hey update:check [--json]
 
 Options:
   --json       Print {"installed": {"version", "commit"}, "latest":
@@ -24,7 +24,7 @@ EOF
 }
 
 handle() {
-  [ $# -eq 0 ] || framework.console.output::fail_as "$EXIT_USAGE" "upgrade:check takes no arguments."
+  [ $# -eq 0 ] || framework.console.output::fail_as "$EXIT_USAGE" "update:check takes no arguments."
   command -v git >/dev/null || framework.console.output::fail_as "$EXIT_PRECONDITION" "Checking for updates needs git, which isn't installed here."
   FS_TEMP_FALLBACK="$DOTHEY_ROOT/$HEY_TEMP_DIR"
   framework.helpers.fs::make_temp_dir UPDATE_WORKSPACE || framework.console.output::fail "Couldn't create a temporary directory; please check free space and \$TMPDIR."
@@ -33,9 +33,9 @@ handle() {
   if $HEY_JSON; then
     core.system.update.service::check_json
   elif [ "$(core.system.update.service::installed_commit)" = "$UPDATE_LATEST_COMMIT" ]; then
-    framework.console.output::success "dotHey is up to date (${UPDATE_LATEST_COMMIT:0:7})."
+    framework.console.output::success "$(framework.console.output::bold dotHey) is up to date ($(core.system.update.service::latest_name))"
   else
     framework.console.output::line "A new dotHey is available: $(core.system.update.service::summary "$UPDATE_LATEST_COMMIT")."
-    framework.console.output::next "Run bash hey upgrade to install it."
+    framework.console.output::next "Run bash hey update to install it."
   fi
 }

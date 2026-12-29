@@ -129,3 +129,55 @@ test_the_check_says_newer_only_when_the_latest_commit_differs() {
   update 'core.system.update.service::latest_of refs/dothey/new; core.system.update.service::check_json'
   assert_same true "$(json .isNewer "$OUTPUT")"
 }
+
+# --- The whole command (f003)
+
+# An upstream that ships this project's core with one more file, as <version>;
+# its commit goes into LATEST.
+upstream_ahead() {
+  mkdir -p "$UPSTREAM/$SOURCE_NAME"
+  double_download "$UPSTREAM"
+  cp -R "$DOTHEY/.core" "$UPSTREAM/$SOURCE_NAME/.core"
+  : > "$UPSTREAM/$SOURCE_NAME/.core/brought.txt"
+  LATEST=$(upstream_with "{\"state\": {\"version\": \"$1\"}}")
+  git -C "$UPSTREAM" update-ref refs/dothey/new "$LATEST"
+}
+
+test_an_upgrade_brings_the_latest_and_records_it() {
+  upstream_ahead 9.8.7
+  hey update
+  assert_succeeded
+  assert_file_exists "$DOTHEY/.core/brought.txt"
+  assert_same "9.8.7 $LATEST" "$(setting '.state | .version + " " + .commit')"
+}
+
+test_an_upgrade_with_nothing_newer_changes_nothing() {
+  upstream_ahead 9.8.7
+  git -C "$UPSTREAM" update-ref refs/dothey/old "$LATEST"
+  given core 'hey::save_state commit "\"$1\""' "$LATEST"
+  cp "$DOTHEY/hey.json" "$SCRATCH/before"
+  hey update
+  assert_succeeded
+  assert_absent "$DOTHEY/.core/brought.txt"
+  assert_unchanged "$SCRATCH/before" "$DOTHEY/hey.json"
+}
+
+test_a_latest_without_a_core_is_refused_and_changes_nothing() {
+  mkdir -p "$UPSTREAM"
+  double_download "$UPSTREAM"
+  LATEST=$(upstream_with '{"state": {"version": "9.8.7"}}')
+  git -C "$UPSTREAM" update-ref refs/dothey/new "$LATEST"
+  cp "$DOTHEY/hey.json" "$SCRATCH/before"
+  hey update
+  assert_status 1
+  assert_unchanged "$SCRATCH/before" "$DOTHEY/hey.json"
+}
+
+test_a_file_that_cannot_be_replaced_leaves_the_version_as_it_was() {
+  upstream_ahead 9.8.7
+  mkdir "$DOTHEY/.core/brought.txt"
+  cp "$DOTHEY/hey.json" "$SCRATCH/before"
+  hey update
+  assert_status 1
+  assert_unchanged "$SCRATCH/before" "$DOTHEY/hey.json"
+}

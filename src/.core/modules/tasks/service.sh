@@ -15,7 +15,7 @@ TASK_CREATED_COLUMN=3
 TASK_UPDATED_COLUMN=4
 
 core.modules.tasks.service::require_template() {
-  [ -f "$TASK_TEMPLATE" ] || hey::abort "The template $(hey::relative "$TASK_TEMPLATE") is missing." "bash hey upgrade restores it."
+  [ -f "$TASK_TEMPLATE" ] || hey::abort "The template $(hey::relative "$TASK_TEMPLATE") is missing." "bash hey update restores it."
 }
 
 core.modules.tasks.service::statuses() {

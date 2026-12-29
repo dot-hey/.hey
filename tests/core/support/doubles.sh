@@ -104,3 +104,12 @@ placed_plugin() {
   jq -n --argjson entries "$entries" --arg id "$name" --arg from "$2" \
     '{plugins: ($entries + [{id: $id, origin: "path:\($from)", ref: "", commit: "", directory: ($id | split("/")[1])}])}' > "$lock"
 }
+
+# Has update take what it downloads from <repository>, with the latest at
+# refs/dothey/new, in place of dotHey's remote.
+double_download() {
+  local file="$DOTHEY/.core/system/update/service.sh" header="core.system.update.service::download() {"
+  awk -v header="$header" -v copy="  cp -R -- '$1/.' \"\$UPDATE_REPOSITORY\"; return" '{ print } $0 == header { print copy; found = 1 } END { exit !found }' "$file" > "$SCRATCH/doubled" \
+    || { bashunit::fail "there's no $header to double"; exit 1; }
+  cp "$SCRATCH/doubled" "$file"
+}

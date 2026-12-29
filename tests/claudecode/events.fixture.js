@@ -306,7 +306,7 @@ export default {
     "hey.commands.setup.tests.ran": { "refresh": true },
     "hey.commands.link.ran": { "refresh": true },
     "hey.commands.migrate.ran": { "refresh": true },
-    "hey.commands.upgrade.ran": { "refresh": true },
+    "hey.commands.update.ran": { "refresh": true },
     "hey.commands.relocate.ran": { "refresh": true },
     "hey.commands.features.create.ran": { "refresh": true },
     "hey.commands.plugins.add.ran": { "refresh": true },
@@ -398,7 +398,7 @@ export default {
     "setup": "setting up dotHey",
     "status": "reading the status",
     "tasks": "tracking tasks",
-    "upgrade": "upgrading dotHey",
+    "update": "updating dotHey",
     "xrays": "working on xrays",
     "metrics": "reading the metrics"
   },

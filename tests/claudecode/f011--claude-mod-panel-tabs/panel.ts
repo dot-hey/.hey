@@ -30,7 +30,7 @@ export const NEWER = { installed: { version: '0.1.11', commit: 'a'.repeat(40) },
 export const SAME = { ...NEWER, latest: NEWER.installed, isNewer: false }
 
 // bash hey's answers for a panel: <more> on top.
-export const answering = (more = {}) => ({ 'context:list --json': LISTING, 'plugins:list --json': PLUGINS, 'upgrade:check --json': SAME, ...more })
+export const answering = (more = {}) => ({ 'context:list --json': LISTING, 'plugins:list --json': PLUGINS, 'update:check --json': SAME, ...more })
 
 // The project's skills and agents, as Claude Code's folders list them.
 export const DIRS = {

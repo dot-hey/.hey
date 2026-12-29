@@ -66,7 +66,7 @@ Related pages: [The security model](../extending/security-model.md) and [Plugins
 
 ## Update
 
-`system/update/` upgrades dotHey's core to the latest version with the `upgrade` command.
+`system/update/` upgrades dotHey's core to the latest version with the `update` command.
 
 - **Scope:** an upgrade modifies only the core. Context files, records, and plugins remain unchanged.
 - **Local changes:** an upgrade replaces the core files, including those modified in the project. Files that are no longer part of dotHey are removed, unless they were modified in the project.

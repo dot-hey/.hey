@@ -61,7 +61,7 @@ EOF
 handle() {
   local name="" statement="" has_name=false has_statement=false has_explanation=false
   local status="$DECISION_DEFAULT_STATUS" status_flag="" superseder="" sections_dir key kind link slug path
-  [ -f "$DECISION_TEMPLATE" ] || framework.console.output::fail "The template $(hey::relative "$DECISION_TEMPLATE") is missing." "bash hey upgrade restores it."
+  [ -f "$DECISION_TEMPLATE" ] || framework.console.output::fail "The template $(hey::relative "$DECISION_TEMPLATE") is missing." "bash hey update restores it."
   framework.helpers.fs::make_temp_dir sections_dir || framework.console.output::fail "Couldn't create a temporary directory; please check free space and \$TMPDIR."
   while [ $# -gt 0 ]; do
     case "$1" in

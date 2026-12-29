@@ -234,17 +234,17 @@ check_existing() {
   for name in "$DOTHEY_DIR" "$ENTRY_FILE"; do
     [ -e "$base/$name" ] || [ -L "$base/$name" ] || continue
     if [ -f "$base/$ENTRY_FILE" ] && can_prompt; then
-      case "$(choose "dotHey is already installed here." "Update it (bash $ENTRY_FILE upgrade)" "Run its setup again (bash $ENTRY_FILE setup)" "Cancel")" in
-        1) exec bash "$base/$ENTRY_FILE" upgrade < /dev/tty ;;
+      case "$(choose "dotHey is already installed here." "Update it (bash $ENTRY_FILE update)" "Run its setup again (bash $ENTRY_FILE setup)" "Cancel")" in
+        1) exec bash "$base/$ENTRY_FILE" update < /dev/tty ;;
         2) exec bash "$base/$ENTRY_FILE" setup < /dev/tty ;;
       esac
       exit 0
     fi
-    fail "$base/$name already exists, so nothing was installed. To update dotHey, run: bash $ENTRY_FILE upgrade; to set it up again: bash $ENTRY_FILE setup"
+    fail "$base/$name already exists, so nothing was installed. To update dotHey, run: bash $ENTRY_FILE update; to set it up again: bash $ENTRY_FILE setup"
   done
 }
 
-# Writes dotHey's own paths for a --dir other than .hey/, as bash hey upgrade
+# Writes dotHey's own paths for a --dir other than .hey/, as bash hey update
 # does for the files it brings.
 rename_paths() {
   local source="$1" file replacement
@@ -369,7 +369,7 @@ record_migrations() {
   set_state migrations "[$list]"
 }
 
-# GitHub archives carry their commit in a pax header; hey upgrade diffs
+# GitHub archives carry their commit in a pax header; hey update diffs
 # against it to know what it may remove. Without it, the first update just
 # removes nothing.
 record_version() {
@@ -378,7 +378,7 @@ record_version() {
   if [ -n "$commit" ]; then
     set_state commit "\"$commit\""
   else
-    warn "Couldn't read the installed version; the first bash hey upgrade won't clean up stale files."
+    warn "Couldn't read the installed version; the first bash hey update won't clean up stale files."
   fi
 }
 

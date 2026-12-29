@@ -141,7 +141,7 @@ function dotheyTab(el, view, on) {
   // A newer dotHey is said right under the version, with no gap
   const update = project.update
   const isNewer = update?.isNewer && RELEASE.test(update.latest?.version || '')
-  const newer = isNewer ? span(el, 'title', '(v' + update.latest.version + ' is out: run bash hey upgrade)') : null
+  const newer = isNewer ? span(el, 'title', '(v' + update.latest.version + ' is out: run bash hey update)') : null
   // READY says nothing; otherwise what's missing, in words, and what to do,
   // right under the version, never the code itself
   const missing = status?.status && !isReady ? missingLines(el, status) : []

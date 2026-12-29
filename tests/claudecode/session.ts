@@ -11,7 +11,7 @@ export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfa
 
 // What Claude Code measures of a session with no answer yet.
 // The commands only the panel runs, which answer nothing unless a test says.
-const QUIET = ['context:list', 'plugins:list', 'upgrade:check']
+const QUIET = ['context:list', 'plugins:list', 'update:check']
 
 export const USAGE = { startedAt: 0, context: { window: 200000 }, rateLimits: [] }
 

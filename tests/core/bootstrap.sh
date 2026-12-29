@@ -16,7 +16,7 @@ esac
 TESTS_DIR="$PWD/tests/core"
 REPOSITORY_DIR="$PWD"
 # The repository's one top-level folder that ships the core: its name is
-# declared only where upgrade reads it.
+# declared only where update reads it.
 for SOURCE_DIR in "$REPOSITORY_DIR"/*/.core/system/bin/hey; do
   SOURCE_DIR="${SOURCE_DIR%/.core/system/bin/hey}"
 done

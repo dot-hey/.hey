@@ -98,7 +98,7 @@ Upgrade dotHey's own files to this version's format.
 ```text
 Runs the migrations still pending, in order: each converts a file dotHey keeps
 in .hey/ from an older format. While one is pending, every command but
-upgrade asks for this one first.
+update asks for this one first.
 
 Usage:
   bash hey migrate [-y, --yes]
@@ -140,18 +140,18 @@ Examples:
   bash hey relocate .hey
 ```
 
-## `upgrade`
+## `update`
 
 Update dotHey's core to its latest version.
 
 ```text
 Updates dotHey's core (.hey/.core/) from
-https://github.com/dot-hey/.hey.git (main) in one step, showing both
-versions. Plugins and your context files are never touched. When the links
-need refreshing, it offers to (at a terminal), or says to run bash hey link.
+https://github.com/dot-hey/.hey.git (main) in one step. Plugins
+and your context files are never touched. When the links need refreshing, it
+offers to (at a terminal), or says to run bash hey link.
 
 Usage:
-  bash hey upgrade [--link [<link options>...]]
+  bash hey update [--link [<link options>...]]
 
 Options:
   --link       Optional. Refresh the links right after, without asking: runs
@@ -160,8 +160,8 @@ Options:
   -h, --help   Show this help.
 
 Examples:
-  bash hey upgrade
-  bash hey upgrade --link -y
+  bash hey update
+  bash hey update --link -y
 
 Notes:
   - A file is deleted only when the installed version had it and the latest
@@ -171,17 +171,17 @@ Notes:
   - Plugins update with bash hey plugins:update.
 ```
 
-## `upgrade:check`
+## `update:check`
 
 Check whether a newer dotHey is out.
 
 ```text
 Asks https://github.com/dot-hey/.hey.git (main) for its latest dotHey
-and compares it with the one installed. Changes nothing. bash hey upgrade
+and compares it with the one installed. Changes nothing. bash hey update
 reaches the remote the same way, and the status panel runs it every hour.
 
 Usage:
-  bash hey upgrade:check [--json]
+  bash hey update:check [--json]
 
 Options:
   --json       Optional. Print {"installed": {"version", "commit"}, "latest":

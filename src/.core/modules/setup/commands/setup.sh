@@ -213,7 +213,7 @@ handle() {
   framework.helpers.fs::make_temp_dir SETUP_WORK || framework.console.output::fail "Couldn't create a temporary directory; please check free space and \$TMPDIR."
   if $confirmed; then
     framework.ui.rule::show
-    UI_SPINNER_PLACE=before framework.ui.spinner::run "$(framework.console.output::bold "Getting dotHey ready for your project…")" core.modules.setup.service::assess "$SETUP_WORK"
+    framework.ui.spinner::run "$(framework.console.output::bold "Getting dotHey ready for your project…")" core.modules.setup.service::assess "$SETUP_WORK"
   else
     core.modules.setup.service::assess "$SETUP_WORK"
   fi || framework.console.output::fail "Couldn't look through the project's harnesses."

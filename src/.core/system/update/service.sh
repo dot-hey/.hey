@@ -40,8 +40,8 @@ core.system.update.service::installed_commit() {
 
 core.system.update.service::download() {
   local old="$1" repository="$UPDATE_REPOSITORY_URL" branch="$UPDATE_BRANCH"
-  git init -q -- "$UPDATE_REPOSITORY"
-  GIT_TERMINAL_PROMPT=0 core.system.update.service::git fetch -q --depth 1 --no-tags "$repository" "+refs/heads/$branch:$UPDATE_NEW_REF"
+  git init -q -- "$UPDATE_REPOSITORY" || return 1
+  GIT_TERMINAL_PROMPT=0 core.system.update.service::git fetch -q --depth 1 --no-tags "$repository" "+refs/heads/$branch:$UPDATE_NEW_REF" || return 1
   [ -z "$old" ] || GIT_TERMINAL_PROMPT=0 core.system.update.service::git fetch -q --depth 1 --no-tags "$repository" "+$old:$UPDATE_OLD_REF" || true
 }
 
@@ -60,6 +60,12 @@ core.system.update.service::latest_of() {
   core.system.update.service::has_commit "$1" || return 1
   UPDATE_LATEST_COMMIT=$(core.system.update.service::git rev-parse --verify "$1^{commit}")
   UPDATE_LATEST_RELEASE=$(core.system.update.service::release_of "$UPDATE_LATEST_COMMIT" "$UPDATE_SOURCE")
+}
+
+# What latest_of read, as people know it: its release (v1.2.3), or its short
+# commit when it ships none.
+core.system.update.service::latest_name() {
+  printf '%s\n' "${UPDATE_LATEST_RELEASE:+v}${UPDATE_LATEST_RELEASE:-${UPDATE_LATEST_COMMIT:0:7}}"
 }
 
 # What is installed and what latest_of read, as JSON: {"installed",

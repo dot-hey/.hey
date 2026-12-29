@@ -46,12 +46,12 @@ test("while something is missing, dotHey says what in words and what to do, neve
 })
 
 test('what is missing sits right under the version and the newer one, before the tips', async ($, on) => {
-  session(on, { status: () => SETTING_UP, answers: answering({ 'upgrade:check --json': NEWER }) })
+  session(on, { status: () => SETTING_UP, answers: answering({ 'update:check --json': NEWER }) })
   await start($)
   const pane = await onTab($, 'dothey')
   const texts = (await pane.findAll({ type: 'Text' })).map((node) => String(node.text))
   const at = (pattern) => texts.findIndex((text) => pattern.test(text))
-  const order = [at(escaped(SETTING_UP.version)), at(/bash hey upgrade/), at(escaped(SETTING_UP.meaning)), at(escaped(SETTING_UP.next)), at(/^─ Tips/)]
+  const order = [at(escaped(SETTING_UP.version)), at(/bash hey update/), at(escaped(SETTING_UP.meaning)), at(escaped(SETTING_UP.next)), at(/^─ Tips/)]
   expect(order.every((index) => index >= 0)).toBe(true)
   expect([...order].sort((a, b) => a - b)).toEqual(order)
 })
@@ -226,18 +226,18 @@ test('a tip shows, and › and ‹ move through them', async ($, on) => {
 })
 
 test('a newer dotHey shows with the command that installs it', async ($, on) => {
-  session(on, { status: () => READY, answers: answering({ 'upgrade:check --json': NEWER }) })
+  session(on, { status: () => READY, answers: answering({ 'update:check --json': NEWER }) })
   await start($)
   const pane = await onTab($, 'dothey')
   expect(await shown(pane, escaped(NEWER.latest.version))).toBe(true)
-  expect(await shown(pane, /bash hey upgrade/)).toBe(true)
+  expect(await shown(pane, /bash hey update/)).toBe(true)
 })
 
 test('the update check runs at the start, every hour, and from its button', async ($, on) => {
   const runs: string[][] = []
   const clock = session(on, { runs, status: () => READY, answers: answering() })
   await start($)
-  const checks = () => runs.filter((argv) => argv.includes('upgrade:check')).length
+  const checks = () => runs.filter((argv) => argv.includes('update:check')).length
   const atStart = checks()
   await clock.advance(HOUR)
   const afterAnHour = checks()
@@ -250,7 +250,7 @@ test('the update check runs at the start, every hour, and from its button', asyn
 
 test('a check that fails keeps the last answer', async ($, on) => {
   let isDown = false
-  const clock = session(on, { status: () => READY, answers: answering({ 'upgrade:check --json': NEWER }), fail: () => isDown })
+  const clock = session(on, { status: () => READY, answers: answering({ 'update:check --json': NEWER }), fail: () => isDown })
   await start($)
   isDown = true
   await clock.advance(HOUR)
@@ -259,21 +259,21 @@ test('a check that fails keeps the last answer', async ($, on) => {
 })
 
 test('no newer dotHey, no update line', async ($, on) => {
-  session(on, { status: () => READY, answers: answering({ 'upgrade:check --json': SAME }) })
+  session(on, { status: () => READY, answers: answering({ 'update:check --json': SAME }) })
   await start($)
   const pane = await onTab($, 'dothey')
-  expect(await shown(pane, /bash hey upgrade/)).toBe(false)
+  expect(await shown(pane, /bash hey update/)).toBe(false)
 })
 
 // Adversarial
 
 test('a latest version that is not a release is not shown', async ($, on) => {
   const crafted = { ...NEWER, latest: { version: '\u001b[2Jrm -rf', commit: 'b'.repeat(40) } }
-  session(on, { status: () => READY, answers: answering({ 'upgrade:check --json': crafted }) })
+  session(on, { status: () => READY, answers: answering({ 'update:check --json': crafted }) })
   await start($)
   const pane = await onTab($, 'dothey')
   expect(await shown(pane, /rm -rf/)).toBe(false)
-  expect(await shown(pane, /bash hey upgrade/)).toBe(false)
+  expect(await shown(pane, /bash hey update/)).toBe(false)
 })
 
 test("a plugin's crafted name shows as plain text on one line", async ($, on) => {

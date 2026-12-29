@@ -58,7 +58,7 @@ While a command runs, dotHey keeps a copy of its core and of the protected setti
 The following changes are never put back:
 
 - Changes that you make while no command is running. A change that you make during a command can be put back with it.
-- Changes made by dotHey's own commands, such as `bash hey upgrade`.
+- Changes made by dotHey's own commands, such as `bash hey update`.
 - Changes from a Git commit that already existed or that comes from a remote, such as when switching branches.
 
 If the copy can't be created, or is deleted during a session, dotHey refuses the commands that it can't check.

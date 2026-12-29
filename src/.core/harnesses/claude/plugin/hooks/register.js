@@ -503,7 +503,7 @@ async function readTips($) {
 // it can't tell: an offline session is no failure, so it's no notice.
 async function checkUpdate($) {
   try {
-    const run = await hey($, ['upgrade:check', '--json'])
+    const run = await hey($, ['update:check', '--json'])
     if (run.exitCode !== 0) return
     const answer = JSON.parse(run.stdout)
     if (answer && typeof answer === 'object') update = answer

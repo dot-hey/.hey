@@ -48,7 +48,7 @@ dotHey organizes its content in three layers:
 - **Tools:** the `hey` command and a set of agent skills. The command creates and numbers records, links files into each harness, and reports which features a decision affects. The skills guide agents through onboarding, planning, testing, and implementation.
 - **Work:** records for features, decisions, notes, and tasks, plus xrays, which hold longer design discussions in a file instead of the chat.
 
-Plugins add support for a specific harness or tech stack. `bash hey upgrade` previews every change of a new version before applying it. dotHey keeps secrets in an untracked `.env` file, sends no data anywhere, and runs on Bash 3.2 or later with standard Unix tools, macOS included.
+Plugins add support for a specific harness or tech stack. `bash hey update` brings the latest version and leaves your context, records, and plugins as they are. dotHey keeps secrets in an untracked `.env` file, sends no data anywhere, and runs on Bash 3.2 or later with standard Unix tools, macOS included.
 
 ## Documentation
 

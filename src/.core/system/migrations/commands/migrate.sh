@@ -10,7 +10,7 @@ usage() {
   cat <<USAGE
 Runs the migrations still pending, in order: each converts a file dotHey keeps
 in $DOTHEY_NAME/ from an older format. While one is pending, every command but
-upgrade asks for this one first.
+update asks for this one first.
 
 Usage:
   bash hey migrate [-y, --yes]

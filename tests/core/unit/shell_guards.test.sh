@@ -95,7 +95,7 @@ test_using_the_core_without_changing_it_goes_ahead() {
     'diff -r src/.core .hey/.core > changes.txt' \
     'rm -rf build && ls .hey/.core' \
     'sed -n 1,5p .hey/.core/DOTHEY.md | tee first.txt' \
-    'bash hey upgrade --link -y'
+    'bash hey update --link -y'
 }
 
 test_the_core_stays_protected_from_wherever_a_command_goes() {

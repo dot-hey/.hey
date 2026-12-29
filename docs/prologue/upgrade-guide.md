@@ -9,7 +9,7 @@ order: 3
 To upgrade dotHey, run one command:
 
 ```sh
-bash hey upgrade
+bash hey update
 ```
 
 Your context, records, and plugins stay as they are. [Updating dotHey](../maintenance/updating.md) describes the process in detail.

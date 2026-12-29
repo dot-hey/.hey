@@ -95,7 +95,7 @@ test("every banner of dotHey's skills is one, opening or closing", () => {
 
 test('only a command that changes the context or the status has them read again', () => {
   const refreshes = (command) => result('Bash', { command }).some((event) => handle(compiled, [event], { stages: [], state: initial(), steps: {} }, reactionTo).some((effect) => effect.type === 'refresh'))
-  for (const command of ['bash hey setup:done context', 'bash hey link -y', 'bash hey features:create X --description y', 'bash hey plugins:add a/b', 'bash hey upgrade']) expect([command, refreshes(command)]).toEqual([command, true])
+  for (const command of ['bash hey setup:done context', 'bash hey link -y', 'bash hey features:create X --description y', 'bash hey plugins:add a/b', 'bash hey update']) expect([command, refreshes(command)]).toEqual([command, true])
   for (const command of ['bash hey tasks:list', 'bash hey', 'bash hey link --help', 'bash hey decisions:impact --term x', 'bash hey frontmatter:show .hey/', 'bash hey status:show']) expect([command, refreshes(command)]).toEqual([command, false])
 })
 
