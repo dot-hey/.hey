@@ -41,6 +41,32 @@ SPINNER_INTERVAL=0.07
 SPINNER_HOLD=3
 RULE_GLYPH="─"
 DEFAULT_COLUMNS=80
+# .hey/ in Braille dots over a dithered field, for a terminal at least
+# LOGO_COLUMNS wide. A letter starts a color, the one at its place (a, b, ...)
+# in LOGO_COLORS (of the 256): lowercase in full, uppercase dimmed. None goes
+# past l, as the m of an escape code would be read as one.
+LOGO_COLUMNS=72
+LOGO_COLORS=(39 33 69 63 99 135 171 207 206 205 204 203)
+LOGO_FULL=(a b c d e f g h i j k l)
+LOGO_DIM=(A B C D E F G H I J K L)
+LOGO=(
+  "  A⠁⠄⠁⠄⠁⠄⠅B⠄⠅⠄⠁⠄⠁⠄⠁C⠄⠁⠄⠁⠄⠁⠄⠁D⠄⠁ ⠁               F⠁ ⠁⠄⠁G⠄⠁⠄⠁⠄⠁⠄⠁H⠄⠁⠄⠁⠄⠁⠄⠁ I⠁ ⠁"
+  "  A⠁⠄⠁⠅⠕B⢅⠕⢅⠕⢅⠕⠅⠕C⠅⠕⠅⠅⠅⠅⠅⠅D⠅⠅⠅⠅⠅⠅⠅⠅E⠄⠅⠄⠅⠄⠅⠄⠅F⠄⠅⠅⠅⠅⠅⠅⠅G⠅⠅⠅⠅⠅⠅⠅⠅H⠅⠁⠁⠁ ⠁ ⠁I⠄⠁ ⠁"
+  "  A⠁⠄⠁⠅B⠅⠅⠕⠅⠕⠅⠕⠅c⢰⣶⣶⣶⡆ C⠑⠅D⠕⠅⠕⠅⠕⠅⠕⢅E⠕⢅⠕⢅⠕⢅⠕⢅F⠕⢅⠕⢅⠕⢅⠕⢅G⠕⢅⠕⢅⠕⠅⠕⠅H⠅⠅h⢠⣿⣿⣿⡟H⢀  I⠁"
+  "  A⠁ B⠁⠅⠁⠅⠁⠅⠅⠅C⠅⠅c⢸⣿⣿⣿⡇   D⠑⠅⠕⠅⠕⠅E⠕⢅⠕⠅⠕⠅⠕⢕F⠕⢕⠕⢕⠕⢕⠕⢕G⠕⢕⠕⢕⠕⢅⠕⢅H⠕⢅⠕ h⣾⣿⣿⡿I⢐⢕⠕⠄"
+  "  A⠁ B⠁⠄⠁⠅⠁⠅⠁C⠅⠁⠅c⢸⣿⣿⣿⣇d⣤⣶⣶⣶⣤ D⠁⠕E⠅⠕⠁e⣠⣤⣶⣶⣶f⣤⣄F⠁⠑⠁f⢤⣤⣤g⣤⡄G⠑⠕⠅g⢠⣤⣤h⣤⡤ H⠁h⣸⣿⣿⣿i⠃I⢕⢕⠕⠅⠁⠄⠁"
+  "  B⠁ ⠁⠄⠁⠄⠁C⠄⠁⠅⠁⠅c⢸⣿⣿d⣿⣿⣿⣿⣿⣿⣿⣿e⡆ E⠁e⣴⣿⣿⣿⡿f⠿⢿⣿⣿⣿⣦  g⢿⣿⣿⣿⡄  ⣿h⣿⣿⣿  ⢠⣿⣿i⣿⡏I⢔⠕⠅⠅⠁ J⠅⠁⠄⠁"
+  "  B⠁ ⠁⠄⠁⠅C⠁⠅⠁⠅⠁⠅c⢸⣿d⣿⣿⡏  ⠘⣿⣿e⣿⣿ ⢸⣿⣿⣿⣯f⣤⣤⣤⣼⣿⣿⣿⡇ g⠘⣿⣿⣿⣷ ⣼h⣿⣿⣿⠃  ⣾⣿i⣿⡿I⢐⢕⠕⠅⠅⢀J⠕⢅⠅⠅⠁⠄⠁"
+  "  B⠁⠄⠁⠅C⠅⠁c⣴⣶⣶⣄C⠁⠅d⢸⣿⣿⣿⡇   e⣿⣿⣿⣿ ⢸⣿⣿f⣿⡿⠿⠿⠿⠿⠿⠿g⠿⠟  ⠘⣿⣿⣿h⣷⣿⣿⣿⠏  ⣼i⣿⣿⣿⠃I⢕⢕⠕⠅ J⢔⢕⢅⠕⠅⠅⠄K⠁"
+  "  B⠁⠅⠅C⢅ c⣿⣿⣿⣿⣿⡇ d⢸⣿⣿⣿⡇D⢄  e⣿⣿⣿⣿E⢐e⠘⢿f⣿⣿⣷⣤⣤⣤⣶⣶g⣶⣶    ⠘⣿h⣿⣿⣿⣿⡟  ⢰i⣿⣿⣿⠇I⢔⠕⠅⠅J⠁⢐⢕⢕⢕⠕⠅⠅K⠅⠁"
+  "  B⠁C⠅⠕⢕⢄c⠙⠿⣿⡿d⠟D⢀⢄d⢸⣿⣿⣿⡇E⢕⠕⠄e⣿⣿⣿⣿E⢐F⢕⠕f⠛⠿⣿⣿⣿⣿g⣿⠿⠛      h⢹⣿⣿⣿⡿H⢀  i⣿⣿⣿⡟I⢐⢕⠕J⠅⠅⢀⠕⢕⢕⢕⠕K⠅⠅⠅⠁"
+  "  C⠁⠅⠕⢕⢝⢵⢄⠑D⠔⢕⠕⢕⠕⠔⠔⢔E⠔⢕⠕⠅ ⠐⠔⢔F⠔⢕⠕⠅ ⠑⠔⢔G⠔⢔⠔⢕⠄  g⢰h⣶⣶⣾⣿⣿⡿H⢀⢕I⠕i⠘⠛⠛⠛I⢀⢕⢕J⠕⠅ ⠅⠕⢕⠕⢕K⠕⠅⠅⠅⠁"
+  "  C⠁⠅⠕⢕⢝⢵D⢝⢵⢄⠁⠑⠅⠁⢁E⢄⠁⠕⠅⠕⠅ ⢄ F⠁⠕⠅⠕⠅   G⠁⠑⠅⠕⠅⠕⠅ h⢸⣿⣿⣿⡿⠟H⢀I⢕⢕⠕⠅⠁⠑⠕⠕J⠕⠅⠅⠁ ⠅⠁⠅K⠕⠅⠕⠅⠅⠅⠁"
+  "  C⠁⠅⠕⢕⠝D⢕⢝⢕⢝⢕⢔⢴⢜E⢵⢝⢕⢔⢔⢔⢔⢔F⢕⠕⢄⠔⠄⠄⠄⠅G⠄⠁⠄        H⠐⢔⠔⢔⠕I⢕⠕⠅⠅⠁   J⠁⠁⠁⠁ ⠁ ⠁K⠅⠁⠅⠁⠅⠁⠄⠁"
+  "  C⠁⠅⠁D⠅⠕⢕⠕⢕⠝⢕⢝E⢕⢝⢕⢝⢕⢝⢕⢕F⢕⢕⢕⠕⢕⠕⢅⠕G⢅⠕⠅⠅⠅⠁⠄⠁H⠄      ⠑I⠅⠕⠅⠅⠁⠁           K⠁ ⠁⠄⠁⠄⠁ L⠁"
+  "  C⠁ D⠁⠅⠁⠅⠕⠅⠕⠅E⠕⠕⠕⠕⠕⠕⠕⠕F⠕⠕⠕⢕⠕⢕⠕⠕G⠕⠅⠕⠅⠕⠅⠕⠅H⠅⠅⠅⠄⠁⠄⠁⠄                  K⠁ ⠁ ⠁ L⠁ ⠁"
+  "    D⠁ ⠁ ⠁ E⠁⠁⠁⠁⠁⠅⠁⠅F⠁⠅⠁⠅⠁⠅⠁⠅G⠁⠅⠁⠅⠁⠅⠁⠅H⠁⠅⠁⠅⠁⠅⠁⠅I⠁⠄⠁⠄⠁⠄⠁ J⠁ ⠁ ⠁ ⠁ K⠁ ⠁ ⠁ ⠁ L⠁ ⠁"
+)
 # The same label as bash hey setup's, which goes on from it.
 READY_LABEL="Getting dotHey ready for your project…"
 PROGRESS_SHOWN=false
@@ -241,8 +267,8 @@ download_and_unpack() {
   tar -xzf "$temp/dothey.tar.gz" -C "$temp/tree"
 }
 
-# Runs "$@" in the background under a rule and READY_LABEL, a spinner before it
-# on a terminal, where both stay until hand_over or clear_progress. Off one,
+# Runs "$@" in the background under the logo, a rule, and READY_LABEL, a spinner
+# before it on a terminal, where the rule and the label stay until hand_over or clear_progress. Off one,
 # the label is a line, left to setup when it runs next and says the same. The
 # output is kept in $log and shown only if it fails.
 spin() {
@@ -251,6 +277,8 @@ spin() {
     columns=$({ stty size < /dev/tty; } 2>/dev/null) || columns=""
     columns="${columns##* }"
     case "$columns" in '' | 0 | *[!0-9]*) columns="$DEFAULT_COLUMNS" ;; esac
+    printf '\n'
+    [ "$columns" -lt "$LOGO_COLUMNS" ] || draw_logo
     printf '%s' "$GRAY"
     printf "$RULE_GLYPH%.0s" $(seq 1 "$columns")
     printf '%s\n' "$RESET"
@@ -271,6 +299,26 @@ spin() {
     sed 's/^/   /' "$log" >&2
     fail "Nothing was installed."
   fi
+}
+
+# The logo and a blank line, without colors where the terminal hasn't the 256.
+draw_logo() {
+  local text index full="" dim=""
+  text=$(printf '%s\n' "${LOGO[@]}")
+  for index in "${!LOGO_COLORS[@]}"; do
+    if has_gradient; then
+      full=$'\033[0;38;5;'"${LOGO_COLORS[index]}m"
+      dim=$'\033[0;2;38;5;'"${LOGO_COLORS[index]}m"
+    fi
+    text="${text//${LOGO_FULL[index]}/$full}"
+    text="${text//${LOGO_DIM[index]}/$dim}"
+  done
+  printf '%s%s\n\n' "$text" "$RESET"
+}
+
+has_gradient() {
+  [ -n "$RESET" ] || return 1
+  case "${TERM-}:${COLORTERM-}" in *256color* | *:truecolor | *:24bit) ;; *) return 1 ;; esac
 }
 
 # Takes the rule and the label off the screen, for what is printed next.
