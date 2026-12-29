@@ -24,16 +24,38 @@ kit::full() {
 }
 
 # dotHey reads every harness's data on each run, so tests that aren't about the
-# other harnesses ship only the generic one (slim), or Claude Code too (claude).
+# other harnesses ship only the generic one (slim), which has no hooks, mod, or
+# rules folder to link, or Claude Code too (claude).
 kit::slim() {
   kit::only "$1" agents
+  stub "$LINK_HOOKS" "$LINK_MOD_SKILLS" "$LINK_RULES"
 }
 
 kit::claude() {
   kit::only "$1" agents claude
 }
 
+# Those two with nothing doubled: for the tests of what the others double, and
+# of what a person does from start to end.
+kit::genuine() {
+  kit::shipping "$1" agents
+}
+
+kit::genuine_claude() {
+  kit::shipping "$1" agents claude
+}
+
+# The <harness…> only, with a few skills, and without what every run does before
+# its own work: sealing each module, and looking up the timezone, the
+# migrations left, and the owners whose commands go unprefixed.
 kit::only() {
+  kit::shipping "$@"
+  stub hey::seal_functions hey::use_timezone kernel::pending_migrations
+  no_unprefixed_owners
+  few_skills
+}
+
+kit::shipping() {
   local place="$1" harness
   shift
   kit::full "$place"
@@ -56,12 +78,16 @@ project::scratch() {
   unset XDG_CONFIG_HOME ZDOTDIR
 }
 
+# The project last checked, which each run need not check again.
+CHECKED=""
+
 # Stops the test unless <folder> is inside the run's, never this repository.
 project::check() {
   local place
+  [ -z "$1" ] || [ "$1" != "$CHECKED" ] || [ -L "$1" ] || return 0
   place=$([ -n "$1" ] && cd -P -- "$1" 2>/dev/null && pwd) || place=""
-  # The run's snapshot of the source sits in its folder, and is no project
-  case "$place/" in "$SOURCE_DIR"/*) ;; "$TESTS_RUN_DIR"/*) return 0 ;; esac
+  # The run's copy of the repository sits in its folder, and is no project
+  case "$place/" in "$REPOSITORY_DIR"/*) ;; "$TESTS_RUN_DIR"/*) return 0 ;; esac
   printf 'the test has no project of its own (%s)\n' "${1:-no folder}" >&2
   bashunit::fail "the test has no project of its own (${1:-no folder})"
   exit 1
@@ -69,6 +95,7 @@ project::check() {
 
 project::at() {
   project::check "$1"
+  CHECKED="$1"
   PROJECT="$1"
   DOTHEY="$PROJECT/.hey"
 }
@@ -109,9 +136,9 @@ scenario::load() {
   SCENARIO="$1" SCENARIO_KIT="${2:-slim}"
   project::scratch
   once "scenario-$1-$SCENARIO_KIT" scenario::build
-  OUTPUT=$(cat "$ONCE/output")
-  ERRORS=$(cat "$ONCE/errors")
-  STATUS=$(cat "$ONCE/status")
+  OUTPUT=$(< "$ONCE/output")
+  ERRORS=$(< "$ONCE/errors")
+  STATUS=$(< "$ONCE/status")
 }
 
 # What scenario <name> led to, to look at only: it's shared.
@@ -149,7 +176,7 @@ run() {
     cd "$PROJECT" && PATH="$PORTABLE_DIR:$PATH" BASH_ENV="$PORTABLE_DIR/bashenv" LC_ALL=C NO_COLOR=1 \
       HEY_INTERNAL_CALL="${HEY_INTERNAL_CALL-1}" "$@" 2> "$SCRATCH/stderr" < "${INPUT:-/dev/null}"
   ) || STATUS=$?
-  ERRORS=$(cat "$SCRATCH/stderr")
+  ERRORS=$(< "$SCRATCH/stderr")
   # A call to something that no longer exists fails too: never let it pass
   # for the refusal a test expects.
   case "$ERRORS" in
@@ -248,6 +275,18 @@ OWN_LINE="Keep this line."
 own_instructions() {
   mkdir -p "$(dirname -- "$PROJECT/$1")"
   printf '# Ours\n\n%s\n' "$OWN_LINE" > "$PROJECT/$1"
+}
+
+# The task <id> titled <title>, <status>, as the file service keeps it.
+task_file() {
+  mkdir -p "$DOTHEY/Tasks"
+  printf -- '---\ntitle: %s\nstatus: %s\ncreated: 2026-01-01 10:00:00\nupdated: 2026-01-01 10:00:00\n---\n\n## Description\n%s\n' \
+    "$2" "$3" "${4:-Something to do.}" > "$DOTHEY/Tasks/$1--$(tr '[:upper:] ' '[:lower:]-' <<< "$2").md"
+}
+
+# Runs migration <name> alone, whatever is recorded.
+migration() {
+  core '. "$MIGRATIONS_DIR/$1.sh"; migrate' "$1"
 }
 
 # An agent dotHey owns, in its format: <name> [<description>] [<body>].

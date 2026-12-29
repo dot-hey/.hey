@@ -64,15 +64,17 @@ Its commands support agents and interfaces, and are not listed in the general he
 
 ## Features
 
-`modules/features/` manages feature documents and the workflow from an idea to tested code. Each stage of the workflow has its own skill:
+`modules/features/` manages feature documents and the workflow from an idea to tested code. These skills cover the stages of the workflow:
 
 | Skill | Purpose |
 |---|---|
 | `hey-document-feature` | Documents the specification of a feature |
 | `hey-draft-feature-plan` | Prepares the implementation plan |
-| `hey-write-feature-tests` | Writes the tests based on the specification |
-| `hey-implement-feature` | Implements the feature based on the tests |
+| `hey-write-feature-tests` | Writes the tests based on the specification, one scenario at a time |
+| `hey-implement-feature` | Implements the feature based on the tests, then verifies and documents the change |
 | `hey-build-full-feature` | Coordinates all stages |
+
+The skills pass the work to each other through the `Implementation Plan` section of the feature file, whose parts are defined in `feature-template.md`.
 
 - **Progress:** dotHey's interfaces display the current stage based on the events announced by these skills. A new or modified stage requires the corresponding events.
 - **Commands:** [`features`](../reference/features.md).

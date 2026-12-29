@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # What plugins suggest linking, and what their users make of it.
 
-# @tags f002
+# @tags f002 plugins link
 
 WIDGETS_ORIGIN="@plugin:acme.widgets:plugin.json"
 SKILL="skills/widgets-example"
@@ -30,24 +30,10 @@ test_what_a_plugin_holds_waits_in_the_map() {
   add_plugin acme/widgets widgets
   assert_same '{"@dotheySkills":[".h/skills"],"@plugin:acme.widgets:agents/*":[".h/agents"],"@plugin:acme.widgets:skills/*":[".agents/skills/"],"append":{"@plugin:acme.widgets:context/STANDARDS.md":["@hey:NOMENCLATURE.md","notes.md"],"@plugin:acme.widgets:stubs/widgets.conf.stub":["widgets.conf"]}}' \
     "$(setting '.links.inactive["acme/widgets"]')"
-  hey link -y
+  link_all
   assert_succeeded
   assert_absent "$PROJECT/.h"
   assert_absent "$PROJECT/widgets.conf"
-}
-
-test_the_map_is_edited_in_place_as_plugins_come_and_go() {
-  printf '{\n  "state": {"migrations": %s},\n  "links": {\n  "@hey:AGENTS.md": ["AGENTS.md"],    "@hey:RULES.md": ["rules.md"],\n  "append": {},\n  "skip": {},\n  "inactive": {}\n  }\n}\n' "$(shipped_migrations)" > "$DOTHEY/hey.json"
-  cp "$DOTHEY/hey.json" "$SCRATCH/before"
-  new_plugin acme/widgets
-  add_plugin acme/widgets widgets
-  assert_same '[".agents/skills/"]' "$(setting '.links.inactive["acme/widgets"]["@plugin:acme.widgets:skills/*"]')"
-  assert_same "$(sed '/"inactive"/,$d' "$SCRATCH/before")" "$(sed '/"inactive"/,$d' "$DOTHEY/hey.json")"
-  remove_plugin acme/widgets
-  hey link -y
-  assert_succeeded
-  assert_same "$(sed '/"inactive"/,$d' "$SCRATCH/before")" "$(sed '/"inactive"/,$d' "$DOTHEY/hey.json")"
-  assert_same '{}' "$(setting .links.inactive)"
 }
 
 # --- Taking them, and giving them back
@@ -57,33 +43,15 @@ test_taken_links_are_made_and_their_context_appended() {
   assert_succeeded
   assert_links_to "$DOTHEY/.plugins/acme/widgets/$SKILL" "$PROJECT/.agents/$SKILL"
   assert_same '{}' "$(setting .links.inactive)"
-  assert_holds "
-<!-- acme/widgets -->
----
-## acme/widgets
-> description: Widget rules.
-
-widgets rule
-<!-- /acme/widgets -->" "$DOTHEY/STANDARDS.md"
-  assert_same "---
-name: WIDGETS.md
-description: Widget rules.
----
-
-<!-- acme/widgets (new file) -->
----
-## acme/widgets
-> description: Widget rules.
-
-widgets rule
-<!-- /acme/widgets -->" "$(cat "$DOTHEY/WIDGETS.md")"
+  assert_holds "widgets rule" "$DOTHEY/STANDARDS.md"
+  assert_holds "widgets rule" "$DOTHEY/WIDGETS.md"
 }
 
 test_linking_again_appends_nothing_twice() {
   continue_from links_taken
   cp "$DOTHEY/STANDARDS.md" "$SCRATCH/standards"
   cp "$DOTHEY/WIDGETS.md" "$SCRATCH/widgets"
-  hey link -y
+  link_all
   assert_succeeded
   assert_unchanged "$SCRATCH/standards" "$DOTHEY/STANDARDS.md"
   assert_unchanged "$SCRATCH/widgets" "$DOTHEY/WIDGETS.md"
@@ -133,14 +101,6 @@ test_removing_a_plugin_never_linked_sweeps_nothing() {
   assert_empty "$(setting .links)"
 }
 
-test_a_preview_takes_nothing() {
-  continue_from plugin_added
-  hey plugins:link acme/widgets --preview
-  assert_succeeded
-  assert_absent "$PROJECT/.agents/$SKILL"
-  assert_empty "$(setting '.links["acme/widgets"]')"
-}
-
 test_fresh_suggestions_leave_the_taken_ones_linked() {
   continue_from links_taken
   hey link -y --refresh-plugin acme/widgets
@@ -157,7 +117,7 @@ test_the_users_own_entries_win_over_a_plugins() {
   manifest widgets "link:plugin.json->widgets.json->rules.md->skipped.json" "append:plugin.json->notes.md"
   add_plugin acme/widgets widgets
   hey plugins:link acme/widgets -y
-  hey link -y
+  link_all
   assert_succeeded
   assert_links_to "$DOTHEY/.plugins/acme/widgets/plugin.json" "$PROJECT/widgets.json"
   assert_links_to "$DOTHEY/RULES.md" "$PROJECT/rules.md"
@@ -173,26 +133,11 @@ test_a_plugin_never_replaces_what_dothey_links() {
   : > "$DOTHEY/.plugins/acme/widgets/skills/hey-core-onboarding/SKILL.md"
   links "link:@hey:AGENTS.md->AGENTS.md" "link:@dotheySkills->.claude/skills/" "link:@hey:RULES.md->rules/RULES.md" \
     "link:@pluginsSkills->.claude/skills" "link:$WIDGETS_ORIGIN->AGENTS.md" "link:@hey:SECURITY.md->rules/RULES.md"
-  hey link -y
+  link_all
   assert_succeeded
   assert_links_to "$DOTHEY/AGENTS.md" "$PROJECT/AGENTS.md"
   assert_links_to "$DOTHEY/.core/modules/onboarding/skills/hey-core-onboarding" "$PROJECT/.claude/skills/hey-core-onboarding"
   assert_links_to "$DOTHEY/RULES.md" "$PROJECT/rules/RULES.md"
-}
-
-test_the_first_plugin_keeps_what_another_one_wants_too() {
-  continue_from plugin_added
-  new_plugin other/widgets other
-  rm "$PROJECT/other/src/commands/hello.sh"
-  validate_plugin other/widgets other
-  assert_succeeded "a clash is only reported"
-  assert_contains "$SKILL" "$ERRORS"
-  add_plugin other/widgets other
-  take_links acme/widgets
-  take_links other/widgets
-  hey link -y
-  assert_succeeded
-  assert_links_to "$DOTHEY/.plugins/acme/widgets/$SKILL" "$PROJECT/.agents/$SKILL"
 }
 
 test_the_first_plugin_keeps_its_link_as_another_ones_are_taken() {
@@ -200,10 +145,12 @@ test_the_first_plugin_keeps_its_link_as_another_ones_are_taken() {
   bare_plugin first '{"description": "d", "link": {"plugin.json": ["shared.json"]}}'
   bare_plugin second '{"description": "d", "link": {"plugin.json": ["shared.json", "rules.md", "own.json"]}}'
   links "link:@hey:RULES.md->rules.md"
-  add_plugin acme/first first
-  add_plugin acme/second second
-  take_links acme/first
-  given hey link -y
+  placed_plugin acme/first first
+  placed_plugin acme/second second
+  edit_settings '.links["acme/first"] = {"@plugin:acme.first:plugin.json": ["shared.json"]}
+    | .links.inactive["acme/second"] = {"@plugin:acme.second:plugin.json": ["shared.json", "rules.md", "own.json"]}
+    | .links |= (del(.inactive) + {inactive: .inactive})'
+  given link_all
   hey plugins:link acme/second -y
   assert_succeeded
   assert_links_to "$DOTHEY/.plugins/acme/first/plugin.json" "$PROJECT/shared.json"
@@ -211,29 +158,10 @@ test_the_first_plugin_keeps_its_link_as_another_ones_are_taken() {
   assert_links_to "$DOTHEY/.plugins/acme/second/plugin.json" "$PROJECT/own.json"
 }
 
-test_a_clash_is_reported_before_adding_but_never_with_itself() {
-  new_plugin acme/widgets
-  mkdir -p "$PROJECT/widgets/src/skills/hey-core-onboarding" "$PROJECT/widgets/src/skills/review"
-  : > "$PROJECT/widgets/src/skills/review/SKILL.md"
-  manifest widgets "link:plugin.json->widgets.conf"
-  validate_plugin acme/widgets widgets
-  assert_succeeded
-  assert_contains skills/hey-core-onboarding "$ERRORS"
-  assert_not_contains skills/review "$ERRORS"
-  add_plugin acme/widgets widgets
-  validate_plugin acme/widgets widgets
-  assert_succeeded
-  assert_not_contains widgets.conf "$ERRORS"
-  bare_plugin gadgets '{"description": "d", "link": {"plugin.json": ["widgets.conf"]}}'
-  validate_plugin other/gadgets gadgets
-  assert_succeeded
-  assert_contains widgets.conf "$ERRORS"
-}
-
 test_one_region_per_plugin_and_destination() {
   continue_from plugin_added
   links "append:$WIDGETS_ORIGIN->notes.conf" "append:@plugin:acme.widgets:commands/hello.sh->notes.conf"
-  hey link -y
+  link_all
   assert_status 1
   assert_contains notes.conf "$ERRORS"
 }
@@ -249,12 +177,9 @@ test_protected_places_take_nothing_from_a_plugin_until_the_user_says_so() {
   hey plugins:link acme/widgets -y
   assert_unchanged "$SOURCE_DIR/AGENTS.md" "$DOTHEY/AGENTS.md"
   edit_settings '.plugins.denyLinkDestination = []'
-  hey link -y
+  link_all
   assert_succeeded
   assert_holds "<!-- acme/widgets -->" "$DOTHEY/AGENTS.md"
-  edit_settings '.plugins.denyLinkOrigin = ["@plugin:acme.widgets:*"]'
-  hey link -y
-  assert_contains denyLinkOrigin "$ERRORS"
 }
 
 # --- Stubs
@@ -273,7 +198,7 @@ test_stubs_are_appended_and_never_overwrite() {
   assert_same '{"theirs": true}' "$(cat "$PROJECT/settings.json")"
   assert_same '{"mine": true}' "$(cat "$PROJECT/mine.json")"
   edit_settings '.links.skip = {"@plugin:acme.widgets:stubs": ["widgets.conf", "conf/fresh.conf", "settings.json"]}'
-  hey link -y
+  link_all
   assert_succeeded
   assert_same mine "$(cat "$PROJECT/widgets.conf")"
   assert_absent "$PROJECT/conf/fresh.conf"

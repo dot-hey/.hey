@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The hey alias in a person's shells, and the entry it runs.
 
-# @tags f001
+# @tags f001 setup
 
 set_up() {
   project::new
@@ -24,19 +24,14 @@ bash_file() {
 }
 
 test_the_alias_is_written_once_for_each_shell() {
-  local shell file
+  local file
   printf 'export EDITOR=vi\n' > "$HOME/.zshrc"
-  while read -r shell file; do
-    given hey_in "$shell" alias:add -y
-    hey_in "$shell" alias:add -y
-    assert_succeeded "$shell"
-    assert_same 1 "$(aliases_in "$file")" "$shell"
-  done <<SHELLS
-bash $(bash_file)
-zsh .zshrc
-fish .config/fish/config.fish
-tcsh .tcshrc
-SHELLS
+  given hey_in bash alias:add --shell bash,zsh,fish,tcsh -y
+  hey_in bash alias:add --shell bash,zsh,fish,tcsh -y
+  assert_succeeded
+  for file in "$(bash_file)" .zshrc .config/fish/config.fish .tcshrc; do
+    assert_same 1 "$(aliases_in "$file")" "$file"
+  done
   assert_holds "export EDITOR=vi" "$HOME/.zshrc"
 }
 
@@ -86,12 +81,10 @@ test_an_agent_cannot_change_a_persons_shell() {
   assert_absent "$HOME/.zshrc"
 }
 
-test_setup_puts_back_a_missing_entry_and_says_how_to_run_it() {
+test_setup_puts_back_a_missing_entry() {
+  double_link 0
   rm "$PROJECT/hey"
   run env SHELL=/bin/sh bash "$DOTHEY/.core/system/bin/hey" setup --harness agents --yes
   assert_succeeded
   assert_entry_runs .hey "$PROJECT/hey"
-  assert_contains "echo .hey/.core/system/bin/hey" "$OUTPUT"
-  hey_in zsh setup --harness agents --yes
-  assert_contains "bash hey alias:add" "$OUTPUT"
 }

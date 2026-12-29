@@ -128,6 +128,12 @@ framework.helpers.json::set() {
   printf '%s\n' "$output"
 }
 
+# <json> laid out as jq prints it, a line per member and element, to write
+# into a document that keeps its format.
+framework.helpers.json::pretty() {
+  framework.helpers.json::set null . "$1"
+}
+
 # <document> without what <path> names, exactly as jq 'del(<path>)' prints
 # it; with --keep-format, only that member or element and its comma are cut.
 framework.helpers.json::delete() {
@@ -621,7 +627,7 @@ framework.helpers.json::read() {
         return
       }
       if (!index(substr(input, SPAN_START[id], KEY_START[id, last] - SPAN_START[id]), "\n")) {
-        splice(SPAN_END[CHILD[id, last]], SPAN_END[CHILD[id, last]], ", " quote(wanted) ": " value)
+        splice(SPAN_END[CHILD[id, last]], SPAN_END[CHILD[id, last]], ", " quote(wanted) ": " reindent(value, indent_at(KEY_START[id, last])))
         return
       }
       inner = indent_at(KEY_START[id, last])

@@ -37,7 +37,7 @@ Check the flags with `bash hey setup --help --json`, apply with `bash hey setup 
 ## 2. Confirm what is left
 When `setup.harnesses` wasn't empty, one plain message first: what the user chose and what is left, e.g. "You set dotHey up for Claude Code and Codex, centralizing your skills. I'll finish it: propose how to split CLAUDE.md, and check every harness reads what moved. Go ahead?"
 
-Skip it when the user's message already asks for setup. If they decline, stop here: change nothing, and report what is still left.
+Skip it when the user's message already asks for setup, or when nothing left would change a file outside `.hey/` (`apply`, `verify`, `unsure:` items to raise). If they decline, stop here: change nothing, and report what is still left.
 
 ## 3. Know the type
 `setup.type` is how the user wants dotHey to treat the project's existing context:

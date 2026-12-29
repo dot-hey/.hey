@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 
+# @tags settings
+
 TOKEN_KEY="HEY_RELEASE_TOKEN_SAMPLE"
 
 set_up() {

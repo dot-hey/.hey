@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 
+# @tags framework
+
 set_up() {
   project::shared
 }

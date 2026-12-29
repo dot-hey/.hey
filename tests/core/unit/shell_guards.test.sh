@@ -3,7 +3,7 @@
 # SC2016: the commands are written for the shell they're sent to.
 # shellcheck disable=SC2016
 
-# @tags f004
+# @tags f004 guards
 
 set_up() {
   project::new

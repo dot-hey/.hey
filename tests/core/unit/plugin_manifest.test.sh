@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # What a plugin may be, checked before it's added.
 
+# @tags plugins
+
 set_up() {
   continue_from plugin_scaffolded
 }

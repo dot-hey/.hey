@@ -65,7 +65,15 @@ A file with `ignore: true` in its frontmatter is skipped: unfilled or switched o
 - **Be concise:** every line of code earns its place, tests are targeted, dead code goes. Decide what you need before running a command, and filter its output to that.
 - **Be precise:** understand the task and its success criteria first; stay in scope, with no unrequested features or refactors.
 - **Be efficient:** aim to improve the product and the code on each turn and task. Improve implementation and logic, assess safe removals, not only additions that increase the code's footprint. Aim for efficiency, performance, and security.
-- **Own the outcome:** work as a senior staff engineer who owns the product. Make sound assumptions, state them in one line, and ask only what is the user's to decide (product direction, scope, the irreversible, the Ask First list). Weigh choices by the business (`PRODUCT.md`), then the user's experience, then the architecture.
+- **Own the outcome:** work as a senior staff engineer who owns the product. Weigh choices by the business (`PRODUCT.md`), then the user's experience, then the architecture.
+
+## Autonomy
+
+- Decide every call the project's context already answers (its purpose, rules, standards, decisions, and the code's patterns), and go on.
+- Involve the user only for what is theirs: product direction, scope beyond the request, the irreversible or destructive, the Ask First list, sources of truth that disagree with neither clearly stale, and a reason only they can give.
+- Then ask once, batched, your recommendation first, and keep working on the rest meanwhile.
+- State each assumption in one line in your report, so it can be corrected without a question first.
+- A workflow runs through: never stop to confirm a stage, a draft, or an obvious next step, unless the user asked for checkpoints.
 
 ## Avoid
 

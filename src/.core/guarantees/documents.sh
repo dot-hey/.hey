@@ -69,7 +69,7 @@ core.guarantees.documents::mended() {
     if [ "$kept" = null ]; then
       framework.helpers.json::delete "$after" .guards --keep-format
     else
-      framework.helpers.json::set "$after" .guards "$kept" --keep-format
+      framework.helpers.json::set "$after" .guards "$(framework.helpers.json::pretty "$kept")" --keep-format
     fi
     return
   fi
@@ -85,7 +85,7 @@ core.guarantees.documents::mended() {
       framework.helpers.json::encoded "$after" ".hooks[\"$event\"][]" | grep -vF -- "$DOCUMENTS_MARK" || true
       printf '%s\n' "$kept" | sed -n "s/^$event"$'\t//p'
     } | paste -sd, -)
-    after=$(framework.helpers.json::set "$after" ".hooks.$event" "[$groups]" --keep-format) || return 1
+    after=$(framework.helpers.json::set "$after" ".hooks.$event" "$(framework.helpers.json::pretty "[$groups]")" --keep-format) || return 1
   done < <(printf '%s\n' "$kept" | cut -f 1 | sort -u)
   printf '%s\n' "$after"
 }

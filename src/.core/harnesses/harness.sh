@@ -32,9 +32,10 @@ core.harnesses.harness::exists() {
   [[ "$1" =~ $HARNESS_ID_PATTERN ]] && [ -f "$HARNESS_DIR/$1/$HARNESS_FILE" ] && [ -f "$HARNESS_DIR/$1/$HARNESS_INTERFACE" ]
 }
 
-# The variable holding <id>'s data, read once, as json::leaves rows.
+# The variable holding <id>'s data, read once, as json::leaves rows: its name
+# into HARNESS_STORE, as every lookup needs it and a subshell each adds up.
 core.harnesses.harness::store() {
-  printf 'HARNESS_LEAVES_%s\n' "${1//-/_}"
+  HARNESS_STORE="HARNESS_LEAVES_${1//-/_}"
 }
 
 # Reads every harness's data once, as the module loads, so lookups run in
@@ -45,15 +46,15 @@ core.harnesses.harness::load() {
   while IFS= read -r id; do
     [ -z "${HARNESS_ONLY-}" ] || [ "$id" = "$HARNESS_ONLY" ] || continue
     leaves=$(framework.helpers.json::leaves "$(cat -- "$HARNESS_DIR/$id/$HARNESS_FILE")" 2>/dev/null) || leaves=""
-    printf -v "$(core.harnesses.harness::store "$id")" '%s' "$leaves"
+    core.harnesses.harness::store "$id"
+    printf -v "$HARNESS_STORE" '%s' "$leaves"
   done < <(core.harnesses.harness::ids)
 }
 
 # The rows of <id>'s data, into HARNESS_ROWS.
 core.harnesses.harness::rows_of() {
-  local store
-  store=$(core.harnesses.harness::store "$1")
-  HARNESS_ROWS="${!store-}"
+  core.harnesses.harness::store "$1"
+  HARNESS_ROWS="${!HARNESS_STORE-}"
 }
 
 # Whether <id>'s harness.json is valid JSON naming the harness.

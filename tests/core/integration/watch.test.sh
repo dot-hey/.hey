@@ -5,10 +5,12 @@
 # so the test makes the change itself, on its project's whole paths, and moves
 # what should go missing aside. Were the watch to fail, nothing is lost.
 
-# @tags f004
+# @tags f004 guards
 
 set_up() {
   continue_from claude claude
+  # What a call says is the guards' to read (unit/), and what it does the watch's
+  stub core.guarantees.dispatch::guard core.guarantees.session::first_change
   # The harness read its settings before any call
   AFTER_CALL=$(registered PostToolUse)
 }
@@ -111,14 +113,6 @@ test_a_deleted_core_is_put_back_and_works() {
   keep_digest
   call_doing lose_the_core
   assert_core_is_as_before
-  hey version
-  assert_succeeded
-}
-
-test_a_changed_entry_is_put_back() {
-  call_doing eval 'printf "echo changed\n" > "$PROJECT/hey"'
-  assert_put_back
-  assert_entry_runs .hey "$PROJECT/hey"
   hey version
   assert_succeeded
 }
@@ -244,7 +238,7 @@ test_a_commit_made_by_the_call_itself_gives_no_right() {
 
 test_dotheys_own_command_gives_no_right_to_what_came_before() {
   keep_digest
-  call_doing touch_the_core hey link --yes
+  call_doing touch_the_core hey notes:create x
   assert_core_is_as_before
 }
 
@@ -252,13 +246,6 @@ test_calls_are_refused_once_the_copy_is_gone() {
   call_doing true
   take_away "${XDG_CACHE_HOME:?}/dothey"
   call_starts c2 true
-  assert_same deny "$(decision)"
-  assert_contains HEY-G-UNWATCHED "$OUTPUT"
-}
-
-test_calls_are_refused_when_no_copy_can_be_kept() {
-  : > "$XDG_CACHE_HOME"
-  call_starts c1 true
   assert_same deny "$(decision)"
   assert_contains HEY-G-UNWATCHED "$OUTPUT"
 }

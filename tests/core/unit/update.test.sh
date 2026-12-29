@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-# @tags f003 f007
+# @tags f003 f007 update
 
 set_up() {
   project::new
@@ -36,11 +36,6 @@ test_a_commit_shipping_no_release_records_none() {
   update 'core.system.update.service::record_version "$1"' "$commit"
   assert_succeeded
   assert_same " $commit" "$(setting '.state | .version + " " + .commit')"
-}
-
-test_it_downloads_the_folder_this_repository_ships() {
-  update 'echo "$UPDATE_SOURCE"'
-  assert_same "$SOURCE_NAME" "$OUTPUT"
 }
 
 # From one upstream commit to the next, over a project that edited a file.

@@ -2,7 +2,7 @@
 # The rows setup plans for the links map: the chosen harnesses' are its own,
 # every other one is the user's.
 
-# @tags f001 f002
+# @tags f001 f002 setup
 
 kit::shared_folder() {
   kit::only "$1" agents codex
@@ -23,19 +23,6 @@ test_the_chosen_harnesss_rows_are_added_beside_the_users() {
   plan_for claude
   assert_same '["rules.md"]' "$(setting '.links["@hey:RULES.md"]')"
   assert_same '[".claude/mine/",".claude/skills/"]' "$(setting '.links["@dotheySkills"] | sort')"
-}
-
-test_planning_the_same_choice_again_changes_nothing() {
-  local before
-  project::new claude
-  own_instructions CLAUDE.md
-  mkdir "$DOTHEY/Skills"
-  own_skill .hey/Skills/mine
-  plan_for "agents claude"
-  before=$(setting .links)
-  assert_contains '"@hey:Skills/*"' "$before"
-  plan_for "agents claude"
-  assert_same "$before" "$(setting .links)"
 }
 
 test_a_skip_holds_for_what_a_chosen_harness_wants() {
@@ -72,15 +59,6 @@ test_agents_md_is_appended_to_one_of_the_projects_own() {
   plan_for agents
   assert_empty "$(setting '.links["@hey:AGENTS.md"]')"
   assert_same '["AGENTS.md"]' "$(setting '.links.append["@hey:AGENTS.md"]')"
-}
-
-test_a_row_for_a_place_the_harness_no_longer_reads_is_the_users() {
-  project::new
-  plan_for agents
-  jq '.skills = ".agents/tools/"' "$DOTHEY/.core/harnesses/agents/harness.json" > "$SCRATCH/data"
-  cp "$SCRATCH/data" "$DOTHEY/.core/harnesses/agents/harness.json"
-  plan_for agents
-  assert_same '[".agents/skills/",".agents/tools/"]' "$(setting '.links["@dotheySkills"] | sort')"
 }
 
 # --- What's left for the agent

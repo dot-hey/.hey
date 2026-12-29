@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 
+# @tags runtime
+
 set_up() {
   project::new
 }
@@ -50,6 +52,7 @@ CASES
 
 test_the_runtime_and_its_guards_are_read_only() {
   local code
+  project::new genuine
   for code in 'guards::link_destination() { :; }' 'hey::use() { :; }' 'kernel::run() { :; }' 'paths::plugins() { :; }' \
     SETTINGS_FILE=/elsewhere HOST_ENV_FILE=/elsewhere \
     'hey::use core.system.link.service; core.system.link.service::plan() { :; }' \

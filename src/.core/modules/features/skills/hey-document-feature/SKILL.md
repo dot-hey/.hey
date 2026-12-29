@@ -12,7 +12,7 @@ metadata:
 ## Goal
 Given a user's description of a feature (in any level of detail), produce a complete, accurate `.hey/Features/fNNN--<slug>.md` entry following `feature-template.md` (bundled with this skill), without making the user do the writing.
 
-**This skill documents the feature. It does not implement it.** Stop once the file is created/updated and confirmed (Process step 10) — do not write, edit, or scaffold any code, even if the original request read like a build request and even if the next step seems obvious. Implementation is a separate, explicit ask; keeping that boundary is what keeps the user in control and token usage low. If you're unsure whether to keep going, stop and ask rather than continuing into implementation.
+**This skill documents the feature. It does not implement it.** On its own, stop once the file is created or updated and reported (Process step 10): write, edit, or scaffold no code, even when the request read like a build request. A build is `hey-build-full-feature`'s, which runs this skill as its first stage and goes on from there.
 
 ## When to invoke
 The user is describing something to build, add, or change that's user- or system-facing in nature — not a one-off code edit. Phrasing varies ("we need X", "let's add Y", "I want the app to Z", "new feature"); treat brevity as a cue to derive more and ask less, not as a reason to skip documenting.
@@ -24,23 +24,24 @@ Inform the user of your invocation of this skill by outputting exactly: 🧮🧮
 Then run `bash hey events:emit hey.work.stage.started stage=specifying`, so dotHey's interfaces show the stage.
 
 ## Process
-1. **Confirm intent.** Unless the user explicitly asked to document/create a feature (or named this skill directly), you're invoking this skill on your own judgment — so before gathering context or drafting anything, ask the user directly whether they want to document this as a new feature. A plain question is enough; this doesn't need a full Interview Tool round. If they agree, proceed. If not, stop this skill and continue as a normal conversation using your default process.
+1. **Know it's a feature.** When the user asked for a feature, named this skill, or `hey-build-full-feature` runs it, go on. Ask whether to document it as a feature only when the request could as well be a one-off edit; if they say no, stop and go on as a normal conversation.
 2. **Survey existing features.** Run `bash hey frontmatter:show .hey/Features/` to get a lightweight index (name + description per file) without reading full file bodies.
-3. **Duplicate check.** From that index, judge whether an existing feature already covers this request. If a plausible match exists: tell the user its path, run a command to dump its content (e.g. `cat <path>`) rather than pasting it into your response, and ask whether to update that file or proceed with documenting a new one. Wait for their choice before continuing.
+3. **Duplicate check.** From that index, judge whether an existing feature already covers this request. Read a plausible match in full, then decide: the same capability → update that file; a distinct one → a new feature, with the match under `Related Features`. Ask only when both readings hold, as that choice sets the scope.
 4. **Gather remaining context.** Read the related context files (`.hey/*.md`) from your context memory/window (only reload them if they aren't present in your context window). Find the decisions that bind the feature: `bash hey decisions:impact --term "<nouns the feature touches>" --scope decisions`, then `bash hey frontmatter:show .hey/Decisions/` for any the terms missed. The accepted ones that apply go in `Related Project Decisions` (`--related-project-decisions`). A new rule that would bind more than this feature is a decision, not a feature detail: offer `hey-document-decision` for it.
 5. **Draft a first pass** at every section of `feature-template.md` using only the request + context gathered. Mark each section **confident**, **best guess**, or **blank/unknown**.
-6. **Collapse gaps into questions** — the smallest set that resolves the "best guess"/"blank" sections. See Interviewing Guidelines.
-7. If there's anything to ask, run **one** Interview Tool round (your harness's tool for asking the user structured questions, or plain chat when it has none). Only run a second round if an answer opens up a genuinely new, material question; don't chain rounds by default.
-8. Fold answers into the draft.
+6. **Settle the gaps yourself.** Resolve each "best guess" and "blank" section from the context, as `DOTHEY.md` → Autonomy says, keeping each guess as an assumption. Only a gap that is the user's to decide (product direction, scope, an Ask First item) becomes a question. See Interviewing Guidelines.
+   Look ahead to building it too: a new dependency, a data model change, or a Critical Path it will need is asked now, so the work isn't interrupted later.
+7. If anything is left to ask, run **one** Interview Tool round (your harness's tool for asking the user structured questions, or plain chat when it has none). A second round only if an answer opens a genuinely new question that is the user's.
+8. Fold answers into the draft. Record each Ask First item the user approved in `Feature-Specific Decisions`, where the later stages look for it.
 9. **Create or update the file.** See Output section below to know how.
-10. **Confirm.** Run a command to dump its content (e.g. `cat <path>`) rather than pasting it into your response. Then report per the reply format in `.hey/.core/REPLIES.md`: ✅ the filepath, 🔷 ask whether the documentation is correct. Proceeding on an unchallenged draft counts as acceptance, but the user must see it first.
+10. **Report.** Per the reply format in `.hey/.core/REPLIES.md`: ✅ the filepath, and the assumptions you made, one line each, for the user to correct if need be. Inside `hey-build-full-feature`, go straight on to its next stage instead.
 
 ## Interviewing Guidelines
 - Never ask about anything explicitly or clearly told by the user.
 - For everything else, propose your own best guess as part of the question rather than asking open-ended. Ground the guess in real context (a similar existing feature, a stated product principle, the obvious default) and say why, briefly.
 - Batch questions into a single Interview Tool call. Only ask them one at a time or across rounds if a later question can't be framed until an earlier one is answered.
-- Target 2–4 questions for a typical feature. If your gap list is longer than that, it usually means the request itself is too vague to document yet — say so, and ask the one clarifying question that unblocks the rest, rather than firing off a long form.
-- If your best guess is the only plausible answer given context, don't turn it into a question — state it as an assumption in the draft instead and let the user correct it when they review.
+- Most features need no question. More than two usually means the request itself is too vague to document yet: ask the one question that unblocks the rest, rather than a long form.
+- A guess the context supports is an assumption, not a question: state it in the draft and the report.
 - The user's answer always overrides your guess. No answer / accepting the draft as shown counts as agreeing with the guess.
 
 Cover these dimensions as relevant:
@@ -63,7 +64,7 @@ The exact shape of a documented feature lives in `feature-template.md` (bundled 
 
 **References.** Every reference to external material (decisions, rules, features, standards, context docs) is the filename alone — list them, one per line. No descriptions, no summaries, no parenthetical explanations of what the file says. If nothing applies, write `None`.
 
-**Feature-Specific Decisions.** Only consequential decisions belong here: a chosen approach or tradeoff that constrains implementation and isn't already visible elsewhere in the doc. Do not restate anything the BDD scenarios already define — a branch, a fork, an error path, or a validation rule expressed as Given/When/Then is not a decision. Most features have none; write `None` rather than inventing entries.
+**Feature-Specific Decisions.** Only consequential decisions belong here: a chosen approach or tradeoff that constrains implementation and isn't already visible elsewhere in the doc. Do not restate anything the BDD scenarios already define — a branch, a fork, an error path, or a validation rule expressed as Given/When/Then is not a decision. Ask First items the user approved belong here too. Most features have none; write `None` rather than inventing entries.
 
 **Specification content.** The Specification is the golden path plus the edge and adversarial cases that follow from the product, and nothing else.
 
@@ -102,4 +103,4 @@ Your very last step before exiting the feature is to inform the user of task com
 
 Then, unless `hey-build-full-feature` runs this skill, run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card. The chain closes it once, at its end.
 
-Then stop. Do not go on to implement the feature, plan the implementation, or touch any code — this skill's job ends at the documented file. Wait for the user to separately ask for implementation.
+Then stop, unless `hey-build-full-feature` runs this skill: it goes on to the plan. On its own, this skill never plans, implements, or touches code.

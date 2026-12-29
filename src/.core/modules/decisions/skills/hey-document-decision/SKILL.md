@@ -12,7 +12,7 @@ metadata:
 ## Goal
 Produce `.hey/Decisions/dNNN--<slug>.md` from a decision the user has made, following `decision-template.md` (bundled alongside this skill).
 
-**This skill documents the decision. It does not implement it.** Stop once the file is written and confirmed. Features the decision contradicts get reported, never edited.
+**This skill documents the decision. It does not implement it.** Stop once the file is written and reported. Features the decision contradicts get reported, never edited.
 
 ## Before Start
 
@@ -20,8 +20,8 @@ Output exactly: 🔏🔏🔏 BEGIN DOCUMENTING DECISION
 
 ## Process
 
-### 1. Confirm intent
-If the user did not explicitly ask to document a decision, ask before doing any work. If they decline, stop and continue as a normal conversation.
+### 1. Know it's settled
+A decision is the user's to make; recording it is yours. When they asked to document it, or stated a rule as settled ("from now on we always…"), go on. Ask only when it's unclear whether they settled it or are thinking aloud; if they're not settling it, stop and go on as a normal conversation.
 
 ### 2. Establish the decision
 A decision is a rule that constrains future work, plus the reason it exists. You need three things:
@@ -38,10 +38,10 @@ bash hey frontmatter:show .hey/Decisions/
 ```
 Sort every hit into one case:
 
-- **Duplicate** — already recorded. Show the user (`cat <path>`), ask whether to update it instead, and wait. Updating prose has no tool: edit the file, keep its number, bump `modified`.
+- **Duplicate** — already recorded. Update it instead of creating one, and say so in the report. Updating prose has no tool: edit the file, keep its number, bump `modified`.
 - **Influence** — shaped this one → `## Influenced By`.
-- **Replacement** — this one takes over → retire it with `bash hey decisions:update <NNN> --status superseded --by <new NNN>`, only with the user's agreement and only once the new decision has a number.
-- **Partial change** — narrows it, adds an exception, makes it conditional → **stop and ask**: edit that decision, or supersede and rewrite it. Never record this as a link; the old decision would go on reading `accepted` while being wrong, in the file people actually read.
+- **Replacement** — this one takes over, as the user's new rule says → retire it with `bash hey decisions:update <NNN> --status superseded --by <new NNN>` once the new decision has a number, and name it in the report.
+- **Partial change** — narrows it, adds an exception, makes it conditional → edit that decision in place when the user's words only bound it, or supersede and rewrite it when its rule itself changed, and name which in the report. Ask only when the user's words fit both. Never record this as a link; the old decision would go on reading `accepted` while being wrong, in the file people actually read.
 
 Only open a decision in full to corroborate your findings, or when the index cannot settle which case applies.
 
@@ -63,7 +63,7 @@ Sort every hit:
 No hits is an answer, not a failed search.
 
 ### 5. Fill the gaps
-Draft every part of the template, marking each **confident**, **best guess**, or **blank**. Collapse the blanks into one Interview Tool round (your harness's tool for asking the user structured questions, or plain chat when it has none). A second round only if an answer opens a genuinely new question.
+Draft every part of the template from the user's words and the context, as `DOTHEY.md` → Autonomy says. Ask only what only the user can give: the reason and its cost when they gave none, and a boundary their words leave open. Ask in one Interview Tool round (your harness's tool for asking the user structured questions, or plain chat when it has none). A second round only if an answer opens a genuinely new question.
 
 ### 6. Write
 ```sh
@@ -71,13 +71,13 @@ bash hey decisions:create --help
 ```
 Run it rather than writing the file yourself; never construct the filename or number.
 
-### 7. Verify, then confirm
+### 7. Verify, then report
 ```sh
 bash hey decisions:check
 ```
 Then `cat` the file, print its path, and state which decisions shaped it, which it supersedes, and which features it **contradicts** — named, with the specific conflict.
 
-The contradictions are the only part needing the user's judgment; the rest is filing. Ask whether it is correct. An unchallenged draft counts as accepted, but they must see it first.
+The contradictions are the only part needing the user's judgment; the rest is filing. Name each one as a 🔷 action for the user, and nothing else.
 
 ## Criteria
 - **References** — pass numbers (`002`, `7`) and let the scripts resolve and link them. Never hand-write a link.
@@ -86,7 +86,7 @@ The contradictions are the only part needing the user's judgment; the rest is fi
 
 ## Interviewing
 - Never ask what the user already told you.
-- Put your best guess in the question, grounded in something real, and say why briefly. Target 2–4, in one batch.
+- Put your best guess in the question, grounded in something real, and say why briefly. Usually one question is enough, in one batch.
 - The tradeoff is the question most worth asking: users skip it, and it is what makes the decision defensible later.
 - If your guess is the only plausible answer, state it as an assumption instead of asking.
 - The user's answer always overrides your guess.
@@ -95,6 +95,6 @@ The contradictions are the only part needing the user's judgment; the rest is fi
 
 Output exactly: ✅✅✅ DONE DOCUMENTING DECISION
 
-Then run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card.
+Then, unless another skill's work is under way (such as a feature being built), run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card. That work closes it once, at its own end.
 
-Then stop. Implementing the decision, refactoring to comply with it, or editing the features it affects are separate, explicit asks.
+Then stop, or go on with the work under way. Implementing the decision, refactoring to comply with it, or editing the features it affects are separate, explicit asks.

@@ -26,4 +26,6 @@ cp -a "$MOD_DIR/." "$workspace/"
 mkdir "$workspace/tests"
 cp -a "$TESTS_DIR/." "$workspace/tests/"
 rm -f -- "$workspace/tests/run.sh"
+# From there, so claude never opens this project or writes its settings.
+cd "$workspace"
 claude plugin test "$workspace"

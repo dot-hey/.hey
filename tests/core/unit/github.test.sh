@@ -2,6 +2,8 @@
 # GitHub, through gh first and its API after, both doubled: nothing here
 # leaves the machine.
 
+# @tags framework github
+
 TOKEN="hidden-token"
 # The issue both doubles know, as dotHey's row for it.
 ISSUE_ROW=$'7\tOPEN\ttask\t2026-01-01T00:00:00Z\t2026-01-02T00:00:00Z\tA task'

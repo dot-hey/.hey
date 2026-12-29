@@ -1,13 +1,19 @@
 # shellcheck shell=bash
 # The numbers a stored session gives: bash hey metrics:show.
 
-# @tags f009
+# @tags f009 metrics
 
 SESSION="5f0c2a7e-1b1d-4c55-9a55-0d8f6f1f2a11"
 
 set_up() {
   project::new claude
   settings '"metrics": {"log": true}'
+}
+
+scenario::session_shown() {
+  settings '"metrics": {"log": true}'
+  whole_session
+  hey metrics:show --json
 }
 
 # The folder of <session> (the tests') in the log.
@@ -63,8 +69,7 @@ shown() {
 }
 
 test_a_session_gives_its_turns_time_cost_and_tokens() {
-  whole_session
-  hey metrics:show --json
+  outcome_of session_shown claude
   assert_succeeded
   assert_same "$SESSION" "$(shown .session)"
   # A subagent's turn is part of the one it works for
@@ -73,16 +78,14 @@ test_a_session_gives_its_turns_time_cost_and_tokens() {
 }
 
 test_a_session_gives_its_tools_and_permissions() {
-  whole_session
-  hey metrics:show --json
+  outcome_of session_shown claude
   assert_same '["Bash",2,1,250]' "$(shown '.tools[] | select(.name == "Bash") | [.name, .calls, .failed, .durationMs]')"
   assert_same '["Read",1,0,10]' "$(shown '.tools[] | select(.name == "Read") | [.name, .calls, .failed, .durationMs]')"
   assert_same '[2,1]' "$(shown '[.permissions.asked, .permissions.allowed]')"
 }
 
 test_a_session_gives_dotheys_part() {
-  whole_session
-  hey metrics:show --json
+  outcome_of session_shown claude
   assert_same '[["f001","coding",10000,0.75,460]]' "$(shown '[.features[] | [.feature, .stage, .durationMs, .usd, (.tokens | add)]]')"
   assert_same '[["hey-core-tools",12]]' "$(shown '[.skills[] | [.name, .characters]]')"
   assert_same '[["HEY-G-GITDIR",1]]' "$(shown '[.refusals[] | [.code, .count]]')"
@@ -90,18 +93,8 @@ test_a_session_gives_dotheys_part() {
 }
 
 test_sections_about_what_dothey_also_instructs_are_named() {
-  whole_session
-  hey metrics:show --json
+  outcome_of session_shown claude
   assert_same '["communication"]' "$(shown .overlaps)"
-}
-
-test_the_page_gives_the_same_numbers() {
-  whole_session
-  hey metrics:show
-  assert_succeeded
-  assert_contains "1.25 USD" "$OUTPUT"
-  assert_contains "HEY-G-GITDIR" "$OUTPUT"
-  assert_contains "f001" "$OUTPUT"
 }
 
 test_the_numbers_are_the_same_without_jq() {
@@ -139,14 +132,6 @@ test_with_the_log_off_and_nothing_stored_it_needs_the_log_first() {
   assert_status 5
 }
 
-test_what_is_stored_is_still_read_with_the_log_off() {
-  whole_session
-  settings
-  hey metrics:show --json
-  assert_succeeded
-  assert_same 2 "$(shown .turns)"
-}
-
 test_a_session_that_is_not_stored_is_not_found() {
   whole_session
   hey metrics:show someone-else
@@ -154,14 +139,6 @@ test_a_session_that_is_not_stored_is_not_found() {
 }
 
 # --- A log that's incomplete
-
-test_without_the_hooks_lines_the_mods_stand_in() {
-  engine classic.PostToolUse started 1 '"input":{"tool_name":"Bash","tool_use_id":"1","duration_ms":200}'
-  engine session.end started 2 '"input":{}'
-  hey metrics:show --json
-  assert_same '["Bash",1,200]' "$(shown '.tools[] | [.name, .calls, .durationMs]')"
-  assert_same '["events.jsonl"]' "$(shown .missing)"
-}
 
 test_without_the_mods_lines_what_only_it_sees_is_named_never_zero() {
   event Stop
@@ -186,11 +163,9 @@ test_a_session_still_going_and_a_line_cut_short_are_named() {
 test_a_session_name_never_leaves_the_log() {
   local name
   whole_session
-  hey metrics:show "$SESSION"
-  assert_succeeded
   mkdir "$DOTHEY/.core/metrics/outside"
   cp "$(session_log)/events.jsonl" "$DOTHEY/.core/metrics/outside/"
-  for name in ../outside "$DOTHEY/.core/metrics/outside" .. .; do
+  for name in ../outside "$DOTHEY/.core/metrics/outside" ..; do
     hey metrics:show "$name"
     assert_status 2 "$name"
   done

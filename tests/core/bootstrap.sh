@@ -8,6 +8,11 @@ if [ -z "${TESTS_RUN_DIR-}" ]; then
   exit 1
 fi
 
+# The copy the run made of the repository, never the repository itself.
+case "$PWD/" in
+  "$TESTS_RUN_DIR"/*) ;;
+  *) echo "The tests only run from the copy tests/core/run.sh makes." >&2; exit 1 ;;
+esac
 TESTS_DIR="$PWD/tests/core"
 REPOSITORY_DIR="$PWD"
 # The repository's one top-level folder that ships the core: its name is
@@ -16,14 +21,6 @@ for SOURCE_DIR in "$REPOSITORY_DIR"/*/.core/system/bin/hey; do
   SOURCE_DIR="${SOURCE_DIR%/.core/system/bin/hey}"
 done
 SOURCE_NAME="${SOURCE_DIR##*/}"
-# The source as the run found it: every test reads this copy, so an edit made
-# while the suite runs can't make a test compare against two versions.
-SOURCE_SNAPSHOT="$TESTS_RUN_DIR/source/$SOURCE_NAME"
-if [ ! -d "$SOURCE_SNAPSHOT" ]; then
-  mkdir -p "${SOURCE_SNAPSHOT%/*}" && cp -a "$SOURCE_DIR" "$SOURCE_SNAPSHOT.partial-$$" \
-    && { mv "$SOURCE_SNAPSHOT.partial-$$" "$SOURCE_SNAPSHOT" 2>/dev/null || rm -rf "$SOURCE_SNAPSHOT.partial-$$"; } || exit 1
-fi
-SOURCE_DIR="$SOURCE_SNAPSHOT"
 
 # The least a supported system has: GNU-only commands fail, and so do bash 4's
 # builtins.
@@ -49,6 +46,6 @@ export TESTS_GIT PATH="$SAFE_DIR:$PATH"
 mkdir -p "$TESTS_RUN_DIR/home"
 export HOME="$TESTS_RUN_DIR/home" XDG_CACHE_HOME="$TESTS_RUN_DIR/home/.cache"
 
-for SUPPORT_FILE in once project assertions plugins hooks guarantees docs scenarios; do
+for SUPPORT_FILE in once project assertions plugins hooks guarantees doubles scenarios; do
   . "$TESTS_DIR/support/$SUPPORT_FILE.sh"
 done

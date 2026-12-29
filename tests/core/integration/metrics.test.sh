@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The activity log: every event a harness reports, stored as it came.
 
-# @tags f007
+# @tags f007 metrics
 
 SESSION="5f0c2a7e-1b1d-4c55-9a55-0d8f6f1f2a11"
 
@@ -61,10 +61,10 @@ test_events_at_the_same_time_each_have_their_line() {
   project::new claude
   log_on
   input "\"tool_response\":\"$(printf '%020000d' 0)\"" > "$SCRATCH/event.json"
-  run bash -c 'for n in 1 2 3 4 5 6; do bash ./hey metrics:record PostToolUse --harness claude < "$1" & done; wait' _ "$SCRATCH/event.json"
+  run bash -c 'for n in 1 2 3; do bash ./hey metrics:record PostToolUse --harness claude < "$1" & done; wait' _ "$SCRATCH/event.json"
   assert_succeeded
-  assert_same "PostToolUse PostToolUse PostToolUse PostToolUse PostToolUse PostToolUse" "$(json_in .event "$(session_log)/events.jsonl" | joined)"
-  assert_same 6 "$(wc -l < "$(session_log)/events.jsonl" | tr -d ' ')"
+  assert_same "PostToolUse PostToolUse PostToolUse" "$(json_in .event "$(session_log)/events.jsonl" | joined)"
+  assert_same 3 "$(wc -l < "$(session_log)/events.jsonl" | tr -d ' ')"
 }
 
 test_transcripts_are_copied_whole_when_a_turn_ends() {

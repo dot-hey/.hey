@@ -20,8 +20,10 @@ The tests run on [bashunit](https://bashunit.com), included in `lib/`. They also
 bash tests/core/run.sh tests/core/unit/json.test.sh      # one test file
 bash tests/core/run.sh --filter help                # the tests whose name contains "help"
 bash tests/core/run.sh --tag f004                   # the tests of one feature
+bash tests/core/run.sh --tag guards                 # the tests of one area
 bash tests/core/run.sh --suite unit                 # one suite
-bash tests/core/run.sh --run-full-test-suite        # all of the core's tests, with shellcheck
+bash tests/core/lint.sh                             # shellcheck, on the scripts that changed
+bash tests/core/run.sh --run-full-test-suite        # all of the core's tests
 ```
 
 Each harness's tests are a suite apart, with a runner of their own, and no part of the full suite: `bash tests/claudecode/run.sh` runs the Claude Code mod's.
@@ -30,12 +32,11 @@ Each harness's tests are a suite apart, with a runner of their own, and no part 
 
 | Suite | What it tests |
 |---|---|
-| `static` | The source and the docs, without running them: the architecture rules, the links, and shellcheck |
 | `unit` | One module at a time. Anything outside dotHey, such as GitHub, is replaced by a double |
 | `integration` | One command at a time, on a real project |
-| `e2e` | Several commands in a row, as a person runs them: the installation, the relocation, and the life of a plugin |
+| `e2e` | Several commands in a row, as a person runs them: the installation, the relocation, and a first session |
 
-Add each test to the lowest suite that can prove the behavior. The helpers in `tests/core/support/` create a project for each test. When several tests check the result of the same slow command, define it once as a scenario: it runs once, and each test reads its result.
+Add each test to the lowest suite that can prove the behavior. The helpers in `tests/core/support/` create a project for each test. The suite runs from a copy of the repository, so your own files and settings never change. Where `setup`, `link`, or a plugin's install isn't what you test, use a double from `tests/core/support/doubles.sh`. When several tests check the result of the same slow command, define it once as a scenario: it runs once, and each test reads its result. Tag each file with its features and its area (`# @tags f004 guards`); `bash tests/core/run.sh --list-tags` prints the tags.
 
 ## Releasing
 

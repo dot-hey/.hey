@@ -30,17 +30,25 @@ test('the work emits its stages; the progress listener follows', () => {
   expect(state).toEqual({ current: 'coding', reached: ['specifying', 'planning', 'writing-tests', 'coding'] })
 })
 
-test('tests, failures, docs and the finish follow coding', () => {
-  let { state } = emit(initial(), 'hey.work.stage.started stage=coding')
-  state = tool(state, 'Bash', { command: 'npm test' }).state
-  expect(state.current).toBe('running-tests')
-  state = after(state, 'Bash', { command: 'npm test' }, { isError: true }).state
-  expect(state.current).toBe('coding')
-  state = tool(state, 'Edit', { file_path: '/p/.hey/Features/f006--x.md' }).state
-  expect(state.current).toBe('documenting')
-  state = emit(state, 'hey.work.finished').state
-  expect(state.current).toBe('done')
-  expect(state.reached).toContain('reporting')
+test('a TDD loop goes back and forth between writing tests and coding', () => {
+  let { state } = emit(initial(), 'hey.work.stage.started stage=writing-tests')
+  for (const name of ['a', 'b']) {
+    state = tool(state, 'Write', { file_path: '/p/tests/' + name + '.test.sh' }).state
+    expect(state.current).toBe('writing-tests')
+    state = tool(state, 'Edit', { file_path: '/p/src/' + name + '.js' }).state
+    expect(state.current).toBe('coding')
+  }
+})
+
+test('docs and the finish follow verifying', () => {
+  for (const path of ['/p/.hey/Features/f006--x.md', '/p/.hey/TECHSTACK.md', '/p/docs/guide/login.md', '/p/README.md']) {
+    let { state } = emit(initial(), 'hey.work.stage.started stage=verifying')
+    state = tool(state, 'Edit', { file_path: path }).state
+    expect(state.current).toBe('documenting')
+    state = emit(state, 'hey.work.finished').state
+    expect(state.current).toBe('done')
+    expect(state.reached).toContain('reporting')
+  }
 })
 
 test('the declared listener gives steps, toasts and refreshes', () => {
@@ -79,7 +87,7 @@ test('a summary counts the stages', () => {
 
 test('inferred stages never start the work', () => {
   expect(tool(initial(), 'Bash', { command: 'npm test' }).state).toEqual(initial())
-  expect(tool(initial(), 'Edit', { file_path: '/p/src/a.js' }).state).toEqual(initial())
+  for (const path of ['/p/src/a.js', '/p/tests/a.test.sh', '/p/docs/guide/login.md', '/p/.hey/Features/f006--x.md']) expect(tool(initial(), 'Edit', { file_path: path }).state).toEqual(initial())
   expect(run(initial(), derive(compiled, 'reply', { text: '✅ Done' })).state).toEqual(initial())
 })
 
@@ -88,10 +96,42 @@ test('a record edit before coding moves nothing', () => {
   expect(state.current).toBe('specifying')
 })
 
-test('a test file while writing tests stays there; code moves to coding', () => {
-  const writing = emit(initial(), 'hey.work.stage.started stage=writing-tests').state
-  expect(tool(writing, 'Write', { file_path: '/p/tests/a.test.sh' }).state.current).toBe('writing-tests')
-  expect(tool(writing, 'Edit', { file_path: '/p/src/a.js' }).state.current).toBe('coding')
+test('a test run moves nothing, passed or failed, before verifying', () => {
+  for (const stage of ['writing-tests', 'coding']) {
+    let { state } = emit(initial(), 'hey.work.stage.started stage=' + stage)
+    state = tool(state, 'Bash', { command: 'npm test' }).state
+    state = after(state, 'Bash', { command: 'npm test' }, { isError: true }).state
+    expect(state.current).toBe(stage)
+  }
+})
+
+test('verifying lasts while the tests run and pass, and goes back to coding when they fail', () => {
+  const verifying = emit(initial(), 'hey.work.stage.started stage=verifying').state
+  const running = tool(verifying, 'Bash', { command: 'npm test' }).state
+  expect(running.current).toBe('verifying')
+  expect(after(running, 'Bash', { command: 'npm test' }).state.current).toBe('verifying')
+  expect(after(running, 'Bash', { command: 'npm test' }, { isError: true }).state.current).toBe('coding')
+})
+
+test('a bug found while verifying goes back to its test, then to its code', () => {
+  const verifying = emit(initial(), 'hey.work.stage.started stage=verifying').state
+  const testing = tool(verifying, 'Write', { file_path: '/p/tests/a.test.sh' }).state
+  expect(testing.current).toBe('writing-tests')
+  expect(tool(testing, 'Edit', { file_path: '/p/src/a.js' }).state.current).toBe('coding')
+})
+
+test("the feature's doc or a docs page changed before verifying moves nothing", () => {
+  for (const stage of ['writing-tests', 'coding']) {
+    const { state } = emit(initial(), 'hey.work.stage.started stage=' + stage)
+    for (const path of ['/p/.hey/Features/f006--x.md', '/p/.hey/TECHSTACK.md', '/p/docs/guide/login.md', '/p/README.md']) {
+      expect(tool(state, 'Edit', { file_path: path }).state.current).toBe(stage)
+    }
+  }
+})
+
+test('code in a folder named docs is code', () => {
+  const verifying = emit(initial(), 'hey.work.stage.started stage=verifying').state
+  expect(tool(verifying, 'Edit', { file_path: '/home/me/docs/app/src/a.js' }).state.current).toBe('coding')
 })
 
 test('the first stage starts the work over; an unknown stage moves nothing', () => {

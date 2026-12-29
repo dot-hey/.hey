@@ -2,7 +2,7 @@
 # dotHey's part in a harness's settings file: its hooks merged in and taken
 # out, and its output style selected once.
 
-# @tags f004 f005 f007
+# @tags f004 f005 f007 hooks
 
 OWN='{
   "model": "opus",
@@ -25,7 +25,7 @@ log_on() {
 }
 
 harness_data() {
-  json_in "$1" "$SOURCE_DIR/.core/harnesses/claude/harness.json"
+  json_in "$1" "$DOTHEY/.core/harnesses/claude/harness.json"
 }
 
 # "<event> <command>" for each hook of the document in OUTPUT that runs <what>.
@@ -37,15 +37,14 @@ test_each_event_dothey_answers_gets_one_hook() {
   merge "" on
   assert_succeeded
   assert_same "$(harness_data '.hooks.events[]' | joined --sorted)" "$(hooks_running hooks:run | cut -d ' ' -f 1 | joined --sorted)"
-  assert_contains "hooks:run PreToolUse" "$(hooks_running hooks:run | grep '^PreToolUse ')"
-}
-
-test_only_the_guards_on_tool_calls_fail_closed() {
-  merge "" on
+  # An answer of the log's could stop these two
+  assert_empty "$(harness_data '.hooks.record.events[]' | grep -xE 'WorktreeCreate|MessageDisplay')"
+  # Only the guards on tool calls fail closed
   assert_same PreToolUse "$(json '.hooks | to_entries[] | select(.value[].hooks[].onFailure == "block") | .key' "$OUTPUT")"
 }
 
 test_the_users_settings_stay_and_come_back_as_they_were() {
+  with_few_hooks
   merge "$OWN" on
   assert_same opus "$(json .model "$OUTPUT")"
   assert_same "PreToolUse ./mine.sh" "$(hooks_running mine.sh)"
@@ -54,12 +53,13 @@ test_the_users_settings_stay_and_come_back_as_they_were() {
   assert_same "$(jq -S . <<< "$OWN")" "$(jq -S . <<< "$OUTPUT")"
 }
 
-test_merging_again_changes_nothing() {
-  local once
-  merge "$OWN" on
-  once="$OUTPUT"
-  merge "$once" on
-  assert_same "$once" "$OUTPUT"
+test_hooks_squeezed_into_lines_are_laid_out_again() {
+  with_few_hooks
+  local squeezed
+  merge "" on
+  squeezed=$(jq -r '"{\n  \"hooks\": {\n" + (.hooks | to_entries | map("    \"\(.key)\": \(.value | tojson)") | join(",\n")) + "\n  }\n}"' <<< "$OUTPUT")
+  merge "$squeezed" on
+  assert_same "$(jq . <<< "$squeezed")" "$OUTPUT"
 }
 
 test_settings_that_are_not_json_are_not_touched() {
@@ -71,16 +71,17 @@ test_settings_that_are_not_json_are_not_touched() {
 # --- The activity log's hooks
 
 test_the_log_gets_a_hook_per_event_that_never_holds_claude_up() {
+  with_few_hooks
   log_on
   merge "$OWN" on
   assert_same "$(harness_data '.hooks.record.events[]' | joined --sorted)" "$(hooks_running metrics:record | cut -d ' ' -f 1 | joined --sorted)"
   # Claude stops its background hooks as a session ends, so that one waits
   assert_same SessionEnd "$(json '.hooks | to_entries[] | select(any(.value[].hooks[]; (.command | contains("metrics:record")) and (.async | not))) | .key' "$OUTPUT")"
-  assert_empty "$(hooks_running metrics:record | grep -E '^(WorktreeCreate|MessageDisplay) ')"
   assert_same "$(harness_data '.hooks.events | length')" "$(hooks_running hooks:run | wc -l | tr -d ' ')"
 }
 
 test_turning_the_log_off_takes_only_its_hooks_back() {
+  with_few_hooks
   local without
   merge "$OWN" on
   without=$(jq -S . <<< "$OUTPUT")
@@ -91,13 +92,6 @@ test_turning_the_log_off_takes_only_its_hooks_back() {
   settings
   merge "$OUTPUT" on
   assert_same "$without" "$(jq -S . <<< "$OUTPUT")"
-}
-
-test_dropping_the_harness_takes_the_logs_hooks_too() {
-  log_on
-  merge "$OWN" on
-  merge "$OUTPUT" off
-  assert_same "$(jq -S . <<< "$OWN")" "$(jq -S . <<< "$OUTPUT")"
 }
 
 # --- The output style

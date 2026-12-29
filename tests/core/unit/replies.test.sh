@@ -1,46 +1,30 @@
 # shellcheck shell=bash
 # What a prompt's flags ask for, and the filler pointed out after a reply.
 
-# @tags f004 f005
+# @tags f004 f005 hooks
 
 set_up() {
   project::shared
 }
 
-# What the prompt <text> adds to the session.
-on_prompt() {
-  PROMPT="$1" guarantees 'guarantee prompt "GUARANTEE_PROMPT=\$PROMPT"; answer'
+# The names of the directives each prompt adds, a line per prompt.
+directives_of() {
+  guarantees 'for text in "$@"; do (guarantee prompt "GUARANTEE_PROMPT=\$text"; answer) | sed -n "s/^- --\([a-z]*\):.*/\1/p" | paste -sd " " -; done' "$@"
   assert_succeeded
 }
 
 test_each_flag_gives_its_directive_once() {
-  local expected prompt
-  while IFS='|' read -r expected prompt; do
-    on_prompt "$prompt"
-    assert_same "$expected" "$(sed -n 's/^- --\([a-z]*\):.*/\1/p' <<< "$OUTPUT" | joined)" "$prompt"
-  done <<'CASES'
-short|fix it --s
-short|fix it --short
-verbose|fix it --verbose
-verbose|fix it --v
-vv|fix it --vv
-vvv|fix it --vvv
-vvv|fix it --v --vvv
-short|explain --s --vvv
-short xray|--x review this
-short xray|--xray review this
-short chat|show x004 --chat
-short|--s do it --short
-short|explain --s --v
-CASES
+  directives_of 'fix it --s' 'fix it --short' 'explain --s --v' '--s do it --short'
+  assert_same $'short\nshort\nshort\nshort' "$OUTPUT"
+  directives_of 'fix it --verbose' 'fix it --v' 'fix it --vv' 'fix it --vvv' 'fix it --v --vvv' 'explain --s --vvv'
+  assert_same $'verbose\nverbose\nvv\nvvv\nvvv\nshort' "$OUTPUT"
+  directives_of '--x review this' '--xray review this' 'show x004 --chat'
+  assert_same $'short xray\nshort xray\nshort chat' "$OUTPUT"
 }
 
 test_what_is_no_flag_gives_the_default_short() {
-  local prompt
-  for prompt in 'fix the tests' 'rename --short-name and a--s' $'run `ls --v` and\n```\ncmd --x\n```'; do
-    on_prompt "$prompt"
-    assert_same short "$(sed -n 's/^- --\([a-z]*\):.*/\1/p' <<< "$OUTPUT" | joined)" "$prompt"
-  done
+  directives_of 'fix the tests' 'rename --short-name and a--s' $'run `ls --v` and\n```\ncmd --x\n```'
+  assert_same $'short\nshort\nshort' "$OUTPUT"
 }
 
 # Ends a turn with the reply <text>, then gives what the next prompt adds; the

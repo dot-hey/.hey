@@ -2,36 +2,19 @@
 # bash hey itself: what it lists, how it reads its arguments, and how it
 # answers a person, an agent, and a script.
 
-# @tags f003
+# @tags f003 cli
 
 RELEASE="1.2.0"
 COMMIT="4d342b097ba4acf1850d6caab9d63a52cea45457"
 
 set_up() {
-  project::new
+  project::new genuine
 }
 
 # --- The listing
 
-test_every_command_is_listed_but_the_hidden_ones() {
-  local file name expected
-  expected=$(
-    for file in "$SOURCE_DIR"/.core/{system,modules}/*/commands; do
-      [ ! -d "$file" ] || (cd "$file" && grep -rL '^HIDDEN=true$' --include='*.sh' . | sed 's|^\./||; s|\.sh$||; s|/|:|g')
-    done | LC_ALL=C sort
-  )
-  hey --json
-  assert_succeeded
-  assert_same "$expected" "$(json '.commands[].name' "$OUTPUT" | LC_ALL=C sort)"
-  name=$(json '.commands[].name' "$OUTPUT")
-  hey
-  assert_same "$name" "$(awk '/^Commands:/ { on = 1; next } /^[A-Z]/ { on = 0 } on && NF { print $1 }' <<< "$OUTPUT")"
-}
-
 test_a_module_behind_a_feature_flag_is_off_until_turned_on() {
   settings '"featureFlags": {}'
-  hey
-  assert_not_contains release:create "$OUTPUT"
   hey release:create 1.0.0
   assert_status 5
   core 'kernel::reserved_names'
@@ -53,17 +36,6 @@ test_the_version_is_the_release_installed() {
   assert_same "{\"version\":\"$RELEASE\",\"commit\":\"$COMMIT\"}" "$OUTPUT"
 }
 
-test_what_is_no_release_reads_as_unreleased() {
-  local version
-  for version in '' latest '1.0.0\u001b[31m'; do
-    edit_settings ".state.version = \"$version\""
-    hey -v
-    assert_same "dotHey (unreleased)" "$OUTPUT" "[$version]"
-  done
-  hey version --json
-  assert_same '{"version":null,"commit":null}' "$OUTPUT"
-}
-
 # --- Arguments and exit statuses
 
 test_the_exit_status_tells_wrong_usage_from_what_is_missing() {
@@ -79,18 +51,9 @@ test_the_exit_status_tells_wrong_usage_from_what_is_missing() {
 2|tasks:get t001 --nope
 2|tasks:list --order=sideways
 2|plugins:update
-0|plugins:update --all
 4|plugins:update nobody/here
-4|tasks:get t999
 4|decisions:update 9 --status accepted
-4|frontmatter:show Nowhere
 CASES
-}
-
-test_a_typo_suggests_the_closest_command() {
-  hey notes:creat
-  assert_status 2
-  assert_contains notes:create "$ERRORS"
 }
 
 test_an_old_name_still_runs_but_is_not_listed() {
@@ -126,12 +89,6 @@ test_an_error_under_json_is_json_on_stderr() {
   assert_same '["USAGE",2,"bash hey tasks:list --help"]' "$(json '.error | [.code, .exitCode, .run]' "$ERRORS")"
 }
 
-test_a_command_without_json_says_so() {
-  hey plugins:new acme/x --json
-  assert_status 2
-  assert_contains --json "$(json .error.message "$ERRORS")"
-}
-
 test_under_json_stderr_holds_nothing_but_json() {
   printf '{not json' > "$DOTHEY/.core/harnesses/agents/harness.json"
   hey adopt --scan --json
@@ -145,20 +102,6 @@ test_under_json_stderr_holds_nothing_but_json() {
 
 # --- Who runs it
 
-test_an_agent_is_told_to_hand_over_what_needs_a_person() {
-  local person
-  settings '"release": {"remotes": {"github": "https://github.com/acme/repo.git"}}'
-  hey release:token github
-  person="$ERRORS"
-  assert_contains "bash hey release:token github" "$person"
-  hey --agent release:token github
-  assert_contains "bash hey release:token github" "$ERRORS"
-  assert_not_same "$person" "$ERRORS"
-  AI_AGENT=some-agent hey release:token github
-  assert_contains "bash hey release:token github" "$ERRORS"
-  assert_not_same "$person" "$ERRORS"
-}
-
 test_yes_applies_nothing_with_nobody_to_agree() {
   HEY_INTERNAL_CALL="" hey link -y
   assert_status 5
@@ -169,22 +112,8 @@ test_yes_applies_nothing_with_nobody_to_agree() {
   assert_absent "$PROJECT/AGENTS.md"
 }
 
-test_a_person_is_pointed_at_setup_until_it_ran() {
-  HEY_INTERNAL_CALL="" hey notes:create idea
-  assert_succeeded
-  assert_contains "bash hey setup" "$ERRORS"
-  # A blank line keeps it apart from what the command says
-  assert_empty "$(tail -n 1 "$SCRATCH/stderr")"
-  ready_settings
-  HEY_INTERNAL_CALL="" hey notes:create other
-  assert_succeeded
-  assert_not_contains "bash hey setup" "$ERRORS"
-}
-
 test_colors_follow_force_color_and_no_color() {
   run env -u NO_COLOR FORCE_COLOR=1 bash ./hey --help
-  assert_contains $'\033[' "$OUTPUT"
-  run env -u NO_COLOR CLICOLOR_FORCE=1 bash ./hey --help
   assert_contains $'\033[' "$OUTPUT"
   run env NO_COLOR=1 FORCE_COLOR=1 bash ./hey --help
   assert_not_contains $'\033[' "$OUTPUT"

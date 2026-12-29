@@ -1,6 +1,6 @@
 ---
 name: hey-build-full-feature
-description: Takes a feature from idea to working, tested code end-to-end by chaining hey-document-feature → hey-draft-feature-plan → hey-write-feature-tests → hey-implement-feature, entering at whatever stage the work is actually at. Use whenever the user wants a feature built rather than one isolated step — "build X", "add X and ship it", "take this all the way", "pick up f007 and finish it" — or when they describe something to build without naming a stage. Runs the chain; the sub-skills do the work.
+description: Takes a feature from idea to working, verified, documented code end-to-end by chaining hey-document-feature → hey-draft-feature-plan → hey-write-feature-tests ⇄ hey-implement-feature, entering at whatever stage the work is actually at. Use whenever the user wants a feature built rather than one isolated step — "build X", "add X and ship it", "take this all the way", "pick up f007 and finish it" — when they describe something to build without naming a stage, or when they want a built feature fixed or changed. Runs the chain; the sub-skills do the work.
 license: MIT
 metadata:
   internal: true
@@ -10,46 +10,60 @@ metadata:
 # Build Feature
 
 ## Goal
-Carry one feature through the full chain, entering where the work actually stands and stopping where a human is needed.
+Carry one feature from the request to verified, documented code, entering where the work actually stands and involving the user only for what is theirs.
 
 ## Before Start
 Output exactly: 🚀🚀🚀 BEGIN BUILDING FEATURE
 
-## The chain
-`hey-document-feature` → `hey-draft-feature-plan` → `hey-write-feature-tests` → `hey-implement-feature`
+## The stages
 
-The feature doc is the handoff between them — each stage reads what the last one wrote (`Specification` → `Implementation Plan` → tests → code + File Map). That's also why you can resume mid-chain: the doc holds the state.
+| Stage | Skill | Leaves in the feature doc | Done when |
+|---|---|---|---|
+| Specify | `hey-document-feature` | `Specification` | every scenario can be tested, and no question is open |
+| Plan | `hey-draft-feature-plan` | `Steps`, `Scenarios`, `DoD` | every scenario has a line, and every step names real files |
+| Test ⇄ Build | `hey-write-feature-tests` ⇄ `hey-implement-feature` | each line `red`, then `green` | every line is `green` |
+| Verify | `hey-implement-feature` → Verify | the review, test, and linter results | all of them pass on the final code |
+| Document | `hey-implement-feature` → Document | File Map, relations, decisions | the DoD is done and the plan removed |
+| Report | this skill | nothing | the user has the result |
+
+The feature doc is the handoff: each stage starts from what the last one wrote there. It also holds the state, so keep it current: work cut short by a compaction or a new session goes on from it.
 
 ## Process
 
-1. **Find the entry point.** Run `bash hey frontmatter:show .hey/Features/` and check what already exists:
-   - no matching feature doc → start at `hey-document-feature`
-   - doc exists, `Implementation Plan` empty → start at `hey-draft-feature-plan`
-   - plan exists, no tests for it (no `fNNN--<slug>/` test directory, the structure `hey-write-feature-tests` uses) → start at `hey-write-feature-tests`
-   - tests exist and are red → start at `hey-implement-feature`
+1. **Size the work,** and say which size in one line:
+   - **Feature:** new behavior, or a change to the data model. It goes through every stage.
+   - **Small change:** a bug, or an adjustment to a built feature that adds no behavior. Skip Specify and Plan, whose cost would exceed the change: write a test that fails because of it, make it pass, then Verify and Document. A refactor starts from the existing tests passing instead.
 
-   State the entry point and why before invoking anything. Skipping a completed stage saves the user's time; skipping an *incomplete* one loses the artifact the next stage reads, so never jump ahead to reach code faster.
+   When it could be either, treat it as a feature.
 
-2. **Pick a mode.** Ask once:
-   - **Checkpoint** — confirm at each stage boundary.
-   - **Autonomous** — run through, report at the end.
+2. **Find the entry point** of a feature. Run `bash hey frontmatter:show .hey/Features/`, read the matching doc, and take the first that applies:
+   - no matching doc → Specify
+   - built (File Map filled, no plan) → Specify, to update the doc with the change
+   - no plan, or a plan without its `Scenarios` list → Plan
+   - a line that isn't `green` → Test ⇄ Build, at that line; run its tests first, since the doc may lag behind the code
+   - every line `green` → Verify
 
-   Autonomy covers the stage confirmations only. The stop conditions below fire in both modes.
+   Say the entry point and why. Never skip an incomplete stage to reach code faster: the next one needs what it leaves.
 
-3. **Run each stage by invoking its skill.** Don't re-do its work inline or re-read what it already reads — each skill has its own process and its own confirm step. Between stages, verify the artifact the next stage needs actually exists, then continue or hand back per mode.
+3. **Run each stage by invoking its skill,** and follow it. Don't redo its work inline or reread what's already in your context. Run inside this chain, a stage skips its own confirm and stop steps, as each skill says.
 
-4. **Stop and report when:**
-   - an Ask First trigger surfaces that the feature doc's `Constraining Rules` doesn't already cover (new dependency, Critical Path, data model change, billing/entitlement logic)
-   - the plan turns out to be wrong — go back to `hey-draft-feature-plan`, and surface the rewrite even in autonomous mode, since what ships would otherwise no longer be what was approved
-   - a test looks wrong — `hey-write-feature-tests` owns that decision, not `hey-implement-feature`
-   - a stage can't produce its artifact
+4. **Test and build one line at a time.** Invoke `hey-write-feature-tests` to turn the first line `red`, then `hey-implement-feature` to turn it `green`. Go on with the next lines by following both skills from your context; invoke one again only when it's no longer there.
 
-   These are the calls that aren't yours to make. Resume once the user answers.
+5. **Move on only with proof.** A stage is done when its "Done when" holds, shown by a command you ran and recorded in the doc. Never tick an item from memory. An item you couldn't check stays unticked, and the report names it.
 
-5. **Report at the end** per the reply format in `.hey/.core/REPLIES.md`: ✅ the feature doc path, plus anything flagged or deferred.
+6. **Ask once, in Specify.** Before leaving it, look ahead to what building will need, and batch every question that is the user's (`DOTHEY.md` → Autonomy). From then on, work through to the end: never ask about a technical detail or a choice the project's standards and purpose already settle. Confirm at stage boundaries only when the user asked for checkpoints.
+
+7. **Stop later only when:**
+   - an Ask First item (`RULES.md`) comes up that the user hasn't approved in the doc's `Feature-Specific Decisions`;
+   - the Specification or the scope has to change, since what ships would no longer be what the user asked for;
+   - a stage can't produce what the next one needs.
+
+   Batch what you ask, and go on with whatever doesn't depend on the answer. Everything else is yours: a plan wrong within the Specification gets fixed in the plan, and a wrong test gets fixed in the open, never weakened (`TESTING.md`). Name both in the report.
+
+8. **Report** per the reply format in `.hey/.core/REPLIES.md`: ✅ the feature doc's path and the results Verify recorded, then the assumptions you made. Use ⚠️ for anything not checked, and for older tests you changed.
 
 ## Scope
-One feature per run. If the request covers several, document them separately and confirm which to build first — a chain carrying two features loses the thread of which test drives which code. Work the user wants tracked for later rather than built now goes to `hey-create-task`.
+One feature per run. If the request covers several, document them separately and build first the one the others depend on, saying which — a chain carrying two features loses the thread of which test drives which code. Work the user wants tracked for later rather than built now goes to `hey-create-task`.
 
 ## Finishing
 Output exactly: ✅✅✅ DONE BUILDING FEATURE

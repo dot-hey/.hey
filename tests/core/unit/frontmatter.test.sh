@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 
+# @tags framework records
+
 set_up() {
   project::shared
   FILE="$SCRATCH/doc.md"

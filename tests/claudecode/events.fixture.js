@@ -6,7 +6,7 @@ export default {
     { "id": "planning", "label": "Planning" },
     { "id": "writing-tests", "label": "Writing tests" },
     { "id": "coding", "label": "Coding" },
-    { "id": "running-tests", "label": "Running tests" },
+    { "id": "verifying", "label": "Verifying" },
     { "id": "documenting", "label": "Updating docs" },
     { "id": "reporting", "label": "Reporting" },
     { "id": "done", "label": "Done" }
@@ -34,6 +34,7 @@ export default {
     "hey.tests.run.failed": { "description": "A test run failed. The counts, and what failed (text), are the agent's to tell (bash hey events:emit).", "payload": ["runner", "args", "suite", "passed", "failed", "text"] },
     "hey.code.file.changed": { "description": "A project file was written.", "payload": ["path", "tool"] },
     "hey.code.test-file.changed": { "description": "A test file was written.", "payload": ["path", "tool"] },
+    "hey.docs.file.changed": { "description": "A page of the project's docs was written.", "payload": ["path", "tool"] },
     "hey.guards.call.refused": { "description": "One of dotHey's guards refused a tool call.", "payload": ["code", "tool", "meaning"] },
     "hey.work.question.asked": { "description": "The agent asked the person a question.", "payload": ["tool"] },
     "hey.replies.opening.sent": { "description": "A turn's first reply was followed by a tool call.", "payload": ["id"] },
@@ -210,11 +211,19 @@ export default {
       "event": "hey.code.test-file.changed"
     },
     {
+      "id": "docs-write",
+      "on": "tool",
+      "tool": "Write|Edit|MultiEdit",
+      "field": "file_path",
+      "pattern": "^(?!.*(?:^|/)\\.hey/)(?!.*(?:(?:^|/)(?:tests?|spec|__tests__)/|\\.(?:test|spec)\\.[a-z]+$)).*(?:^|/)(?:docs?/.+\\.(?:mdx?|rst|adoc|txt)|(?:README|CHANGELOG)[^/]*)$",
+      "event": "hey.docs.file.changed"
+    },
+    {
       "id": "code-write",
       "on": "tool",
       "tool": "Write|Edit|MultiEdit|NotebookEdit",
       "field": "file_path",
-      "pattern": "^(?!.*(?:^|/)\\.hey/)(?!.*(?:(?:^|/)(?:tests?|spec|__tests__)/|\\.(?:test|spec)\\.[a-z]+$)).+",
+      "pattern": "^(?!.*(?:^|/)\\.hey/)(?!.*(?:(?:^|/)(?:tests?|spec|__tests__)/|\\.(?:test|spec)\\.[a-z]+$))(?!.*(?:^|/)(?:docs?/.+\\.(?:mdx?|rst|adoc|txt)|(?:README|CHANGELOG)[^/]*)$).+",
       "event": "hey.code.file.changed"
     },
     {
@@ -277,14 +286,15 @@ export default {
     "hey.commands.events.emit.started": { "row": null, "step": null },
     "hey.commands.events.emit.ran": { "row": null },
     "hey.records.*.created": { "toast": "dotHey: {kind} created", "row": { "item": { "oneOf": ["{id} {slug}"] }, "itemFrom": "focus", "detail": "{path}" } },
-    "hey.records.*.changed": { "row": { "title": "Updating {kind} {id}", "detail": "{path}", "from": "default" }, "step": "updating records", "stage": { "to": "documenting", "after": "coding" } },
+    "hey.records.*.changed": { "row": { "title": "Updating {kind} {id}", "detail": "{path}", "from": "default" }, "step": "updating records", "stage": { "to": "documenting", "after": "verifying" } },
     "hey.context.file.read": { "row": { "title": "Grounding in project facts", "item": "{file}" }, "step": "reading context" },
-    "hey.context.file.changed": { "row": { "title": "Updating {file}", "detail": "{path}", "from": "default" }, "step": "updating context", "stage": { "to": "documenting", "after": "coding" } },
-    "hey.tests.run.started": { "row": { "title": { "oneOf": ["Testing {suite}", "Testing"] }, "detail": "{runner}{args}" }, "step": "running tests", "stage": { "to": "running-tests", "after": "writing-tests" } },
+    "hey.context.file.changed": { "row": { "title": "Updating {file}", "detail": "{path}", "from": "default" }, "step": "updating context", "stage": { "to": "documenting", "after": "verifying" } },
+    "hey.tests.run.started": { "row": { "title": { "oneOf": ["Testing {suite}", "Testing"] }, "detail": "{runner}{args}" }, "step": "running tests" },
     "hey.tests.run.passed": { "row": { "title": { "oneOf": ["Testing {suite}", "Testing"] }, "outcome": { "oneOf": ["{passed} passed · {failed} failed", "{passed} passed", "Passed"] } } },
-    "hey.tests.run.failed": { "stage": { "to": "coding", "after": "running-tests" }, "row": { "title": { "oneOf": ["Testing {suite}", "Testing"] }, "outcome": { "oneOf": ["{passed} passed · {failed} failed", "{failed} failed", "Failed"] }, "isError": true, "item": "{text}", "itemFrom": "default" } },
+    "hey.tests.run.failed": { "stage": { "to": "coding", "after": "verifying" }, "row": { "title": { "oneOf": ["Testing {suite}", "Testing"] }, "outcome": { "oneOf": ["{passed} passed · {failed} failed", "{failed} failed", "Failed"] }, "isError": true, "item": "{text}", "itemFrom": "default" } },
     "hey.code.file.changed": { "row": { "title": "Changing code", "item": "{path}", "from": "verbose", "fromWithoutStage": "focus" }, "stage": { "to": "coding", "after": "writing-tests" } },
-    "hey.code.test-file.changed": { "row": { "title": "Changing tests", "item": "{path}", "from": "verbose", "fromWithoutStage": "focus" } },
+    "hey.code.test-file.changed": { "row": { "title": "Changing tests", "item": "{path}", "from": "verbose", "fromWithoutStage": "focus" }, "stage": { "to": "writing-tests", "after": "writing-tests" } },
+    "hey.docs.file.changed": { "row": { "title": "Changing docs", "item": "{path}", "from": "verbose", "fromWithoutStage": "focus" }, "stage": { "to": "documenting", "after": "verifying" } },
     "hey.guards.call.refused": { "row": { "title": "Checking rules", "outcome": { "oneOf": ["{meaning}", "{code}"] }, "isError": true, "detail": "{code} · {tool}" } }
   },
   "calls": [

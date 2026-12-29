@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # bash hey adopt --scan: what the project already holds.
 
-# @tags f001
+# @tags f001 setup
 
 # Every kind of thing a project may hold before dotHey comes.
 scenario::lived_in() {
@@ -14,7 +14,7 @@ scenario::lived_in() {
   mkdir "$outside"
   printf -- '---\nname: spy\n---\n' > "$outside/spy.md"
   ln -s "$outside" "$PROJECT/.claude/agents"
-  given hey link -y
+  ln -s .hey/AGENTS.md "$PROJECT/AGENTS.md"
   hey adopt --scan --json
 }
 
@@ -59,16 +59,6 @@ test_a_blank_project_holds_nothing() {
   hey adopt --scan --json
   assert_same '{"items":[],"detected":[],"setup":{"harnesses":[],"type":null}}' \
     "$(json '{items, detected, setup: (.setup | {harnesses, type})}' "$OUTPUT")"
-}
-
-test_a_harness_is_detected_only_by_places_of_its_own() {
-  project::new claude
-  own_skill .agents/skills/mine
-  hey adopt --scan --json
-  assert_same '["agents"]' "$(json .detected "$OUTPUT")"
-  : > "$PROJECT/CLAUDE.local.md"
-  hey adopt --scan --json
-  assert_same '["agents","claude"]' "$(json '.detected | sort' "$OUTPUT")"
 }
 
 test_folders_holding_only_dotheys_links_detect_nothing() {

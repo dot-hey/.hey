@@ -12,19 +12,19 @@ metadata:
 ## Goal
 Given a description of work, in any level of detail, create one complete task that follows `task-template.md` (bundled with this skill), without making the user write it.
 
-**This skill documents the task. It does not do the work.** Stop once the task is created and confirmed.
+**This skill documents the task. It does not do the work.** Stop once the task is created and reported.
 
 ## Before Start
 
 Inform the user of your invocation of this skill by outputting exactly: 📌📌📌 BEGIN CREATING TASK
 
 ## Process
-1. **Confirm intent.** Unless the user asked for a task (or named this skill), ask whether they want this tracked as a task. If not, stop.
-2. **Duplicate check.** Run `bash hey tasks:list --status todo,doing,paused`. If an open task already covers it, show it with `bash hey tasks:get <id>` and ask whether to update that one instead (`bash hey tasks:update <id> --<section> "..."`) or create a new one.
+1. **Know it's a task.** When the user asked to track the work, break something into tasks, or named this skill, go on. Ask only when they may want the work done now rather than tracked; if so, stop.
+2. **Duplicate check.** Run `bash hey tasks:list --status todo,doing,paused`. If an open task already covers the same work, update it instead (`bash hey tasks:update <id> --<section> "..."`) and say so in the report; otherwise create a new one.
 3. **Gather context.** Use the context already in your window. For related records, survey with `bash hey frontmatter:show .hey/Features/` (and `Decisions/`, `Notes/`) rather than reading files.
 4. **Draft** the title and every template section from the request and that context. Ask only what you can't reasonably infer, in **one** Interview Tool round (your harness's tool for asking the user structured questions, or plain chat when it has none), proposing your best guess in each question. Usually nothing needs asking.
 5. **Create** it with `bash hey tasks:create "<title>" --<section> "..."` (run `bash hey tasks:create --help` for the template-derived flags). Never write a task file or call the service yourself.
-6. **Confirm.** Run `bash hey tasks:get <id>` rather than pasting it, then report per the reply format in `.hey/.core/REPLIES.md`: ✅ the task id, and ask whether it is right.
+6. **Report.** Check it with `bash hey tasks:get <id>` rather than pasting it, then report per the reply format in `.hey/.core/REPLIES.md`: ✅ the task id, and the assumptions you made, one line each.
 
 ## Template
 The task's shape lives in `task-template.md`, in this skill's directory; `bash hey tasks:create` builds the body from it.

@@ -6,12 +6,15 @@
 SETTINGS=".claude/settings.json"
 HOOK_SESSION="s1"
 
-# Sends the JSON <event> as Claude Code's <name>; the answer is in OUTPUT.
+# Gives the JSON <event> to what answers Claude Code's <name>, as hooks:run
+# does; the answer is in OUTPUT. The commands registered, run whole, are tested
+# in hooks, watch, and e2e/journeys.
 hook() {
-  local name="$1" event="$2"
-  shift 2
-  printf '%s' "$event" > "$SCRATCH/event.json"
-  INPUT="$SCRATCH/event.json" hey hooks:run "$name" --harness claude "$@"
+  printf '%s' "$2" > "$SCRATCH/event.json"
+  INPUT="$SCRATCH/event.json" core 'paths::read_flags
+    HARNESS_ONLY=claude
+    hey::use core.harnesses.claude.hooks
+    core.harnesses.claude.hooks::run "$1" "$(cat)"' "$1"
 }
 
 # The event of the call <id> to <tool> with the JSON <input>.

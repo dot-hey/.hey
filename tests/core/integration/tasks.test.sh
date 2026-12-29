@@ -1,30 +1,26 @@
 # shellcheck shell=bash
 
-TASK_FILE="Tasks/t001--write-tests.md"
+# @tags tasks
 
-set_up() {
-  project::new
-  settings '"tasks": {"service": "file"}'
-}
+TASK_FILE="Tasks/t001--first.md"
 
 scenario::three_tasks() {
   settings '"tasks": {"service": "file"}'
-  given hey tasks:create First
-  given hey tasks:create Second
-  given hey tasks:create Third
-  hey tasks:doing t002
+  task_file t001 First todo "Cover the kernel."
+  task_file t002 Second doing
+  task_file t003 Third todo
 }
 
 test_a_task_is_kept_in_a_file_through_its_life() {
-  hey tasks:create "Write tests" --description "Cover the kernel."
-  assert_contains t001 "$OUTPUT"
-  assert_holds "Cover the kernel." "$DOTHEY/$TASK_FILE"
-  hey tasks:doing t001
+  continue_from three_tasks
+  hey tasks:create Fourth
+  hey tasks:doing t004
   assert_succeeded
-  assert_holds "status: doing" "$DOTHEY/$TASK_FILE"
+  assert_holds "status: doing" "$DOTHEY/Tasks/t004--fourth.md"
   hey tasks:update 1 --title "Write more tests" --done-when "- [x] kernel"
   assert_succeeded
-  assert_holds "title: Write more tests" "$DOTHEY/$TASK_FILE"
+  hey tasks:get t001 --json
+  assert_same '["Write more tests","todo"]' "$(json '[.title, .status]' "$OUTPUT")"
   assert_holds "- [x] kernel" "$DOTHEY/$TASK_FILE"
   assert_holds "Cover the kernel." "$DOTHEY/$TASK_FILE"
 }
@@ -43,31 +39,10 @@ test_a_list_comes_in_pages() {
   assert_same '[["First","Second"],2]' "$(json '[[.tasks[].title], .nextPage]' "$OUTPUT")"
   hey tasks:list --json --limit 2 --page 2
   assert_same '[["Third"],null]' "$(json '[[.tasks[].title], .nextPage]' "$OUTPUT")"
-  hey tasks:list --limit 2 --page 9
-  assert_succeeded
-  assert_empty "$OUTPUT"
-}
-
-test_a_plain_list_is_one_tabbed_row_per_task() {
-  hey tasks:list --plain
-  assert_succeeded
-  assert_empty "$OUTPUT"
-  given hey tasks:create First
-  hey tasks:list --plain
-  assert_same $'t001\ttodo\tFirst' "$(cut -f1,2,5 <<< "$OUTPUT")"
-}
-
-test_a_task_is_shown_for_people_and_as_json() {
-  hey tasks:create Second --json
-  assert_same t001 "$(json .id "$OUTPUT")"
-  hey tasks:get t001 --no-pager
-  assert_contains "id: t001" "$OUTPUT"
-  hey tasks:get t001 --json
-  assert_same '["Second","todo"]' "$(json '[.title, .status]' "$OUTPUT")"
 }
 
 test_wrong_usage_changes_nothing() {
-  given hey tasks:create "Write tests"
+  continue_from three_tasks
   cp "$DOTHEY/$TASK_FILE" "$SCRATCH/before"
   hey tasks:update t001 "Positional title"
   assert_status 2
@@ -79,7 +54,7 @@ test_wrong_usage_changes_nothing() {
 }
 
 test_a_task_is_deleted_by_a_person_only() {
-  given hey tasks:create "Write tests"
+  continue_from three_tasks
   hey tasks:delete t001
   assert_status 5
   assert_file_exists "$DOTHEY/$TASK_FILE"
@@ -88,6 +63,7 @@ test_a_task_is_deleted_by_a_person_only() {
 # --- Where tasks are kept
 
 test_tasks_wait_for_their_service_to_be_chosen() {
+  project::new
   settings '"tasks": {"service": ""}'
   hey tasks:list
   assert_status 5
@@ -104,6 +80,7 @@ test_tasks_wait_for_their_service_to_be_chosen() {
 }
 
 test_github_tasks_need_their_repository() {
+  project::new
   settings '"tasks": {"service": "github"}'
   bashunit::spy gh
   hey tasks:list

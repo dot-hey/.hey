@@ -15,6 +15,10 @@ TRANSFORM_TAB=$'\t'
 # "<folder>\t<ids>" for each folder harnesses give different formats.
 TRANSFORM_FOLDERS=""
 TRANSFORM_CONFLICTS=""
+# "<folder>\t<id>" for each harness's rules folder, the id left out where rules
+# are read as they are; read the first time one is asked for.
+TRANSFORM_RULES_FOLDERS=""
+TRANSFORM_RULES_LOADED=false
 # The build files this run uses, dotHey-relative, space-separated.
 TRANSFORM_KEPT=" "
 TRANSFORM_HARNESS=""
@@ -92,19 +96,33 @@ core.harnesses.transform::build() {
   return 1
 }
 
+# Reads every harness's rules folder once, into TRANSFORM_RULES_FOLDERS.
+core.harnesses.transform::load_rules() {
+  local id dir owner
+  while IFS= read -r id; do
+    core.harnesses.harness::valid "$id" || continue
+    dir=$(core.harnesses.harness::dir "$id" rules) || continue
+    [ -n "$dir" ] || continue
+    owner="$id"
+    [ -n "$(core.harnesses.capabilities.rules::frontmatter "$id")" ] || owner=""
+    TRANSFORM_RULES_FOLDERS="$TRANSFORM_RULES_FOLDERS${dir%/}$TRANSFORM_TAB$owner"$'\n'
+  done < <(core.harnesses.harness::ids)
+  TRANSFORM_RULES_LOADED=true
+}
+
 # The harness whose rules folder is <folder> (a project path) and needs a
 # frontmatter of its own (f012), into TRANSFORM_HARNESS; status 1 for any
 # other folder, a rules folder that reads rules as they are included.
 core.harnesses.transform::rules_harness() {
-  local folder="${1%/}" id dir
-  while IFS= read -r id; do
-    core.harnesses.harness::valid "$id" || continue
-    dir=$(core.harnesses.harness::dir "$id" rules) || continue
-    [ -n "$dir" ] && [ "${dir%/}" = "$folder" ] || continue
-    [ -n "$(core.harnesses.capabilities.rules::frontmatter "$id")" ] || return 1
+  local folder="${1%/}" row id
+  $TRANSFORM_RULES_LOADED || core.harnesses.transform::load_rules
+  while IFS= read -r row; do
+    [ -n "$row" ] && [ "${row%%"$TRANSFORM_TAB"*}" = "$folder" ] || continue
+    id="${row#*"$TRANSFORM_TAB"}"
+    [ -n "$id" ] || return 1
     TRANSFORM_HARNESS="$id"
     return 0
-  done < <(core.harnesses.harness::ids)
+  done <<< "$TRANSFORM_RULES_FOLDERS"
   return 1
 }
 

@@ -10,7 +10,7 @@ metadata:
 # Learn
 
 ## Goal
-A lesson the user taught lives in the one dotHey file where agents already look for it, confirmed by the user, worded as a rule any agent can follow.
+A lesson the user taught lives in the one dotHey file where agents already look for it, worded as a rule any agent can follow.
 
 ## Before Start
 Output exactly: 🧠🧠🧠 BEGIN LEARNING
@@ -33,7 +33,7 @@ Output exactly: 🧠🧠🧠 BEGIN LEARNING
 
 4. **Check it isn't there already.** Read the target section. If a line already says it, sharpen that line instead of adding one. If the lesson contradicts a line, or a higher layer (the organization's policies, then the project's files, then `USER.md`), stop and show the conflict; never resolve it silently.
 
-5. **Confirm, then write.** Show the user the line and its file in one message, and write it only once they agree. Add it to the section it belongs to, matching the file's format; never append a loose list at the end.
+5. **Write it.** Add it to the section it belongs to, matching the file's format; never append a loose list at the end. The user taught it, so it needs no second confirmation; the report shows it for them to correct.
 
 6. **Report** per the reply format in `.hey/.core/REPLIES.md`: ✅ the file and the line.
 

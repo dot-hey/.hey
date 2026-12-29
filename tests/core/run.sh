@@ -9,6 +9,8 @@
 #   bash tests/core/run.sh tests/core/unit/fs.test.sh  one file
 #   bash tests/core/run.sh --filter <name>             the tests whose name matches
 #   bash tests/core/run.sh --tag f004                  the tests of a feature
+#   bash tests/core/run.sh --tag guards                the tests of an area
+#   bash tests/core/run.sh --suite unit --tag guards   those of one suite only
 #
 # bashunit alone would load the project's .env, secrets included, into every
 # test; and what a test leaves behind goes with the folder made here.
@@ -66,7 +68,9 @@ done
 set -- ${arguments[@]+"${arguments[@]}"}
 
 # Agents, CI, and colors change dotHey's output: a test asks for them itself.
-unset AI_AGENT CLAUDECODE CI HEY_NO_INPUT HEY_INTERNAL_CALL FORCE_COLOR CLICOLOR_FORCE CDPATH
+unset AI_AGENT CI DOTHEY FORCE_COLOR CLICOLOR_FORCE CDPATH
+# A session's own variables lead to its project, which no test may reach.
+for variable in "${!CLAUDE@}" "${!HEY_@}"; do unset "$variable"; done
 # A git hook, for one, sets GIT_DIR, which git obeys over the folder it's in;
 # and no test's git reaches another machine.
 for variable in "${!GIT_@}"; do unset "$variable"; done
@@ -79,6 +83,15 @@ TESTS_RUN_DIR=$(mktemp -d) && TESTS_RUN_DIR=$(cd -P -- "$TESTS_RUN_DIR" && pwd) 
 trap 'rm -rf -- "$TESTS_RUN_DIR"' EXIT
 export TESTS_CACHE_DIR TESTS_RUN_DIR TMPDIR="$TESTS_RUN_DIR"
 
+# The tests run from a copy, so this project's files, settings and links
+# included, are out of their reach; and an edit made while they run can't make
+# a test compare two versions. A report's path is to be absolute.
+TESTS_COPY="$TESTS_RUN_DIR/repository"
+mkdir -p "$TESTS_COPY/tests" \
+  && cp -a src lib install.sh .bashunitrc "$TESTS_COPY/" \
+  && cp -a tests/core "$TESTS_COPY/tests/" \
+  && cd "$TESTS_COPY" || exit 1
+
 export BASHUNIT_SKIP_ENV_FILE=true
 export BASHUNIT_BOOTSTRAP=tests/core/bootstrap.sh
 export BASHUNIT_DEFAULT_PATH=tests/core
@@ -88,7 +101,14 @@ export BASHUNIT_FAIL_ON_RISKY=true
 # Parallel jobs through bashunit's variables, not --jobs auto: bashunit reads
 # that "auto" as a test path, and a path makes it drop every --suite given.
 export BASHUNIT_PARALLEL_RUN=true
-BASHUNIT_PARALLEL_JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+CORES=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+# bashunit runs this many files at once and, in each, this many tests: squared,
+# it's to reach two tests a core, as some wait for what another builds (once).
+TESTS_PER_CORE=2
+BASHUNIT_PARALLEL_JOBS=1
+while [ $((BASHUNIT_PARALLEL_JOBS * BASHUNIT_PARALLEL_JOBS)) -lt $((CORES * TESTS_PER_CORE)) ]; do
+  BASHUNIT_PARALLEL_JOBS=$((BASHUNIT_PARALLEL_JOBS + 1))
+done
 export BASHUNIT_PARALLEL_JOBS
 
 bash lib/bashunit --simple "$@"

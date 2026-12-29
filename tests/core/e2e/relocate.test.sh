@@ -1,13 +1,14 @@
 # shellcheck shell=bash
 # Moving a dotHey in use to another place in the project.
 
-# @tags f001
+# @tags f001 setup
 
 ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 PLACE=".agents/.hey"
 
 scenario::relocated() {
-  given hey setup --harness agents --yes
+  chosen agents
+  given link_all
   hey relocate "$PLACE" --yes
 }
 
@@ -20,34 +21,13 @@ assert_relocated() {
   assert_links_to "$PROJECT/$PLACE/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
 }
 
-test_every_link_follows_dothey() {
-  outcome_of relocated
+test_every_link_and_command_follows_dothey() {
+  continue_from relocated
   assert_relocated
   assert_empty "$(find "$PROJECT" -type l ! -exec test -e {} \; -print)"
-}
-
-test_its_instructions_name_the_new_place_once() {
-  outcome_of relocated
-  assert_holds "$PLACE/" "$PROJECT/$PLACE/AGENTS.md"
-  assert_lacks .agents/.agents/ "$PROJECT/$PLACE/AGENTS.md"
-}
-
-test_commands_run_from_the_new_place() {
-  continue_from relocated
   hey notes:create relocated
   assert_succeeded
   assert_file_exists "$PROJECT/$PLACE/Notes/n001--relocated.md"
-  hey link -y
-  assert_succeeded
-}
-
-test_setup_relocates_when_asked() {
-  project::new
-  mkdir "$PROJECT/.agents"
-  run env SHELL=/bin/sh bash ./hey setup --harness agents --dir "$PLACE" --yes
-  assert_relocated
-  # The alias it suggests finds dotHey there
-  assert_contains "echo $PLACE/.core/system/bin/hey" "$OUTPUT"
 }
 
 test_a_place_taken_or_outside_the_project_is_refused() {

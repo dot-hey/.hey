@@ -16,9 +16,9 @@ Concept, Context docs, Decisions, Feature docs, tests, and code say the same thi
 Output exactly: 🧹🧹🧹 BEGIN HOUSEKEEPING
 
 ## Autonomy
-Do the work. Decide and fix everything you can settle from the sources of truth, the rules, and the existing patterns.
+Do the work. Decide and fix everything you can settle from the sources of truth, the rules, and the existing patterns, as `DOTHEY.md` → Autonomy says.
 
-Involve the user only when:
+For housekeeping, involve the user only when:
 - the fix hits an Ask First item (see RULES.md);
 - concept and code disagree and neither side is clearly the stale one;
 - the fix is destructive or irreversible.

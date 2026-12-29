@@ -52,11 +52,7 @@ order: 1
 - **Harnesses:** available to the entire core, but not to plugins. All code specific to a harness belongs here.
 - **Plugins:** limited to [the public API](../extending/public-api.md).
 
-The `architecture` test file verifies these boundaries:
-
-```sh
-bash tests/core/run.sh tests/core/static/architecture.test.sh
-```
+`hey::use` refuses, as the code runs, a module that a part may not load.
 
 ## Compatibility
 

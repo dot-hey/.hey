@@ -139,7 +139,7 @@ core.system.plugins.service::register_settings() {
   while IFS= read -r key; do
     path=".plugins[$(framework.helpers.json::string "$plugin")][$(framework.helpers.json::string "$key")]"
     [ "$(framework.helpers.json::encoded "$document" "$path")" = null ] || continue
-    document=$(framework.helpers.json::set "$document" "$path" "$(framework.helpers.json::encoded "$defaults" ".[$(framework.helpers.json::string "$key")]")" --keep-format) \
+    document=$(framework.helpers.json::set "$document" "$path" "$(framework.helpers.json::pretty "$(framework.helpers.json::encoded "$defaults" ".[$(framework.helpers.json::string "$key")]")")" --keep-format) \
       || { hey::raise "Couldn't add $plugin's settings to $(hey::relative "$SETTINGS_FILE")."; return 1; }
     printf '%s\n' "$key"
   done < <(framework.helpers.json::keys "$defaults" .)

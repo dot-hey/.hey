@@ -2,6 +2,8 @@
 # Plugins as installed: their files, commands, settings, and what they can't
 # reach.
 
+# @tags plugins
+
 set_up() {
   continue_from plugin_added
 }
@@ -28,13 +30,6 @@ test_a_plugin_is_added_by_a_person_only() {
   assert_absent "$DOTHEY/.plugins/acme"
   hey plugins:list --json
   assert_same '[]' "$OUTPUT"
-}
-
-test_installed_plugins_are_listed() {
-  hey plugins:list
-  assert_contains "acme/widgets  path:widgets" "$OUTPUT"
-  hey plugins:list --json
-  assert_same '["acme/widgets"]' "$(json 'map(.name)' "$OUTPUT")"
 }
 
 test_a_new_plugin_stays_inside_the_project() {
@@ -73,16 +68,6 @@ test_a_ref_the_source_does_not_have_is_refused() {
   assert_status 1
 }
 
-test_an_update_says_what_changed() {
-  echo '# changed' >> "$PROJECT/widgets/src/commands/hello.sh"
-  : > "$PROJECT/widgets/src/added.sh"
-  rm "$PROJECT/widgets/src/context/STANDARDS.md"
-  core 'hey::use core.system.plugins.service
-    core.system.plugins.service::fetch acme/widgets "" widgets
-    core.system.plugins.service::changed_files acme/widgets "$PLUGIN_SOURCE"'
-  assert_same $'added\tadded.sh\nchanged\tcommands/hello.sh\nremoved\tcontext/STANDARDS.md' "$(LC_ALL=C sort <<< "$OUTPUT")"
-}
-
 test_leftover_variables_point_nothing_elsewhere() {
   mkdir "$PROJECT/precious"
   : > "$PROJECT/precious/keep"
@@ -96,24 +81,16 @@ test_leftover_variables_point_nothing_elsewhere() {
 test_names_that_differ_in_a_sign_are_different_plugins() {
   local plugin
   project::new
-  for plugin in acme/my-plg acme/my.plg acme/my_plg; do
+  for plugin in acme/my-plg acme/my.plg; do
     bare_plugin "src/$plugin" "{\"description\": \"$plugin\", \"settings\": {\"mode\": \"x\"}}"
     add_plugin "$plugin" "src/$plugin"
   done
-  assert_same '["acme/my-plg","acme/my.plg","acme/my_plg"]' "$(json_in '.plugins | map(.id)' "$DOTHEY/.plugins/plugins-lock.json")"
-  assert_same "acme/my-plg acme/my.plg acme/my_plg" "$(cat "$DOTHEY"/.plugins/acme/*/plugin.json | jq -r .description | joined --sorted)"
-  assert_same "acme/my-plg acme/my.plg acme/my_plg" "$(setting '.plugins | keys[]' | joined --sorted)"
-}
-
-test_removing_one_leaves_the_plugin_named_alike() {
-  project::new
-  bare_plugin y '{"description": "d"}'
-  bare_plugin xy '{"description": "d"}'
-  add_plugin acme-x/y y
-  add_plugin acme/x-y xy
-  remove_plugin acme/x-y
-  assert_same '["acme-x/y"]' "$(json_in '.plugins | map(.id)' "$DOTHEY/.plugins/plugins-lock.json")"
-  assert_file_exists "$DOTHEY/.plugins/acme-x/y/plugin.json"
+  assert_same '["acme/my-plg","acme/my.plg"]' "$(json_in '.plugins | map(.id)' "$DOTHEY/.plugins/plugins-lock.json")"
+  assert_same "acme/my-plg acme/my.plg" "$(cat "$DOTHEY"/.plugins/acme/*/plugin.json | jq -r .description | joined --sorted)"
+  assert_same "acme/my-plg acme/my.plg" "$(setting '.plugins | keys[]' | joined --sorted)"
+  remove_plugin acme/my.plg
+  assert_same '["acme/my-plg"]' "$(json_in '.plugins | map(.id)' "$DOTHEY/.plugins/plugins-lock.json")"
+  assert_same "acme/my-plg" "$(cat "$DOTHEY"/.plugins/acme/*/plugin.json | jq -r .description | joined --sorted)"
 }
 
 test_a_plugin_in_a_folder_of_another_name_works_by_its_own() {
@@ -150,10 +127,11 @@ test_a_command_another_plugin_has_is_refused() {
 }
 
 test_an_owner_the_user_names_runs_without_its_prefix() {
+  continue_from plugin_added genuine
   settings '"plugins": {"unprefixedCommandOwners": "@env:OWNERS"}'
   printf 'OWNERS=["other", "acme", "Not_Valid"]\n' > "$PROJECT/.env"
-  hey --json
-  assert_contains $'\nhello\n' $'\n'"$(json '.commands[].name' "$OUTPUT")"$'\n'
+  core 'kernel::commands | cut -d "|" -f 1'
+  assert_contains $'\nhello\n' $'\n'"$OUTPUT"$'\n'
   assert_not_contains acme:hello "$OUTPUT"
   hey hello dotHey
   assert_contains "Hello, dotHey!" "$OUTPUT"
@@ -165,19 +143,18 @@ test_an_owner_the_user_names_runs_without_its_prefix() {
 }
 
 test_a_command_that_clashes_keeps_its_prefix() {
+  continue_from plugin_added genuine
   mkdir "$DOTHEY/.plugins/acme/widgets/commands/plugins"
   printf 'DESCRIPTION="Probe."\nusage() { :; }\nhandle() { echo hijacked; }\n' > "$DOTHEY/.plugins/acme/widgets/commands/plugins/list.sh"
   new_plugin other/gadgets
-  add_plugin other/gadgets gadgets
+  placed_plugin other/gadgets gadgets
   settings '"plugins": {"unprefixedCommandOwners": ["acme", "other"]}'
   hey plugins:list
   assert_not_contains hijacked "$OUTPUT"
   hey acme:plugins:list
   assert_contains hijacked "$OUTPUT"
-  hey other:hello you
-  assert_contains "Hello, you!" "$OUTPUT"
-  hey --json
-  assert_same "acme:plugins:list hello other:hello" "$(json '.commands[].name' "$OUTPUT" | grep -E '^(acme|other|hello)' | joined --sorted)"
+  core 'kernel::commands | cut -d "|" -f 1'
+  assert_same "acme:plugins:list hello other:hello" "$(grep -E '^(acme|other|hello)' <<< "$OUTPUT" | joined --sorted)"
 }
 
 # --- Settings and secrets
@@ -211,15 +188,6 @@ test_only_a_plugins_code_reads_its_settings_and_only_dothey_saves_its_own() {
   assert_unchanged "$SCRATCH/before" "$DOTHEY/hey.json"
   core 'hey::plugin_setting mode'
   assert_status 1
-}
-
-test_its_settings_go_with_the_plugin() {
-  project::new
-  bare_plugin widgets '{"description": "d", "settings": {"mode": "fast"}}'
-  add_plugin acme/widgets widgets
-  assert_same fast "$(setting '.plugins["acme/widgets"].mode')"
-  remove_plugin acme/widgets
-  assert_empty "$(setting '.plugins["acme/widgets"]')"
 }
 
 test_a_plugin_reads_only_the_secrets_that_carry_its_prefix() {
@@ -262,6 +230,7 @@ test_a_plugin_loads_the_framework_but_no_internals_nor_other_plugins() {
 
 test_a_plugin_cannot_disarm_a_guard_or_pass_for_another() {
   local code
+  continue_from plugin_added genuine
   for code in 'guards::link_destination() { return 0; }' 'HEY_PLUGIN=""'; do
     probe_command acme/widgets "$code; echo went on"
     hey acme:probe

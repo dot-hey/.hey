@@ -2,7 +2,7 @@
 # The guards on the tools that name their files, each call as Claude Code
 # sends it, through dotHey's adapter for it.
 
-# @tags f004
+# @tags f004 guards
 
 set_up() {
   project::new claude

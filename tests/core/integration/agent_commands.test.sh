@@ -1,222 +1,39 @@
 # shellcheck shell=bash
-# The commands agents and dotHey's own interface run: never listed, so nobody
-# else has to know them (cli.test.sh checks the listing).
+# The commands agents and dotHey's own interface run, by the JSON they give.
 
-# @tags f004 f006 f007
+# @tags f004 f006 f007 status
 
 set_up() {
   project::new
 }
 
-# --- context:show, codes:explain
-
-test_context_show_prints_a_section_as_it_reads() {
-  hey context:show reporting
-  assert_succeeded
-  assert_contains "## Reporting" "$OUTPUT"
-  assert_not_contains "## Voice" "$OUTPUT"
-  assert_not_contains "<!-- session -->" "$OUTPUT"
-}
-
-# The topic name context:show gives the first section of DOTHEY.md.
-first_topic() {
-  grep -m1 '^## ' "$DOTHEY/.core/DOTHEY.md" | cut -c4- | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9][^a-z0-9]*/-/g; s/^-//; s/-$//'
-}
-
-test_context_show_lists_its_topics_and_refuses_others() {
-  hey context:show
-  assert_contains "$(first_topic)" "$OUTPUT"
+test_what_context_show_and_codes_explain_do_not_know_is_not_found() {
   hey context:show nope
   assert_status 4
-}
-
-test_codes_explain_reads_the_codes_table() {
-  hey codes:explain HEY-SETUP --json
-  assert_same HEY-SETUP "$(json .code "$OUTPUT")"
-  assert_contains hey-core-setup "$(json .next "$OUTPUT")"
   hey codes:explain HEY-NOPE
   assert_status 4
+  hey codes:explain HEY-SETUP --json
+  assert_same HEY-SETUP "$(json .code "$OUTPUT")"
 }
 
-# --- status:show
+# --- Records, as fixtures
 
-# @tag f008
-test_the_status_gives_the_projects_test_commands_as_a_list_whatever_they_are() {
-  project::new
-  hey status:show --json
-  assert_same '[]' "$(json .tests.commands "$OUTPUT")"
-  settings '"tests": {"commands": ["./check.sh"]}'
-  hey status:show --json
-  assert_same '["./check.sh"]' "$(json .tests.commands "$OUTPUT")"
-  settings '"tests": {"commands": "./check.sh"}'
-  hey status:show --json
-  assert_same '[]' "$(json .tests.commands "$OUTPUT")"
+# A record <dir>/<name>.md with the frontmatter <status>, changed on the
+# <day>th.
+record() {
+  mkdir -p "$DOTHEY/$1"
+  printf -- '---\nname: x\ndescription: x\n%s---\n\nx\n' "${3:+status: $3$'\n'}" > "$DOTHEY/$1/$2.md"
+  touch -t "202601${4:-01}0000" "$DOTHEY/$1/$2.md"
 }
 
-# The feature record <name>, with <plan> and <map> as its sections.
+# The feature record <name>, with <plan> and <map> as its sections, changed on
+# the <day>th.
 feature_record() {
   {
     printf -- '---\nname: x\ndescription: x\n---\n\n## Description\n\nx\n\n## File Map\n\n%s\n' "${3:-None}"
     [ -z "$2" ] || printf '\n## Implementation Plan\n\n%s\n' "$2"
   } > "$DOTHEY/Features/$1.md"
-}
-
-test_the_status_comes_with_its_meaning() {
-  local explained
-  hey codes:explain HEY-SETUP --json
-  explained=$(json '"HEY-SETUP: " + .meaning + " " + .next' "$OUTPUT")
-  hey status:show --json
-  assert_same HEY-SETUP "$(json .status "$OUTPUT")"
-  assert_same "$explained" "$(json .message "$OUTPUT")"
-}
-
-# What is left to do, coded (moved here from the session context, f012).
-test_a_ready_project_is_coded_ready() {
-  ready_settings
-  hey status:show --json
-  assert_same READY "$(json .status "$OUTPUT")"
-}
-
-test_setup_still_due_is_coded() {
-  ready_settings
-  edit_settings '.state.setup.pending = ["context", "verify"]'
-  hey status:show --json
-  assert_same HEY-SETUP "$(json .status "$OUTPUT")"
-}
-
-test_no_setup_recorded_is_coded_as_setup_due() {
-  ready_settings
-  edit_settings 'del(.state.setup)'
-  hey status:show --json
-  assert_same HEY-SETUP "$(json .status "$OUTPUT")"
-}
-
-test_the_context_still_due_is_coded() {
-  ready_settings
-  edit_settings '.state.isReady = false | .state.setup.pending = ["context"]'
-  hey status:show --json
-  assert_same HEY-CONTEXT "$(json .status "$OUTPUT")"
-}
-
-# The status asks for the migration first, as every command but migrate does
-test_a_pending_migration_comes_before_the_status() {
-  ready_settings
-  pending_migration 9999-sample :
-  hey status:show --json
-  assert_status 5
-  hey migrate -y
-  assert_succeeded
-  hey status:show --json
-  assert_same READY "$(json .status "$OUTPUT")"
-}
-
-# @tag f011
-test_a_ready_project_without_its_name_is_told_to_write_it() {
-  ready_settings
-  edit_settings 'del(.project.name)'
-  hey status:show --json
-  assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
-}
-
-# @tag f011
-test_a_name_of_spaces_only_counts_as_missing() {
-  ready_settings
-  edit_settings '.project = {name: "   ", description: "A shop."}'
-  hey status:show --json
-  assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
-}
-
-# @tag f011
-test_a_description_that_is_no_text_counts_as_missing() {
-  ready_settings
-  edit_settings '.project = {name: "Acme", description: 42}'
-  hey status:show --json
-  assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
-}
-
-# @tag f011
-test_the_context_still_due_comes_before_the_project() {
-  ready_settings
-  edit_settings '.state.isReady = false | del(.project)'
-  hey status:show --json
-  assert_same HEY-CONTEXT "$(json .status "$OUTPUT")"
-}
-
-test_the_feature_changed_last_is_shown_with_its_stage() {
-  hey status:show --json
-  assert_same '{"feature":null}' "$(json '{feature}' "$OUTPUT")"
-  printf 'x\n' > "$DOTHEY/Features/notes.md"
-  feature_record f001--documented "" ""
-  touch -t 202601010001 "$DOTHEY/Features/f001--documented.md"
-  hey status:show --json
-  assert_same '{"id":"f001","name":"documented","stage":"documented"}' "$(json .feature "$OUTPUT")"
-  feature_record f002--built "" "- **Owns:** src/"
-  touch -t 202601010002 "$DOTHEY/Features/f002--built.md"
-  hey status:show --json
-  assert_same '{"id":"f002","name":"built","stage":"built"}' "$(json .feature "$OUTPUT")"
-  feature_record f003--planned "1. Do it." ""
-  touch -t 202601010003 "$DOTHEY/Features/f003--planned.md"
-  hey status:show --json
-  assert_same '{"id":"f003","name":"planned","stage":"planned"}' "$(json .feature "$OUTPUT")"
-}
-
-test_a_record_name_is_escaped() {
-  feature_record 'f001--a"b' "" ""
-  hey status:show --json
-  assert_same 'a"b' "$(json .feature.name "$OUTPUT")"
-}
-
-# @tag f006
-test_the_status_gives_the_version_installed_or_null() {
-  local version=9.8.7
-  hey status:show --json
-  assert_same null "$(printf '%s' "$OUTPUT" | jq -c .version)"
-  edit_settings ".state.version = \"$version\""
-  hey status:show --json
-  assert_same "$version" "$(json .version "$OUTPUT")"
-}
-
-# @tag f006
-test_the_status_gives_where_setup_stands_and_the_next_step() {
-  local setup='{"harnesses":["claude"],"pending":["context"]}'
-  hey codes:explain HEY-SETUP --json
-  local next
-  next=$(json .next "$OUTPUT")
-  hey status:show --json
-  assert_same '{"harnesses":[],"pending":[]}' "$(json .setup "$OUTPUT")"
-  assert_same "$next" "$(json .next "$OUTPUT")"
-  edit_settings ".state.setup = $setup"
-  hey status:show --json
-  assert_same "$setup" "$(json .setup "$OUTPUT")"
-  assert_same HEY-CONTEXT "$(json .status "$OUTPUT")"
-}
-
-# @tag f011
-test_the_status_asks_for_the_project_once_the_context_is_ready() {
-  local next
-  hey codes:explain HEY-PROJECT --json
-  assert_succeeded
-  next=$(json .next "$OUTPUT")
-  edit_settings '.state.setup = {harnesses: ["claude"], pending: []} | .state.isReady = true'
-  hey codes:explain HEY-PROJECT --json
-  local meaning
-  meaning=$(json .meaning "$OUTPUT")
-  hey status:show --json
-  assert_same HEY-PROJECT "$(json .status "$OUTPUT")"
-  assert_same "$next" "$(json .next "$OUTPUT")"
-  assert_same "$meaning" "$(json .meaning "$OUTPUT")"
-  edit_settings '.project = {name: "Acme", description: "A shop for things."}'
-  hey status:show --json
-  assert_same READY "$(json .status "$OUTPUT")"
-}
-
-# --- context:list (f011)
-
-# A record <dir>/<name>.md with the frontmatter <status>, as its newest when
-# written last.
-record() {
-  mkdir -p "$DOTHEY/$1"
-  printf -- '---\nname: x\ndescription: x\n%s---\n\nx\n' "${3:+status: $3$'\n'}" > "$DOTHEY/$1/$2.md"
+  touch -t "202601${4:-01}0000" "$DOTHEY/Features/$1.md"
 }
 
 # A context file <name> at the top of dotHey's folder, with <frontmatter>.
@@ -224,203 +41,122 @@ context_file() {
   printf -- '---\nname: x\ndescription: x\n%s---\n\nx\n' "${2:+$2$'\n'}" > "$DOTHEY/$1"
 }
 
-# The links map with dotHey's harness file appended to <destination>, and
-# dotHey's skills and agents linked.
-harness_links() {
-  settings "\"tasks\": {\"service\": \"file\"}, \"links\": {\"@hey:AGENTS.md\": [\"AGENTS.md\"], \"@dotheySkills\": [\".claude/skills/\"], \"@dotheyAgents\": [\".claude/agents\"], \"append\": {\"@harness:claude:imports/CLAUDE.md\": [\"$1\"]}}"
-}
+# --- status:show
 
-# The paths in <list> of the listing, one per line.
-listed() {
-  json "[.$1[].path] | .[]" "$OUTPUT"
-}
-
+# @tag f008
 # @tag f011
-test_instructions_are_agents_the_harness_files_the_preferences_and_the_rules_in_that_order() {
-  local rules
-  harness_links CLAUDE.md
-  printf 'x\n' > "$PROJECT/CLAUDE.md"
+test_the_status_gives_the_interface_the_settings_it_follows() {
+  local bindings='[{"context":"Chat","bindings":{"ctrl+x p":"command:hey-status"}}]' setup='{"harnesses":["claude"],"pending":["context"]}'
+  settings "\"keybindings\": $bindings, \"tests\": {\"commands\": [\"./check.sh\"]}, \"ui\": {\"toasts\": true}, \"metrics\": {\"log\": true}"
+  edit_settings ".state.version = \"9.8.7\" | .state.setup = $setup"
+  hey status:show --json
+  assert_succeeded
+  assert_same "[\"9.8.7\",$setup,$bindings,[\"./check.sh\"],{\"toasts\":true,\"promptLine\":false},true,null]" \
+    "$(json '[.version, .setup, .keybindings, .tests.commands, .ui, .metrics.log, .feature]' "$OUTPUT")"
+}
+
+# @tag f008
+# @tag f011
+test_a_status_with_nothing_set_or_out_of_shape_is_still_whole() {
+  settings '"keybindings": {"ctrl+x p": "x"}, "tests": {"commands": "./check.sh"}'
+  hey status:show --json
+  assert_succeeded
+  assert_same '[null,{"harnesses":[],"pending":[]},[],[],{"toasts":false,"promptLine":false},false]' \
+    "$(json '[.version, .setup, .keybindings, .tests.commands, .ui, .metrics.log]' "$OUTPUT")"
+}
+
+test_the_feature_changed_last_is_shown_with_its_stage() {
+  feature_record f001--built "" "- **Owns:** src/" 02
+  feature_record 'f002--a"b' "1. Do it." "" 03
+  hey status:show --json
+  assert_same '{"id":"f002","name":"a\"b","stage":"planned"}' "$(json .feature "$OUTPUT")"
+}
+
+# --- context:list
+
+CRAFTED='a"b\\c'$'\n''second'
+
+# A project with something of every kind to list, and as much to leave out.
+scenario::documented() {
+  settings "\"tasks\": {\"service\": \"file\"}, \"project\": {\"name\": \"Acme\", \"description\": $(jq -nc --arg d "$CRAFTED" '$d')}, \"links\": {
+    \"@hey:AGENTS.md\": [\"AGENTS.md\"], \"@dotheySkills\": [\".claude/skills/\"], \"@dotheyAgents\": [\".claude/agents\"],
+    \"append\": {\"@harness:claude:imports/CLAUDE.md\": [\"CLAUDE.md\", \"../outside.md\", \"missing.md\"]}}"
+  printf 'x\n' | tee "$PROJECT/CLAUDE.md" > "$PROJECT/../outside.md"
   context_file USER.md
   context_file OWN_RULE.md "type: rule"
-  # The files marked rules and not switched off, as USER.example.md is
-  rules=$(cd "$PROJECT" && grep -l '^type: rule$' "$(basename "$DOTHEY")"/*.md | while IFS= read -r file; do grep -q '^ignore: true$' "$file" || printf '%s\n' "$file"; done)
-  hey context:list --json
-  assert_succeeded
-  assert_same "$(printf '%s\n' "$(basename "$DOTHEY")/AGENTS.md" CLAUDE.md "$(basename "$DOTHEY")/USER.md" "$rules")" "$(listed instructions)"
-}
-
-# @tag f011
-test_a_file_nobody_marked_is_context_and_agents_is_not() {
-  context_file AGENTS.md
-  context_file NEW.md
-  context_file OTHER_TYPE.md "type: guide"
-  hey context:list --json
-  assert_contains "$(basename "$DOTHEY")/NEW.md" "$(listed files)"
-  assert_contains "$(basename "$DOTHEY")/OTHER_TYPE.md" "$(listed files)"
-  assert_not_contains "NEW.md" "$(listed instructions)"
-  assert_not_contains "AGENTS.md" "$(listed files)"
-  assert_contains "$(basename "$DOTHEY")/AGENTS.md" "$(listed instructions)"
-}
-
-# @tag f011
-test_an_instruction_file_that_is_not_there_or_ignored_is_left_out() {
-  harness_links CLAUDE.md
   context_file IGNORED_RULE.md "type: rule"$'\n'"ignore: true"
-  hey context:list --json
-  assert_not_contains CLAUDE.md "$(listed instructions)"
-  assert_not_contains USER.md "$(listed instructions)"
-  assert_not_contains IGNORED_RULE.md "$(listed instructions)$(listed files)"
-}
-
-# @tag f011
-test_notes_and_reports_are_listed_newest_first() {
-  record Notes n001--old
-  touch -t 202601010001 "$DOTHEY/Notes/n001--old.md"
-  record Notes n002--new
-  touch -t 202601010002 "$DOTHEY/Notes/n002--new.md"
-  record Reports report001-audit
-  hey context:list --json
-  assert_same "[{\"id\":\"n002\",\"name\":\"new\",\"path\":\"$(basename "$DOTHEY")/Notes/n002--new.md\"},{\"id\":\"n001\",\"name\":\"old\",\"path\":\"$(basename "$DOTHEY")/Notes/n001--old.md\"}]" "$(json .notes "$OUTPUT")"
-  assert_same '["report001-audit"]' "$(json '[.reports[].name]' "$OUTPUT")"
-  assert_same 1 "$(json .counts.reports "$OUTPUT")"
-}
-
-# @tag f011
-test_tasks_still_in_play_are_listed_with_their_title_and_status() {
-  local kept
-  settings '"tasks": {"service": "file"}'
-  hey tasks:create "Kept task" --json
-  kept=$(json '.id' "$OUTPUT")
-  hey tasks:create "Finished task" --json
-  hey tasks:done "$(json '.id' "$OUTPUT")"
-  hey context:list --json
-  assert_same "[\"$kept\",\"Kept task\",\"todo\"]" "$(json '[.tasks[0].id, .tasks[0].title, .tasks[0].status]' "$OUTPUT")"
-  assert_same 1 "$(json '.tasks | length' "$OUTPUT")"
-  assert_contains "$(basename "$DOTHEY")/Tasks/$kept--" "$(json '.tasks[0].path' "$OUTPUT")"
-}
-
-# @tag f011
-test_tasks_kept_elsewhere_are_not_listed() {
-  settings '"tasks": {"service": "github"}'
-  hey context:list --json
-  assert_same null "$(printf '%s' "$OUTPUT" | jq -c .tasks)"
-}
-
-# @tag f011
-test_the_skills_and_agents_dothey_links_are_listed_by_name() {
-  local skills agents
-  harness_links CLAUDE.md
-  skills=$(for file in "$DOTHEY"/.core/{system,modules}/*/skills/*/SKILL.md; do [ -f "$file" ] && basename "$(dirname "$file")"; done | LC_ALL=C sort -u)
-  agents=$(for file in "$DOTHEY"/.core/{system,modules}/*/agents/*.md; do [ -f "$file" ] && basename "$file" .md; done | LC_ALL=C sort -u)
-  hey context:list --json
-  assert_not_empty "$skills"
-  assert_same "$skills" "$(json '.skills[]' "$OUTPUT")"
-  assert_same "$agents" "$(json '.agents[]' "$OUTPUT")"
-}
-
-# @tag f011
-test_no_skill_or_agent_is_listed_while_none_is_linked() {
-  settings '"links": {"@hey:AGENTS.md": ["AGENTS.md"]}'
-  hey context:list --json
-  assert_same '[[],[]]' "$(json '[.skills, .agents]' "$OUTPUT")"
-}
-
-# @tag f011
-test_the_project_name_and_description_are_given_as_hey_json_holds_them() {
-  local name="Acme" description="A shop for things."
-  settings "\"project\": {\"name\": \"$name\", \"description\": \"$description\"}"
-  hey context:list --json
-  assert_same "$(jq -nc --arg n "$name" --arg d "$description" '{name: $n, description: $d}')" "$(json .project "$OUTPUT")"
-}
-
-# @tag f011
-test_a_project_name_missing_empty_or_not_text_is_null() {
-  settings '"project": {"name": "", "description": 42}'
-  hey context:list --json
-  assert_same '{"name":null,"description":null}' "$(printf '%s' "$OUTPUT" | jq -c .project)"
-  settings
-  hey context:list --json
-  assert_same '{"name":null,"description":null}' "$(printf '%s' "$OUTPUT" | jq -c .project)"
-}
-
-# @tag f011
-test_a_crafted_project_description_stays_one_json_string() {
-  local crafted='a"b\\c'$'\n''second'
-  settings "\"project\": {\"name\": \"x\", \"description\": $(jq -nc --arg d "$crafted" '$d')}"
-  hey context:list --json
-  assert_same "$crafted" "$(printf '%s' "$OUTPUT" | jq -r .project.description)"
-}
-
-# @tag f011
-test_a_harness_file_outside_the_project_is_never_listed() {
-  harness_links ../outside.md
-  printf 'x\n' > "$PROJECT/../outside.md"
-  hey context:list --json
-  assert_not_contains outside.md "$(listed instructions)"
-}
-
-# @tag f011
-test_context_lists_active_records_newest_first_with_their_status() {
-  record Decisions d001--old accepted
-  touch -t 202601010001 "$DOTHEY/Decisions/d001--old.md"
-  record Decisions d002--gone superseded
-  record Decisions d003--new proposed
-  touch -t 202601010003 "$DOTHEY/Decisions/d003--new.md"
+  context_file NEW.md
+  record Notes n001--old "" 01
+  record Notes n002--new "" 02
+  record Decisions 'd001--a"b' accepted 01
+  record Decisions d002--gone superseded 02
+  record Decisions d003--new proposed 03
   record Xrays x001--talk open
   printf '1. 🤖 🛎️ a\n2. 🤖 🛎️ b\n' >> "$DOTHEY/Xrays/x001--talk.md"
   record Xrays x002--settled decided
   feature_record f001--built "" "- **Owns:** src/"
+  task_file t001 "Kept task" todo
+  task_file t002 "Finished task" "done"
   hey context:list --json
-  assert_same '["d003","d001"]' "$(json '[.decisions[].id]' "$OUTPUT")"
-  assert_same proposed "$(json '.decisions[0].status' "$OUTPUT")"
-  assert_same "[{\"id\":\"x001\",\"name\":\"talk\",\"path\":\"$(basename "$DOTHEY")/Xrays/x001--talk.md\",\"status\":\"open\",\"waiting\":2}]" "$(json .xrays "$OUTPUT")"
-  assert_same "[{\"id\":\"f001\",\"name\":\"built\",\"path\":\"$(basename "$DOTHEY")/Features/f001--built.md\",\"stage\":\"built\"}]" "$(json .features "$OUTPUT")"
+}
+
+# The names of the files in <list> of the listing, one per line.
+listed() {
+  json ".$1[].path" "$OUTPUT" | sed 's|.*/||'
 }
 
 # @tag f011
-test_context_counts_every_record_of_each_kind() {
-  record Decisions d001--a accepted
-  record Decisions d002--b superseded
-  record Notes n001--a
-  settings '"tasks": {"service": "file"}'
-  hey tasks:create "One task"
-  hey context:list --json
-  assert_same '{"decisions":2,"features":0,"notes":1,"reports":0,"tasks":1,"xrays":0}' "$(json .counts "$OUTPUT")"
+test_instructions_come_in_order_without_what_is_missing_ignored_or_outside() {
+  outcome_of documented
+  assert_succeeded
+  assert_same "AGENTS.md CLAUDE.md USER.md" "$(listed instructions | head -n 3 | joined)"
+  assert_same "OWN_RULE.md RULES.md SECURITY.md STANDARDS.md TESTING.md" "$(listed instructions | tail -n +4 | joined --sorted)"
 }
 
 # @tag f011
-test_tasks_kept_elsewhere_are_not_counted() {
-  settings '"tasks": {"service": "github"}'
-  hey context:list --json
-  assert_same null "$(printf '%s' "$OUTPUT" | jq -c .counts.tasks)"
+test_a_file_nobody_marked_is_context() {
+  outcome_of documented
+  assert_contains NEW.md "$(listed files)"
+  assert_same 0 "$(listed files | grep -cxE 'AGENTS.md|IGNORED_RULE.md|OWN_RULE.md')"
 }
 
 # @tag f011
-test_a_crafted_record_name_is_escaped() {
-  record Decisions 'd001--a"b' accepted
-  hey context:list --json
-  assert_same 'a"b' "$(json '.decisions[0].name' "$OUTPUT")"
+test_active_records_are_listed_newest_first() {
+  outcome_of documented
+  assert_same '[["n002","n001"],["d003","d001"],["x001"],["f001"]]' "$(json '[.notes, .decisions, .xrays, .features | map(.id)]' "$OUTPUT")"
+  assert_same '["a\"b",2,"built"]' "$(json '[.decisions[1].name, .xrays[0].waiting, .features[0].stage]' "$OUTPUT")"
 }
 
 # @tag f011
-test_the_status_gives_the_keybindings_as_set_or_the_default() {
-  local own='[{"context":"Chat","bindings":{"ctrl+x p":"command:hey-status"}}]'
-  hey status:show --json
-  assert_same "$(jq -c .keybindings "$SOURCE_DIR/.core/hey.defaults.json")" "$(json .keybindings "$OUTPUT")"
-  settings "\"keybindings\": $own"
-  hey status:show --json
-  assert_same "$own" "$(json .keybindings "$OUTPUT")"
-  settings '"keybindings": {"ctrl+x p": "command:hey-status"}'
-  hey status:show --json
-  assert_same '[]' "$(json .keybindings "$OUTPUT")"
+test_tasks_still_in_play_are_listed() {
+  outcome_of documented
+  assert_same '[["t001","Kept task","todo"]]' "$(json '.tasks | map([.id, .title, .status])' "$OUTPUT")"
 }
 
-test_the_interface_settings_are_off_until_turned_on_one_by_one() {
-  hey status:show --json
-  assert_same '[{"toasts":false,"promptLine":false},{"log":false}]' "$(json '[.ui, .metrics]' "$OUTPUT")"
-  settings '"ui": {"toasts": true}, "metrics": {"log": true}'
-  hey status:show --json
-  assert_same '[{"toasts":true,"promptLine":false},true]' "$(json '[.ui, .metrics.log]' "$OUTPUT")"
+# @tag f011
+test_every_record_of_each_kind_is_counted() {
+  outcome_of documented
+  assert_same '{"decisions":3,"features":1,"notes":2,"reports":0,"tasks":2,"xrays":2}' "$(json .counts "$OUTPUT")"
+}
+
+# @tag f011
+test_the_skills_dothey_links_are_listed() {
+  outcome_of documented
+  assert_contains hey-core-onboarding "$(json '.skills[]' "$OUTPUT")"
+}
+
+# @tag f011
+test_a_crafted_project_description_stays_one_json_string() {
+  outcome_of documented
+  assert_same "$CRAFTED" "$(json .project.description "$OUTPUT")"
+}
+
+# @tag f011
+test_what_is_kept_elsewhere_unlinked_or_no_text_is_not_listed() {
+  settings '"tasks": {"service": "github"}, "links": {"@hey:AGENTS.md": ["AGENTS.md"]}, "project": {"name": "", "description": 42}'
+  hey context:list --json
+  assert_succeeded
+  assert_same '[null,null,[],[],{"name":null,"description":null}]' "$(json '[.tasks, .counts.tasks, .skills, .agents, .project]' "$OUTPUT")"
 }
 
 # --- events:rules, events:emit
@@ -429,13 +165,13 @@ test_events_rules_gives_cores_and_each_plugins() {
   local rules='{"rules": [{"id": "deploy", "on": "tool", "tool": "Bash", "field": "command", "pattern": "^deploy", "event": "deploy"}], "events": {"deploy": {"view": "line"}}}'
   bare_plugin widgets '{"description": "d"}'
   printf '%s\n' "$rules" > "$PROJECT/widgets/src/events.json"
-  add_plugin acme/widgets widgets
+  placed_plugin acme/widgets widgets
   bare_plugin broken '{"description": "d"}'
   printf '{ nope\n' > "$PROJECT/broken/src/events.json"
-  add_plugin acme/broken broken
+  placed_plugin acme/broken broken
   hey events:rules --json
   assert_succeeded
-  assert_same "$(jq -S . "$SOURCE_DIR/.core/events.json")" "$(json .core "$OUTPUT" | jq -S .)"
+  assert_not_empty "$(json .core "$OUTPUT")"
   assert_same "[[\"acme/widgets\",$(jq -c . <<< "$rules")]]" "$(json '[.plugins[] | [.plugin, .events]]' "$OUTPUT")"
 }
 

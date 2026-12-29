@@ -1324,7 +1324,7 @@ core.system.link.service::plan_hooks() {
     else
       LINK_NOTICES+=("Left the permissions in $(hey::relative "$path") as they are: they aren't written as the harness reads them, so the plugins' commands may run without asking.")
     fi
-    [ "$(framework.helpers.json::encoded "$merged" .)" != "$(framework.helpers.json::encoded "$document" .)" ] || continue
+    [ "$merged" != "$document" ] || continue
     LINK_HOOK_PATHS+=("$path")
     LINK_HOOK_IDS+=("$id")
     LINK_HOOK_MODES+=("$mode")
@@ -1588,7 +1588,7 @@ core.system.link.service::move_group() {
     core.system.link.service::fail "$plugin's links are already $to. Please edit them in $(hey::relative "$SETTINGS_FILE"), or add --overwrite to take the new ones."
     return
   fi
-  document=$(framework.helpers.json::set "$document" "$to_path" "$(framework.helpers.json::set null . "$group")" --keep-format ${placement[@]+"${placement[@]}"}) \
+  document=$(framework.helpers.json::set "$document" "$to_path" "$(framework.helpers.json::pretty "$group")" --keep-format ${placement[@]+"${placement[@]}"}) \
     && document=$(framework.helpers.json::delete "$document" "$from_path" --keep-format) \
     && printf '%s\n' "$document" | framework.helpers.fs::write "$SETTINGS_FILE" \
     || core.system.link.service::fail "Couldn't write $(hey::relative "$SETTINGS_FILE"); please check that it's writable."

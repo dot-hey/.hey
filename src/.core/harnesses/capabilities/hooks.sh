@@ -67,13 +67,23 @@ core.harnesses.capabilities.hooks::record_entry() {
   printf '{"hooks":[{"type":"command","command":%s%s}]}' "$(framework.helpers.json::string "${command//\{event\}/$2}")" "$background"
 }
 
+# Whether <document> holds one of dotHey's entries squeezed into a line.
+core.harnesses.capabilities.hooks::is_squeezed() {
+  grep -E "\"hooks\"[[:space:]]*:[[:space:]]*\[.*($HOOKS_MARK|$HOOKS_RECORD_MARK)" <<< "$1" >/dev/null
+}
+
 # <document> with dotHey's entries for <id> in (on) or out (off), the rest
-# as written; fails on a document that isn't JSON. Pretty when <document>
-# is new (empty).
+# as written; fails on a document that isn't JSON. The entries are always laid
+# out a line per member, those already there in one line too; the whole
+# document is when it's new (empty) or a single line.
 core.harnesses.capabilities.hooks::merge() {
-  local id="$1" document="$2" mode="$3" event groups dispatched recorded="" wanted="" format=--keep-format
+  local id="$1" document="$2" mode="$3" event groups dispatched recorded="" wanted="" format=--keep-format squeezed=false
   [ -n "$document" ] || { document="{}"; format=""; }
   [ -n "$(framework.helpers.json::encoded "$document" .)" ] || return 1
+  if [ "$mode" = on ]; then
+    [[ "$document" == *$'\n'* ]] || format=""
+    ! core.harnesses.capabilities.hooks::is_squeezed "$document" || squeezed=true
+  fi
   [ "$mode" = off ] || [ "$(framework.helpers.json::encoded "$document" .hooks)" != null ] \
     || document=$(framework.helpers.json::set "$document" .hooks '{}' $format) || return 1
   dispatched=$(core.harnesses.harness::data "$id" '.hooks.events[]')
@@ -93,7 +103,8 @@ core.harnesses.capabilities.hooks::merge() {
       groups="$groups${groups:+,}$(core.harnesses.capabilities.hooks::record_entry "$id" "$event")"
     fi
     if [ -n "$groups" ]; then
-      document=$(framework.helpers.json::set "$document" ".hooks.$event" "[$groups]" $format) || return 1
+      $squeezed || [ "$(framework.helpers.json::encoded "$document" ".hooks.$event")" != "[$groups]" ] || continue
+      document=$(framework.helpers.json::set "$document" ".hooks.$event" "$(framework.helpers.json::pretty "[$groups]")" $format) || return 1
     elif [ "$(framework.helpers.json::encoded "$document" ".hooks.$event")" != null ]; then
       document=$(framework.helpers.json::delete "$document" ".hooks.$event" $format) || return 1
     fi

@@ -38,12 +38,22 @@ Technical details, dependencies, code examples, usage, etc, to technically under
 Filenames only, one per line, of other features this one overlaps, depends on, or is commonly discussed alongside. No descriptions. `None` if there are none.
 
 ## Implementation Plan
-Plan drafted by the coding agent. `None` until drafted.
+`None` until drafted. Then the three parts below, kept current while the feature is built, and removed once every item is done.
+
+### Steps
+The steps in order, with the decisions taken, the features affected, and what is out of scope.
+
+### Scenarios
+One line per scenario of the Specification, in the order to build them: `- [ ] <scenario> · <test file> · <todo | red | green>`. Scenarios covered by the same tests and code share a line. One that no test can cover names its manual check in place of the test file, and is `green` once that check is done. Tick a line when it's `green`.
 
 ### Definition of Done (DoD)
-- [ ] Run full test suite and confirmed nothing fails
-- [ ] Update or document Related Decisions
-- [ ] Update DATAMODEL.md
-- [ ] Update SCHEMA.md
-- [ ] Document Related Features in all relations
-- [ ] Update File Map here and Used by in the features whose code this one uses.
+Tick an item only when its result is in, and write that result after it (`→ <command>: <what it came to>`).
+- [ ] The change is reviewed, with nothing left open
+- [ ] Every older test that changed is listed, with the reason
+- [ ] The linter and static checks pass
+- [ ] The full test suite passes on the final code
+- [ ] The File Map is filled here, and `Used by` updated in the features whose code this one uses
+- [ ] Related Features point both ways
+- [ ] Related decisions are updated or documented, and `bash hey decisions:check` passes
+- [ ] `DATAMODEL.md` and `SCHEMA.md` match the data model, if it changed
+- [ ] The project's docs that describe the changed behavior are updated

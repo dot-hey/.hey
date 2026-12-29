@@ -482,7 +482,8 @@ hey::write_setting() {
   [[ "$value" != *'"@env:'* ]] || { hey::raise "hey::save_setting can't write \"@env:\" values ($path); they're written in $(hey::relative "$SETTINGS_FILE") by hand only."; return 1; }
   hey::use framework.helpers.json framework.helpers.fs
   [ ! -f "$SETTINGS_FILE" ] || document=$(cat -- "$SETTINGS_FILE")
-  saved=$(framework.helpers.json::set "$document" "$json_path" "$value" --keep-format) \
+  saved=$(framework.helpers.json::pretty "$value") \
+    && saved=$(framework.helpers.json::set "$document" "$json_path" "$saved" --keep-format) \
     && printf '%s\n' "$saved" | framework.helpers.fs::write "$SETTINGS_FILE" \
     || hey::raise "Couldn't save $path to $(hey::relative "$SETTINGS_FILE"); please check that it's writable."
 }

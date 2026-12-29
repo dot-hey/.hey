@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-# @tags f003
+# @tags f003 settings
 
 COMMIT="4d342b097ba4acf1850d6caab9d63a52cea45457"
 
@@ -196,12 +196,14 @@ test_a_feature_flag_is_on_only_when_true() {
 # --- The timezone
 
 test_the_timezone_applies_once_dates_load() {
+  project::new genuine
   settings '"general": {"timezone": "Europe/Madrid"}'
   core 'unset TZ; printf "%s|" "${TZ-unset}"; hey::use framework.helpers.date; printf "%s" "${TZ-unset}"'
   assert_same 'unset|Europe/Madrid' "$OUTPUT"
 }
 
 test_an_unknown_timezone_leaves_the_systems() {
+  project::new genuine
   settings '"general": {"timezone": "Nowhere/Land"}'
   core 'unset TZ; hey::use framework.helpers.date; printf "%s" "${TZ-unset}"'
   assert_same unset "$OUTPUT"

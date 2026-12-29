@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 
-# @tags f003
+# @tags f003 release
 
 set_up() {
   project::new

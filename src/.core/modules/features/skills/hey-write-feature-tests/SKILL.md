@@ -10,25 +10,30 @@ metadata:
 # Write Tests
 
 ## Goal
-Turn a feature's `## Specification` scenarios and `## Implementation Plan` steps into tests that fail for the right reason, so implementation has a concrete target.
+Turn a feature's scenarios into tests that fail for the right reason, so implementation has a concrete target.
 
 ## This skill writes tests; it does not implement the code
-Test files are the only thing you write. The tests are supposed to fail when you're done — that's the deliverable, not a problem to fix. Making them pass is the next, separate step.
+You write test files, and their state in the plan's `Scenarios` list; nothing else. The tests are supposed to fail when you're done — that's the deliverable, not a problem to fix. Making them pass is the next, separate step.
 
 ## Before Start
 Output exactly: 🧪🧪🧪 BEGIN WRITING TESTS
 
 Then run `bash hey events:emit hey.work.stage.started stage=writing-tests`, so dotHey's interfaces show the stage.
 
+## How much to write
+- **Inside `hey-build-full-feature`:** one line of the plan's `Scenarios` at a time, the first that isn't `green`. Its code is written before the next line's tests, so a wrong assumption costs one line and not all of them.
+- **On its own:** every line of the list that isn't `green`.
+- **A small change, with no plan:** the one test that fails because of the bug or the missing adjustment. A refactor has none: check that the existing tests cover the code it touches, and write the ones missing, which pass from the start (step 6).
+
 ## Process
 
-1. **Read the feature doc.** `Specification` gives the `Golden`, `Edge`, and `Adversarial` scenarios — port every one, don't re-derive them. `Implementation Plan` gives the steps, the real file paths, and what's out of scope. `Constraining Rules` gives anything the tests must respect.
+1. **Read the feature doc,** unless it's in your context. `Specification` gives the `Golden`, `Edge`, and `Adversarial` scenarios: port them, don't re-derive them. `Implementation Plan` gives the steps, the file paths, the `Scenarios` list, and what's out of scope. `Constraining Rules` gives anything the tests must respect.
 
 2. **Read one or two existing test files** covering code nearest to what you're testing — from the File Map, or the matching directory in the suite. Match what you find: base test class, test-function style, fixtures or factories, helpers, data-driven style, naming, assertion order and grouping. Conventions are discovered, never invented. When a plugin installed its own write-tests skill, follow it too for the framework's specifics.
 
-3. **Map scenarios to tests before writing any.** One test per behavior. Every scenario becomes at least one test, and every plan step is covered by at least one. A plan step with no scenario behind it is a gap — say so rather than inventing a scenario to cover it.
+3. **Write the tests of the line,** one per behavior, as `TESTING.md` says: its Writing a Test, Assertions, and Isolation sections are the bar. A plan step with no scenario behind it is a gap: say so rather than inventing a scenario to cover it.
 
-4. **Then attack it.** The Specification lists the cases the product implies; it does not list the ones the implementation invites. For each golden behaviour, ask what a careless caller or a misbehaving dependency would do to it (Edge, for reliability) and what a hostile caller would (Adversarial, for security), and write a test for each answer that would actually break something:
+4. **Then attack it.** The Specification lists the cases the product implies; it does not list the ones the implementation invites. Ask what a careless caller or a misbehaving dependency would do to this behavior (Edge, for reliability) and what a hostile caller would (Adversarial, for security), and write a test for each answer that would actually break something:
    - **Input:** empty, blank, absent, wrong type, far too long, zero, negative, duplicate.
    - **Security:** untrusted text reaching a shell, a query, a file path, a log, or a flag position. Anything that widens permissions by omission.
    - **Boundaries:** the first and last item, the page boundary, the moment on the watermark, an empty collection.
@@ -37,41 +42,28 @@ Then run `bash hey events:emit hey.work.stage.started stage=writing-tests`, so d
 
    These are yours to invent. Name the ones you add and why in the report.
 
-5. **Write the tests**, ordered to match the plan's steps so implementation can go one step at a time.
+5. **Run them and read the failures.** Run only these tests, through the runner's case, file, or directory filters (check its options), never the whole suite. Each must fail because the behavior is missing, not because of a typo or a setup error: a test that errors before reaching its assertion proves nothing. Fix the test until it fails for the intended reason.
 
-6. **Run them and read the failures.** Run only these tests, through the runner's case, file, or directory filters (check its options), never the whole suite. Each must fail because the behavior is missing, not because of a typo or setup error. A test that errors before reaching its assertion proves nothing. Fix the test until it fails for the intended reason.
+6. **Prove a test that passes at once.** Code written for an earlier line may already cover it. Break the behavior it covers, see it fail, and restore the code. If it can't be made to fail, it proves nothing: fix it.
 
-7. **Verify each one can fail.** Break the behaviour a test covers and confirm that test goes red. A test whose setup guarantees its own assertion proves nothing.
+7. **Record it.** Set the line's test file and its state in the `Scenarios` list: `red`, or `green` and ticked when step 6 proved it. Skip this when there's no plan.
 
-8. **Report** per the reply format in `.hey/.core/REPLIES.md`: the Edge and Adversarial tests you invented beyond the Specification, and any scenario you could not test and why.
-
-## What makes a test meaningful
-
-- **One test, one behavior.** The name states that behavior — "rejects a reset link after 30 minutes", not "tests reset". If you need "and" in the name, it's two tests.
-- **Assert the actual consequence.** The failure mode to avoid is a test that would pass against a stub: asserting only a success status, that no exception was thrown, or that a method got called. Assert the state or output the user would notice — the row is gone, the token is rejected, the response carries the right value.
-- **Test observable behavior, not internals.** Private methods, call counts, and mocks of code you own bind tests to one implementation and break on refactors that changed nothing real.
-- **Arrange, act, assert — no branching.** No `if`, loops, or try/catch in a test body. A test that needs control flow is testing more than one thing; split it. Use the framework's data-driven tests for the same assertion over varying input.
-- **Minimal setup.** Only what the behavior needs. Reach for the suite's existing fixtures or factories rather than hand-building data. Sprawling setup usually means the test is aimed too wide.
-- **Independently failing.** When it goes red, it should be obvious which single thing broke.
-- **Assert functionality, not content.** Check status codes, state, files, and structured output (JSON); an expected failure asserts its exact status code, so it can't pass for the wrong reason. Text is no proof of an outcome: a success message can be wrong, and a message, hint, or note can be reworded without the behavior changing, so a test asserting it breaks for nothing. Assert a specific value only when it is a keyed part of the functionality — an `errors` key in its place proves errors were reported; which error is proven by its code, not its message. Assert text only when it is the contract itself, such as a help page's sections or a field name.
-- **Improve, never weaken.** A test can always get sharper; it never gets a looser assertion, a dropped case, or a skip.
-- **Depend on nothing outside the project.** Use the suite's own fixtures and stubs, never ignored or external files; an external plugin's tests belong to that plugin.
-- **Don't test the framework.** Validation rules firing, relationships loading, a route resolving — the framework has its own tests. Test what your feature decided.
+8. **Report** per the reply format in `.hey/.core/REPLIES.md`: the Edge and Adversarial tests you invented beyond the Specification, and any scenario you could not test and why. Inside `hey-build-full-feature`, go straight on to the line's code instead, and leave this to its report.
 
 ## Structure
-`TESTING.md` is the authority; the shape it requires:
+`TESTING.md` and the project's own test layout (`STANDARDS.md`, the existing suite) are the authority. Where they set none, the shape is:
 
-- One directory per feature, named for it: `fNNN--<slug>/`, in the suite's feature-test location.
+- One directory per feature, named for it: `fNNN--<slug>/`, in the suite's feature-test location; where the project tags tests by feature instead, tag them with its id.
 - Files named for a **product behaviour**, never a class — "caching notes", not "sync command". Technical angles go with the unit tests.
 - Each file groups its tests, in order: `Golden`, `Edge`, `Adversarial`. No prefixes on test names, no deeper nesting — split into another file instead.
 - A file with no `Edge` group, or no `Adversarial` group where untrusted input reaches the code, is unfinished.
 
 ## Scope
-Test what the plan covers. Anything the plan lists as out of scope gets no test. If a step genuinely can't carry an automated test, say which manual verification replaces it instead of writing a hollow one to fill the slot.
+Test what the plan covers. Anything the plan lists as out of scope gets no test. If a scenario genuinely can't carry an automated test, name the manual check that replaces it in its line, instead of writing a hollow test to fill the slot.
 
 ## Finishing
 Output exactly: ✅✅✅ DONE WRITING TESTS
 
 Then, unless `hey-build-full-feature` runs this skill, run `bash hey events:emit hey.work.finished title="<the outcome, in a few words>" state="<its state, such as Ready for review>"`, in a call of its own, so dotHey's interfaces close the work with its results card. The chain closes it once, at its end.
 
-Then stop. The tests are red by design — do not write implementation code to turn them green.
+Then stop, unless `hey-build-full-feature` runs this skill: it goes on to the line's code. On its own, the tests stay red by design: write no implementation code to turn them green.

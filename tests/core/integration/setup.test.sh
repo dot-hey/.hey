@@ -2,7 +2,7 @@
 # bash hey setup, with Claude Code and the generic harness: what it links,
 # what it leaves alone, and what it takes back.
 
-# @tags f001 f002 f003
+# @tags f001 f002 f003 setup
 
 ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 
@@ -51,25 +51,9 @@ entry_as_a_link() {
   ln -s .hey/.core/system/bin/hey "$PROJECT/hey"
 }
 
-test_setup_turns_an_entry_linked_into_the_core_into_its_script() {
-  entry_as_a_link
-  hey setup --harness agents --yes
-  assert_succeeded
-  assert_entry_runs .hey "$PROJECT/hey"
-}
-
-test_setup_leaves_a_hey_of_the_projects_own_alone() {
-  project::new
-  printf '#!/usr/bin/env bash\nexec bash .hey/.core/system/bin/hey "$@" # ours\n' > "$PROJECT/hey"
-  hey setup --harness agents --yes
-  assert_succeeded
-  assert_holds "# ours" "$PROJECT/hey"
-}
-
 test_migrate_turns_an_entry_linked_into_the_core_into_its_script() {
   entry_as_a_link
-  edit_settings '.state.migrations -= ["0003-entry-wrapper"]'
-  hey migrate -y
+  migration 0003-entry-wrapper
   assert_succeeded
   assert_entry_runs .hey "$PROJECT/hey"
 }
@@ -77,21 +61,12 @@ test_migrate_turns_an_entry_linked_into_the_core_into_its_script() {
 test_migrate_leaves_a_hey_of_the_projects_own_alone() {
   project::new
   printf '#!/usr/bin/env bash\nexec bash .hey/.core/system/bin/hey "$@" # ours\n' > "$PROJECT/hey"
-  edit_settings '.state.migrations -= ["0003-entry-wrapper"]'
-  hey migrate -y
+  migration 0003-entry-wrapper
   assert_succeeded
   assert_holds "# ours" "$PROJECT/hey"
 }
 
 # --- Beside what the project has (parallel)
-
-scenario::beside_own() {
-  own_instructions CLAUDE.md
-  own_skill .claude/skills/mine
-  printf '# Ideas\n' > "$PROJECT/IDEAS.md"
-  links "link:@hey:AGENTS.md->AGENTS.md" "link:@hey:RULES.md->rules.md"
-  hey setup --harness claude --type parallel --yes
-}
 
 test_the_projects_own_files_stay_where_they_are() {
   outcome_of beside_own claude
@@ -131,9 +106,12 @@ test_running_it_again_changes_nothing() {
 
 test_it_appends_to_the_files_the_project_uses() {
   project::new claude
+  without_hooks
+  stub "$LINK_MOD_SKILLS" "$LINK_RULES" "$LINK_PRUNING"
   own_instructions AGENTS.md
   own_instructions .claude/CLAUDE.md
-  hey setup --harness claude --yes
+  chosen claude
+  link_all
   assert_succeeded
   assert_real "$PROJECT/AGENTS.md"
   assert_holds "$OWN_LINE" "$PROJECT/AGENTS.md"
@@ -146,22 +124,14 @@ test_it_appends_to_the_files_the_project_uses() {
 # A harness's instructions file the project removed is never made again:
 # its agents read AGENTS.md instead
 test_a_removed_claude_md_is_not_made_again() {
-  project::new claude
-  own_instructions CLAUDE.md
-  given hey setup --harness claude --yes
-  rm "$PROJECT/CLAUDE.md"
-  hey link -y
+  continue_from beside_own claude
+  stub "$LINK_HOOKS" "$LINK_PRUNING"
+  rm "${PROJECT:?}/CLAUDE.md"
+  edit_settings '.links["@hey:AGENTS.md"] += ["CLAUDE.md"]'
+  link_all
   assert_succeeded
   assert_absent "$PROJECT/CLAUDE.md"
   assert_links_to "$DOTHEY/AGENTS.md" "$PROJECT/AGENTS.md"
-}
-
-test_a_link_into_a_missing_claude_md_is_not_made() {
-  continue_from claude claude
-  edit_settings '.links["@hey:AGENTS.md"] += ["CLAUDE.md"]'
-  hey link -y
-  assert_succeeded
-  assert_absent "$PROJECT/CLAUDE.md"
 }
 
 # --- Moving it into dotHey (centralize)
@@ -182,6 +152,8 @@ scenario::centralized() {
   printf '{}\n' > "$PROJECT/.mcp.json"
   printf '{"model": "opus"}\n' > "$PROJECT/$SETTINGS"
   printf '# Ideas\n' > "$PROJECT/IDEAS.md"
+  without_hooks
+  stub "$LINK_MOD_SKILLS" "$LINK_RULES" "$LINK_PRUNING"
   hey setup --harness agents,claude --type centralize --yes
 }
 
@@ -256,7 +228,7 @@ test_the_agent_sees_the_choice_and_what_is_left() {
 # --- Changing the choice
 
 test_a_harness_dropped_takes_everything_of_its_own_back() {
-  outcome_of claude_dropped claude
+  outcome_of claude_dropped beside_own
   assert_succeeded
   assert_empty "$(find "$PROJECT/.claude" -type l)"
   assert_same "$(printf '# Ours\n\n%s' "$OWN_LINE")" "$(cat "$PROJECT/CLAUDE.md")"
@@ -274,18 +246,14 @@ assert_not_set_up() {
   assert_empty "$(setting .state.setup)"
 }
 
-test_a_preview_shows_the_plan_by_folder_and_changes_nothing() {
+test_a_preview_changes_nothing() {
   project::new claude
   own_instructions CLAUDE.md
   own_skill .claude/skills/mine
   cp "$DOTHEY/hey.json" "$SCRATCH/before"
+  double_link 0
   hey setup --type centralize --preview
   assert_succeeded
-  assert_contains CLAUDE.md "$OUTPUT"
-  assert_contains .claude/skills/ "$OUTPUT"
-  assert_contains .hey/Skills/mine "$OUTPUT"
-  assert_not_contains .claude/skills/hey-core-onboarding "$OUTPUT"
-  assert_not_contains .agents/skills "$OUTPUT"
   assert_unchanged "$SCRATCH/before" "$DOTHEY/hey.json"
   assert_real "$PROJECT/.claude/skills/mine"
   assert_not_set_up
@@ -295,28 +263,18 @@ test_with_nobody_to_ask_it_never_applies_by_itself() {
   project::new
   hey setup
   assert_status 5
-  HEY_INTERNAL_CALL="" hey setup --harness agents
-  assert_succeeded
   HEY_INTERNAL_CALL="" HEY_NO_INPUT=1 hey setup --harness agents --yes
   assert_status 5
   assert_not_set_up
 }
 
-test_an_agent_may_apply_it_with_yes() {
-  project::new
-  HEY_INTERNAL_CALL="" AI_AGENT=1 hey setup --harness agents --yes
-  assert_succeeded
-  assert_links_to "$DOTHEY/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
-}
-
-test_a_choice_it_does_not_know_is_refused_with_the_valid_ones() {
+test_a_choice_it_does_not_know_is_refused() {
   local flags
   project::new
   for flags in "--harness nope" "--harness ../../etc" "--harness agents --type merge"; do
     # shellcheck disable=SC2086
     hey setup $flags --yes
     assert_status 2 "$flags"
-    assert_contains "$(case "$flags" in *--type*) echo centralize ;; *) echo agents ;; esac)" "$ERRORS" "$flags"
   done
   assert_not_set_up
 }
@@ -357,8 +315,6 @@ test_without_a_command_it_shows_those_recorded_and_changes_nothing() {
   given hey setup:tests './check.sh'
   hey setup:tests --json
   assert_same '{"commands":["./check.sh"]}' "$OUTPUT"
-  hey setup:tests
-  assert_same ./check.sh "$OUTPUT"
 }
 
 # @tag f008

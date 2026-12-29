@@ -1,5 +1,7 @@
 # shellcheck shell=bash
 
+# @tags framework
+
 # dotHey reads and writes JSON with jq, or without it through its own reader,
 # which must give the same: jq itself says here what's right.
 

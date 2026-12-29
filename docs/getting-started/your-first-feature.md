@@ -22,14 +22,14 @@ Read the specification and correct anything that isn't right. The tests are base
 
 ## 3. Build the feature
 
-Say *"build it"*. The agent asks whether you want to review each stage or only the final result. It then follows these steps:
+Say *"build it"*. The agent works through to the end, unless you ask it to check in with you at each stage. It follows these steps:
 
 1. It adds the implementation plan to the feature's file.
-2. It writes the tests and runs them to confirm that they fail for the right reason.
-3. It writes the code, one test at a time, until all tests pass.
-4. It updates the feature's file and any related decisions.
+2. For each scenario, it writes the tests, runs them to confirm that they fail for the right reason, and writes the code that makes them pass.
+3. It reviews the whole change, and runs the linter and the full test suite.
+4. It updates the feature's file, any related decisions, and your project's docs.
 
-The agent stops only when it needs your decision, such as adding a dependency, changing the data model, or correcting the plan.
+The agent stops only when it needs your decision, such as adding a dependency, changing the data model, or changing the specification.
 
 ## 4. Review the result
 

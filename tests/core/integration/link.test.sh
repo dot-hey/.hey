@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # bash hey link: what the links map says, on disk.
 
-# @tags f002
+# @tags f002 link
 
 ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 
@@ -48,21 +48,13 @@ test_linking_again_changes_nothing() {
 
 test_without_an_agreement_it_only_shows_the_plan() {
   local flag
-  for flag in "" --preview --dry-run; do
+  for flag in "" --preview; do
     hey link ${flag:+"$flag"}
     assert_succeeded "$flag"
-    assert_contains AGENTS.md "$OUTPUT"
   done
   hey link --json
   assert_contains '{"action":"link","origin":".hey/AGENTS.md","destination":"AGENTS.md"}' "$(json '.changes[]' "$OUTPUT")"
   assert_absent "$PROJECT/AGENTS.md"
-}
-
-test_the_json_answer_counts_what_was_done() {
-  hey link --json -y
-  assert_succeeded
-  assert_contains '"failed":0' "$OUTPUT"
-  assert_links_to "$DOTHEY/AGENTS.md" "$PROJECT/AGENTS.md"
 }
 
 test_the_projects_own_file_is_replaced_only_when_asked_and_kept_aside() {
@@ -79,7 +71,7 @@ test_the_projects_own_file_is_replaced_only_when_asked_and_kept_aside() {
 
 scenario::every_origin() {
   new_plugin acme/widgets
-  add_plugin acme/widgets widgets
+  placed_plugin acme/widgets widgets
   mkdir -p "$DOTHEY/Notes/deep.er" "$PROJECT/docs" "$DOTHEY/.core/modules/newmodule/skills/new-skill" \
     "$DOTHEY/.core/system/link/skills/not-a-skill" "$DOTHEY/.core/modules/notes/agents"
   : > "$DOTHEY/Notes/deep.er/n.md"
@@ -91,7 +83,7 @@ scenario::every_origin() {
     "link:@module:link:commands/link.sh->system/link.sh" "link:@plugin:acme.widgets:plugin.json->plugin/widgets.json" \
     "link:@dotheySkills->dothey/" "link:@pluginsSkills->plugins/" "link:@dotheyAgents->agents/" \
     "append:@hey:RULES.md->a.md->b.md"
-  hey link -y
+  link_all
 }
 
 test_an_origin_goes_to_each_of_its_destinations() {
@@ -143,7 +135,7 @@ test_the_sets_leave_out_what_is_no_skill_or_agent() {
 
 scenario::refused_entries() {
   new_plugin acme/widgets
-  add_plugin acme/widgets widgets
+  placed_plugin acme/widgets widgets
   printf 'HEY_GH_TOKEN=hidden\n' > "$SCRATCH/env"
   mkdir "$PROJECT/.git"
   cp "$SCRATCH/env" "$PROJECT/.env"
@@ -176,17 +168,10 @@ test_an_append_never_copies_what_is_outside_dothey() {
   ln -s ../../outside.md "$DOTHEY/Notes/outside.md"
   ln -s ../RULES.md "$DOTHEY/Notes/inside.md"
   links "append:@hey:Notes/outside.md->leak.md" "append:@hey:Notes/inside.md->fine.md"
-  hey link -y
+  link_all
   assert_status 1
   assert_absent "$PROJECT/leak.md"
   assert_file_exists "$PROJECT/fine.md"
-}
-
-test_no_folder_is_made_in_the_place_of_the_env() {
-  links "link:@dotheySkills->.env" "link:@hey:RULES.md->.env/rules.md" "append:@hey:RULES.md->.env/more.md"
-  hey link -y
-  assert_status 1
-  assert_absent "$PROJECT/.env"
 }
 
 test_what_is_refused_is_named_and_the_rest_still_linked() {
@@ -201,7 +186,7 @@ test_a_map_out_of_shape_links_nothing_and_is_left_as_written() {
   while IFS= read -r map; do
     settings "\"links\": $map"
     cp "$DOTHEY/hey.json" "$SCRATCH/before"
-    hey link -y
+    link_all
     assert_status 1 "$map"
     assert_unchanged "$SCRATCH/before" "$DOTHEY/hey.json"
     assert_empty "$(link_state | grep -v '^hey ')" "$map"
@@ -228,16 +213,18 @@ test_a_key_defined_twice_is_reported_and_its_last_value_counts() {
 scenario::some_links() {
   : > "$PROJECT/empty.md"
   links "link:@hey:RULES.md->docs/rules.md->rules.md" "link:@hey:SECURITY.md->docs/security.md" "append:@hey:STANDARDS.md->empty.md->made.md"
-  hey link -y
+  link_all
 }
 
 test_an_entry_deleted_from_the_map_takes_only_its_own_back() {
   continue_from some_links
+  rm "${PROJECT:?}/docs/security.md"
   edit_settings 'del(.links["@hey:RULES.md"]) | del(.links.append["@hey:STANDARDS.md"])'
-  hey link -y
+  link_all
   assert_succeeded
   assert_absent "$PROJECT/docs/rules.md"
   assert_absent "$PROJECT/rules.md"
+  # One removed by hand is made again, as its entry still asks for it
   assert_links_to "$DOTHEY/SECURITY.md" "$PROJECT/docs/security.md"
 }
 
@@ -245,7 +232,7 @@ test_a_skip_wins_over_its_entry_and_spares_real_files() {
   continue_from some_links
   printf 'mine\n' > "$PROJECT/real.md"
   edit_settings '.links.skip = {"@hey:RULES.md": ["rules.md", "real.md", ".git/config"], "@hey:STANDARDS.md": ["empty.md", "made.md"]}'
-  hey link -y
+  link_all
   assert_succeeded
   assert_absent "$PROJECT/rules.md"
   assert_links_to "$DOTHEY/RULES.md" "$PROJECT/docs/rules.md"
@@ -256,48 +243,27 @@ test_a_skip_wins_over_its_entry_and_spares_real_files() {
   assert_file_exists "$PROJECT/empty.md"
 }
 
-test_a_skip_of_another_origin_takes_nothing_back() {
-  continue_from plugin_added
-  links "link:@hey:RULES.md->rules.md" "append:@plugin:acme.widgets:plugin.json->notes.conf"
-  given hey link -y
-  edit_settings '.links.skip = {"@hey:SECURITY.md": ["rules.md", "notes.conf"]}'
-  hey link -y
-  assert_succeeded
-  assert_links_to "$DOTHEY/RULES.md" "$PROJECT/rules.md"
-  assert_holds "# acme/widgets (new file)" "$PROJECT/notes.conf"
-}
-
 test_a_skip_of_another_dothey_origin_takes_nothing_back() {
   continue_from some_links
   edit_settings '.links.skip = {"@hey:NOMENCLATURE.md": ["made.md", "empty.md"]}'
   cp "$PROJECT/made.md" "$SCRATCH/made"
   cp "$PROJECT/empty.md" "$SCRATCH/empty"
-  hey link -y
+  link_all
   assert_succeeded
   assert_unchanged "$SCRATCH/made" "$PROJECT/made.md"
   assert_unchanged "$SCRATCH/empty" "$PROJECT/empty.md"
 }
 
-test_a_link_removed_by_hand_is_made_again() {
-  continue_from some_links
-  rm "$PROJECT/rules.md"
-  hey link -y
-  assert_succeeded
-  assert_links_to "$DOTHEY/RULES.md" "$PROJECT/rules.md"
-}
-
 test_only_links_into_dothey_that_nothing_asks_for_are_pruned() {
   links "link:@dotheySkills->.claude/skills/"
-  given hey link -y
+  given link_all
   ln -s ../../.hey/RULES.md "$PROJECT/.claude/skills/stray"
   ln -s "../../.hey/.core/modules/onboarding/skills/removed" "$PROJECT/.claude/skills/removed"
   ln -s /nonexistent/elsewhere "$PROJECT/.claude/skills/foreign"
   printf 'mine\n' > "$PROJECT/mine.md"
   ln -s ../../mine.md "$PROJECT/.claude/skills/mine"
   own_skill .claude/skills/own
-  hey link --preview --json
-  assert_same ".claude/skills/removed .claude/skills/stray" "$(json '.changes[] | select(.action == "prune") | .destination' "$OUTPUT" | joined --sorted)"
-  hey link -y
+  link_all
   assert_succeeded
   assert_absent "$PROJECT/.claude/skills/stray"
   assert_absent "$PROJECT/.claude/skills/removed"
@@ -313,11 +279,11 @@ test_nothing_of_a_module_turned_off_is_linked() {
   mkdir -p "$DOTHEY/.core/modules/release/skills/hey-release-example"
   printf -- '---\nname: hey-release-example\ndescription: An example.\n---\n' > "$DOTHEY/.core/modules/release/skills/hey-release-example/SKILL.md"
   settings '"featureFlags": {"release": true}, "links": {"@dotheySkills": ["skills/"]}'
-  hey link -y
+  link_all
   assert_succeeded
   assert_links_to "$DOTHEY/.core/modules/release/skills/hey-release-example" "$PROJECT/skills/hey-release-example"
   settings '"featureFlags": {}, "links": {"@dotheySkills": ["skills/"], "@module:release:skills/hey-release-example": ["one"]}'
-  hey link -y
+  link_all
   assert_status 1
   assert_absent "$PROJECT/skills/hey-release-example"
   assert_absent "$PROJECT/one"

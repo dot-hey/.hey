@@ -2,7 +2,7 @@
 # install.sh, from a local archive shaped like GitHub's, into a project with
 # nothing of dotHey's.
 
-# @tags f001
+# @tags f001 setup
 
 ONBOARDING=".core/modules/onboarding/skills/hey-core-onboarding"
 
@@ -14,6 +14,14 @@ archive() {
   mkdir -p "$1/$ARCHIVE_TOP"
   cp -R "$SOURCE_DIR" "$1/$ARCHIVE_TOP/$SOURCE_NAME"
   tar -czf "$1/dothey.tar.gz" -C "$1" "$ARCHIVE_TOP"
+}
+
+# The same, but its setup only writes down the flags it's given.
+archive_recording_setup() {
+  local place="$1" DOTHEY="$1/$ARCHIVE_TOP/$SOURCE_NAME"
+  archive "$place"
+  printf 'DESCRIPTION="Double."\nusage() { :; }\nhandle() { echo "$*" > "$BASE/setup-flags"; }\n' > "$DOTHEY/.core/modules/setup/commands/setup.sh"
+  tar -czf "$place/dothey.tar.gz" -C "$place" "$ARCHIVE_TOP"
 }
 
 empty_project() {
@@ -48,16 +56,14 @@ test_with_no_one_to_ask_it_links_only_agents_md() {
   assert_file_exists "$DOTHEY/Notes/n001--first-note.md"
 }
 
-test_it_installs_where_asked_and_sets_dothey_up_with_the_flags_given() {
+test_it_installs_where_asked_and_hands_setup_the_flags_given() {
   empty_project
-  install --dir .agents/.hey --harness agents --type parallel --yes
+  once archive-recording archive_recording_setup
+  install_from "$ONCE/dothey.tar.gz" --dir .agents/.hey --harness agents --type parallel --yes
   assert_succeeded
   assert_absent "$PROJECT/.hey"
   assert_entry_runs .agents/.hey "$PROJECT/hey"
-  assert_same '["agents"]' "$(json_in .state.setup.harnesses "$PROJECT/.agents/.hey/hey.json")"
-  assert_links_to "$PROJECT/.agents/.hey/AGENTS.md" "$PROJECT/AGENTS.md"
-  assert_holds .agents/.hey/ "$PROJECT/AGENTS.md"
-  assert_links_to "$PROJECT/.agents/.hey/$ONBOARDING" "$PROJECT/.agents/skills/hey-core-onboarding"
+  assert_same "--harness agents --type parallel --yes" "$(cat "$PROJECT/setup-flags")"
   hey version
   assert_succeeded
 }

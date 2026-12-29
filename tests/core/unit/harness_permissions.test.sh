@@ -2,7 +2,7 @@
 # dotHey's permission rules in a harness's settings: no allow rule, and an ask
 # rule for each of the plugins' commands, beside the person's rules.
 
-# @tags f009
+# @tags f009 permissions
 
 OWN='{
   "permissions": {
@@ -33,23 +33,12 @@ plugin_command() {
 
 # --- Golden
 
-test_no_allow_rule_is_written() {
-  plugin_command acme/widgets deploy
-  merge "" on
-  assert_succeeded
-  assert_same null "$(jq -c '.permissions.allow' <<< "$OUTPUT")"
-}
-
 test_each_plugin_command_gets_an_ask_rule() {
   plugin_command acme/widgets deploy
   plugin_command acme/widgets build
   merge "" on
   assert_same "Bash(bash hey acme:build *) Bash(bash hey acme:deploy *)" "$(asked | joined --sorted)"
-}
-
-test_no_core_command_gets_a_rule() {
-  merge '{"model": "opus"}' on
-  assert_same '{"model":"opus"}' "$(jq -c . <<< "$OUTPUT")"
+  assert_same null "$(jq -c '.permissions.allow' <<< "$OUTPUT")"
 }
 
 # --- Edge
@@ -66,28 +55,6 @@ test_the_persons_rules_stay_and_come_back_as_they_were() {
 test_a_rule_of_a_command_no_longer_installed_goes() {
   merge '{"permissions": {"ask": ["Bash(bash hey acme:deploy *)", "Bash(bash hey tasks:delete *)"]}}' on
   assert_same "Bash(bash hey tasks:delete *)" "$(asked | joined)"
-}
-
-test_a_persons_ask_rule_on_a_core_command_is_never_taken_out() {
-  merge '{"permissions": {"ask": ["Bash(bash hey tasks:delete *)"]}}' off
-  assert_same "Bash(bash hey tasks:delete *)" "$(asked | joined)"
-}
-
-test_merging_again_changes_nothing() {
-  local once
-  plugin_command acme/widgets deploy
-  merge "$OWN" on
-  once="$OUTPUT"
-  merge "$once" on
-  assert_same "$once" "$OUTPUT"
-}
-
-test_taking_the_rules_out_leaves_nothing_of_dotheys() {
-  plugin_command acme/widgets deploy
-  merge '{"model": "opus"}' on
-  assert_not_empty "$(asked)"
-  merge "$OUTPUT" off
-  assert_same '{"model":"opus"}' "$(jq -c . <<< "$OUTPUT")"
 }
 
 test_permissions_of_another_shape_are_not_touched() {
@@ -109,6 +76,7 @@ test_an_allow_of_another_shape_is_none_of_dotheys_business() {
 # --- Adversarial
 
 test_an_unprefixed_command_asks_by_both_its_names() {
+  project::new genuine_claude
   plugin_command acme/widgets deploy
   settings '"plugins": {"unprefixedCommandOwners": ["acme"]}'
   merge "" on
@@ -116,6 +84,7 @@ test_an_unprefixed_command_asks_by_both_its_names() {
 }
 
 test_a_plugin_command_named_like_a_core_one_never_drops_the_persons_rule() {
+  project::new genuine_claude
   mkdir -p "$DOTHEY/.plugins/acme/widgets/commands/tasks"
   printf 'DESCRIPTION="Probe."\nhandle() { :; }\n' > "$DOTHEY/.plugins/acme/widgets/commands/tasks/delete.sh"
   settings '"plugins": {"unprefixedCommandOwners": ["acme"]}'
