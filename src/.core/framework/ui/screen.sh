@@ -51,7 +51,6 @@ framework.ui.screen::detect() {
     esac
   done
   UI_SPINNER_FRAMES=("${UI_SPINNER_FRAMES_ASCII[@]}")
-  UI_STEPS_LOADER_FRAMES=("${UI_STEPS_LOADER_FRAMES_ASCII[@]}")
 }
 
 # Whether what goes to <descriptor> (stderr by default) is drawn for a person.

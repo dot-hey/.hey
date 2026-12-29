@@ -245,7 +245,7 @@ function taskTab(el, view) {
   if (state.owner === PROCEDURE && status?.feature) work.push(line(el, [span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name)]))
   const count = progressOf(state)
   if (count) work.push(line(el, [bar(el, count.done, count.total), span(el, 'muted', count.done + '/' + count.total)]))
-  work.push(stepper(el, wip.stages, state, { isWorking: wip.isWorking, frame: wip.frame, spent: wip.spent }))
+  work.push(stepper(el, wip.stages, state, { isWorking: wip.isWorking, mark: wip.mark, spent: wip.spent }))
   const now = []
   if (wip.step) now.push(row(el, 'Now', wip.step))
   if (wip.files.size) now.push(row(el, 'Files', changesText(wip.files)))

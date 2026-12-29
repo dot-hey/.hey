@@ -174,7 +174,7 @@ UI_STEPS_CURRENT=loader framework.ui.steps::run "Linking" link skills agents rul
 ```text
 Linking:
   ✓ skills
-  ⠙ agents
+  ◐ agents
   • rules
 ```
 
@@ -187,5 +187,5 @@ framework.ui.spinner::run "Downloading dotHey…" download "$version"
 ```
 
 ```text
-Downloading dotHey… ·●
+Downloading dotHey… ◐
 ```

@@ -68,7 +68,7 @@ core.modules.tui.console::still() {
       ;;
     spinner)
       if framework.ui.screen::is_rich; then
-        framework.console.output::emit 2 "Working on it…${UI_SPINNER_FRAMES[0]}"
+        framework.console.output::emit 2 "Working on it… ${UI_SPINNER_FRAMES[0]}"
       else
         framework.console.output::emit 2 "Working on it…"
       fi

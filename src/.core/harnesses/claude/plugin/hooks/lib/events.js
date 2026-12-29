@@ -24,12 +24,13 @@ const HARNESS_PREFIX = /^(?:claude_ai_|plugin_[^_]+_)/
 
 let sequence = 0
 
-// Compiles events:rules' answer: core first, then each plugin, whose rules
+// Compiles events:rules' answer: the spinner (its frames, and the <ms> each
+// one shows for), as dotHey's theme has it, and the declarations, core first, then each plugin, whose rules
 // and listeners come after core's and whose entries never replace core's. <own>
 // are the project's test commands (tests.commands).
 export function compile(answer, own = []) {
   const sources = [answer?.core, ...((answer?.plugins || []).map((plugin) => plugin.events))].filter(Boolean)
-  const compiled = { version: answer?.core?.version || 1, stages: [], events: {}, rules: [], listeners: [], calls: [], steps: {}, verbs: {}, services: {}, testRun: testRunners(sources.map((source) => source.runners), own) }
+  const compiled = { version: answer?.core?.version || 1, spinner: answer?.spinner || null, stages: [], events: {}, rules: [], listeners: [], calls: [], steps: {}, verbs: {}, services: {}, testRun: testRunners(sources.map((source) => source.runners), own) }
   for (const source of sources) {
     for (const call of source.calls || []) {
       try {

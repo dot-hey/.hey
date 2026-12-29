@@ -34,10 +34,11 @@ SELECT_FILE=".core/framework/ui/select.sh"
 TEMP_PREFIX=".hey-install."
 REQUIRED_COMMANDS=(curl tar gzip mktemp cp mv)
 # The look of dotHey's theme (.core/framework/ui/theme.sh), which can't load
-# before dotHey is here: its spinner, one frame every SPINNER_INTERVAL
-# seconds, and its colors, icons alone colored.
-SPINNER_FRAMES=(' ·●' ' •⏺' ' ⏺•' ' ●·' ' ⏺•' ' •⏺' ' ·●')
+# before dotHey is here: its spinner, redrawn every SPINNER_INTERVAL
+# seconds, each frame SPINNER_HOLD times, and its colors, icons alone colored.
+SPINNER_FRAMES=(◐ ◓ ◑ ◒)
 SPINNER_INTERVAL=0.07
+SPINNER_HOLD=3
 USAGE="Usage: bash install.sh [--dir <path>] [--harness <a,b>] [--type parallel|centralize] [--yes]"
 
 main() {
@@ -233,7 +234,7 @@ spin() {
   pid=$!
   if [ -t 1 ]; then
     while kill -0 "$pid" 2>/dev/null; do
-      printf '\r%s%s ' "$label" "${SPINNER_FRAMES[$((tick % ${#SPINNER_FRAMES[@]}))]}"
+      printf '\r%s %s ' "$label" "${SPINNER_FRAMES[$((tick / SPINNER_HOLD % ${#SPINNER_FRAMES[@]}))]}"
       tick=$((tick + 1))
       sleep "$SPINNER_INTERVAL"
     done

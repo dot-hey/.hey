@@ -62,7 +62,7 @@ framework.ui.steps::run() {
 # What marks the step under way, at <tick>: the pointer, or the loader's frame.
 framework.ui.steps::marker() {
   if [ "$UI_STEPS_CURRENT" = loader ]; then
-    framework.console.output::paint "$UI_STYLE_STEP_CURRENT" "${UI_STEPS_LOADER_FRAMES[$(($1 % ${#UI_STEPS_LOADER_FRAMES[@]}))]}"
+    framework.console.output::paint "$UI_STYLE_STEP_CURRENT" "${UI_SPINNER_FRAMES[$(($1 / UI_SPINNER_HOLD % ${#UI_SPINNER_FRAMES[@]}))]}"
     return
   fi
   framework.console.output::paint "$UI_STYLE_STEP_CURRENT" "$UI_GLYPH_POINTER"

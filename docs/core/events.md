@@ -21,7 +21,7 @@ The file `.core/events.json` declares all events and documents its own format. I
 | `steps` | What each group of `bash hey` commands does, in words |
 | `verbs`, `services` | The words for the actions of an integration, and the names of services |
 
-The command `bash hey events:rules` displays the complete declarations, including those of the installed plugins.
+The command `bash hey events:rules` displays the complete declarations, including those of the installed plugins. With `--json`, it also returns the spinner of the interfaces, defined once in `.core/framework/ui/theme.sh`.
 
 ## Naming
 

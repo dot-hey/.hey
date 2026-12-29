@@ -60,9 +60,6 @@ export const ROLES = {
   next: { weight: 'semibold' },
 }
 
-// The frames of the spinner on the work in progress.
-export const SPINNER = ['◐', '◓', '◑', '◒']
-
 // The background of the panel's open tab and of its buttons (f011), from
 // Claude Code's own palette, so every theme keeps it readable.
 export const FILL = { backgroundColor: 'userMessageBackground' }

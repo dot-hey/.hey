@@ -175,6 +175,17 @@ test_events_rules_gives_cores_and_each_plugins() {
   assert_same "[[\"acme/widgets\",$(jq -c . <<< "$rules")]]" "$(json '[.plugins[] | [.plugin, .events]]' "$OUTPUT")"
 }
 
+# The Claude Code mod turns the theme's spinner, whatever the terminal draws.
+test_events_rules_gives_the_themes_spinner() {
+  local theme
+  core 'hey::use framework.ui.theme
+    printf "%s\n" "$((UI_SPINNER_REDRAW_MS * UI_SPINNER_HOLD))" "${UI_SPINNER_FRAMES[@]}"'
+  theme=$(jq -Rsc 'split("\n") | map(select(. != "")) | [.[1:], (.[0] | tonumber)]' <<< "$OUTPUT")
+  hey events:rules --json
+  assert_succeeded
+  assert_same "$theme" "$(json '[.spinner.frames, .spinner.ms]' "$OUTPUT")"
+}
+
 test_events_emit_prints_the_event_whole() {
   hey events:emit hey.work.note.added "text=Waiting for review" stage=coding
   assert_succeeded

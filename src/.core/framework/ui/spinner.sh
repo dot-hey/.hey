@@ -19,7 +19,7 @@ framework.ui.spinner::run() {
   process=$!
   while kill -0 "$process" 2>/dev/null; do
     if [ "$tick" -ge "$UI_SPINNER_GRACE_FRAMES" ] || [ -n "$label" ]; then
-      printf '\r%s%s ' "$label" "${UI_SPINNER_FRAMES[$((tick % count))]}" >&2
+      printf '\r%s%s ' "${label:+$label }" "${UI_SPINNER_FRAMES[$((tick / UI_SPINNER_HOLD % count))]}" >&2
       drawn=true
     fi
     tick=$((tick + 1))

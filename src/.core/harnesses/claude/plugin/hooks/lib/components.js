@@ -2,7 +2,7 @@
 // resolved (`el`, from $.ui.resolve(e)) and plain data, and returns a tree,
 // so every drawing goes through the same tokens (theme.js).
 
-import { ANSWER, CARD, COLORS, ICONS, LABEL, MESSAGE, ROLES, SPINNER } from './theme.js'
+import { ANSWER, CARD, COLORS, ICONS, LABEL, MESSAGE, ROLES } from './theme.js'
 import { DONE, shown, summary } from '../listeners/progress.js'
 import { DEFAULT_TITLE, linkPieces, plainText } from './card.js'
 import { linesText } from './changes.js'
@@ -48,8 +48,6 @@ export function line(el, parts, extra = {}) {
 export function nothing(el) {
   return el.Box({ height: 0, children: [] })
 }
-
-const spin = (frame) => SPINNER[frame % SPINNER.length]
 
 // A line under a step, its icon indented: a result's in one color as a whole.
 const UNDER_TEXT = { muted: 'muted', error: 'error', success: 'outcome' }
@@ -119,9 +117,9 @@ export function stepList(el, steps, options) {
 }
 
 // What's under way, in place of Claude Code's spinner: its mark alone until
-// there's a <label> to say.
-export function currentStep(el, label, frame) {
-  return line(el, [span(el, 'next', spin(frame)), label ? span(el, 'title', label) : null], { marginTop: 1 })
+// there's a <label> to say. <mark> is the spinner's frame.
+export function currentStep(el, label, mark) {
+  return line(el, [span(el, 'next', mark), label ? span(el, 'title', label) : null], { marginTop: 1 })
 }
 
 // Claude's <text> between two steps: a plain dot, and the text dimmed.
@@ -196,12 +194,12 @@ function reportTable(el, report, columns) {
   return el.Box({ ...CARD, flexDirection: 'column', marginTop: 1, width, children })
 }
 
-// The stages of the work as a vertical stepper: reached, current (spinning
-// while Claude works), and planned; under each, what it <spent> (lib/usage.js).
-export function stepper(el, stages, state, { isWorking = false, frame = 0, spent = new Map() } = {}) {
+// The stages of the work as a vertical stepper: reached, current (with <mark>,
+// the spinner's frame, while Claude works), and planned; under each, what it <spent> (lib/usage.js).
+export function stepper(el, stages, state, { isWorking = false, mark = ICONS.current, spent = new Map() } = {}) {
   const row = (stage) => {
     if (stage.id === state.current) {
-      const bullet = isWorking && stage.id !== DONE ? spin(frame) : ICONS.current
+      const bullet = isWorking && stage.id !== DONE ? mark : ICONS.current
       return line(el, [stage.id === DONE ? icon(el, 'success', bullet) : span(el, 'next', bullet), span(el, 'title', stage.label)])
     }
     if (state.reached.includes(stage.id)) return line(el, [icon(el, 'success', ICONS.done), span(el, 'secondary', stage.label)])
@@ -218,12 +216,12 @@ export function bar(el, done, total, width = 16) {
 }
 
 // The one-line indicator above the prompt.
-export function indicator(el, stages, state, status, { isWorking = false, frame = 0 } = {}) {
+export function indicator(el, stages, state, status, { isWorking = false, mark = ICONS.current } = {}) {
   const parts = [span(el, 'brand', ICONS.brand + ' dotHey')]
   if (status?.status) parts.push(span(el, status.status === READY ? 'success' : 'warning', status.status))
   const work = summary(stages, state)
   if (work) {
-    const bullet = isWorking && state.current !== DONE ? spin(frame) : ICONS.current
+    const bullet = isWorking && state.current !== DONE ? mark : ICONS.current
     parts.push(span(el, 'muted', ICONS.separator), span(el, 'next', bullet), span(el, 'title', work))
   }
   if (status?.feature) parts.push(span(el, 'muted', ICONS.separator), span(el, 'command', status.feature.id), span(el, 'secondary', status.feature.name))

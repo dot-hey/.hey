@@ -1,12 +1,12 @@
 import { expect, test } from 'claude-code/testing'
-import { CARD, COLORS, ICONS, PANEL, ROLES, SPINNER } from '../hooks/lib/theme.js'
-import { STATUS, emit, ran, working, session, site, start, toolUse } from './session.ts'
+import { CARD, COLORS, ICONS, PANEL, ROLES } from '../hooks/lib/theme.js'
+import { SPINNER, STATUS, emit, ran, working, session, site, start, toolUse } from './session.ts'
 import { skill } from './f010--claude-mod-turns/turns.ts'
 
 const PANE = { title: 'dotHey · status', isFocused: false, bodyColumns: 40, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} }
 const BAND = { hasSurvey: false, isWorking: true, maxRows: 3, bodyColumns: 120 }
 const NATIVE = 'drawn by Claude Code'
-const IS_TURNING = new RegExp('^[' + SPINNER.join('') + ']$')
+const IS_TURNING = new RegExp('^[' + SPINNER.frames.join('') + ']$')
 const shows = async ($, id, text) => {
   const message = await $.ui.mount(site('AssistantMessage', { text, isFirstOfReply: true }, id))
   const isShown = (await message.find({ type: 'Text', text: NATIVE })) !== undefined

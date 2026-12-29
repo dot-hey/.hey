@@ -66,9 +66,6 @@ const PROCESS_STREAM = 'process.spawn'
 const STORE_MS = 1000
 const STORE_AFTER = ['turn.complete', 'session.end']
 const SESSION_END = 'session.end'
-// How often the spinners turn, in milliseconds: enough to look alive, as each
-// turn has everything drawn again.
-const FRAME_MS = 200
 // The mode each kind of reply before a tool call shows from, narration dimmed;
 // any other shows in every mode (f015).
 const REPLIES_FROM = { opening: 'focused', narration: 'verbose' }
@@ -607,7 +604,7 @@ function viewAt(now, columns) {
     notices: noticesAt(now),
     project: { isLoaded: isLoaded(), files: { start: files(sent.start), imports: files(sent.imports), memory: files(sent.memory), demand: display(onDemandSent()) }, plugins, update, tips, tip, expanded },
     context: { listing: contextListing, expanded },
-    task: { stages: compiled.stages, state: stages, isWorking, frame, spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
+    task: { stages: compiled.stages, state: stages, isWorking, mark: spinnerMark(), spent: meter.stages(), step: step.text, files: facts.read().files.size ? facts.read().files : changed, tests: facts.read().tests, lastCard },
     usage: { latest: meter.latest(), now, startedAt, samples: history.samples(), stages: compiled.stages, spent: meter.stages(), total: meter.total(), tokens: meter.tokens(), model },
   }
 }
@@ -725,12 +722,16 @@ async function refresh($) {
   $.ui.invalidate('ui.render')
 }
 
+// The spinner's frame now; undefined while dotHey's declarations, which have
+// it, aren't read.
+const spinnerMark = () => compiled.spinner?.frames[frame % compiled.spinner.frames.length]
+
 // Starts or stops the spinners' timer as Claude works.
 function setWorking($, value) {
   isWorking = value
   spinner?.cancel()
-  spinner = value
-    ? $.clock.every(FRAME_MS, () => {
+  spinner = value && compiled.spinner
+    ? $.clock.every(compiled.spinner.ms, () => {
         frame += 1
         if (mode !== OFF || isPaneOpen) $.ui.invalidate('ui.render')
       })
@@ -1168,14 +1169,14 @@ export function register(on) {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.viewport?.columns) columns = e.viewport.columns
     if (!hasPromptLine()) return next(e)
-    return indicator($.ui.resolve(e), compiled.stages, stages, status, { isWorking, frame })
+    return indicator($.ui.resolve(e), compiled.stages, stages, status, { isWorking, mark: spinnerMark() })
   })
 
   // The current step in place of Claude Code's spinner, from the turn's start:
   // one line whose name comes once it's known, never another before it (f015)
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
     if (mode === OFF) return next(e)
-    return currentStep($.ui.resolve(e), workName(), frame)
+    return currentStep($.ui.resolve(e), workName(), spinnerMark())
   })
 
   // What the person typed, on a background; any other message as Claude Code draws it

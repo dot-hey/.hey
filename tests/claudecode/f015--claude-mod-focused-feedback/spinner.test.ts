@@ -1,12 +1,11 @@
 // One line turns while Claude works, its name the current step's (f015).
 import { expect, test } from 'claude-code/testing'
-import { SPINNER } from '../../hooks/lib/theme.js'
-import { emit, plan, ran, session, start } from '../session.ts'
+import { SPINNER, emit, plan, ran, session, start } from '../session.ts'
 import { NATIVE, SPIN, drawn, holds, skill, textsOf } from '../f010--claude-mod-turns/turns.ts'
 
 // What the line says beside its turning mark.
-const nameOf = async ($) => textsOf(await drawn($, 'Spinner', SPIN)).filter((text) => !SPINNER.includes(text)).join(' ')
-const isTurning = async ($) => textsOf(await drawn($, 'Spinner', SPIN)).some((text) => SPINNER.includes(text))
+const nameOf = async ($) => textsOf(await drawn($, 'Spinner', SPIN)).filter((text) => !SPINNER.frames.includes(text)).join(' ')
+const isTurning = async ($) => textsOf(await drawn($, 'Spinner', SPIN)).some((text) => SPINNER.frames.includes(text))
 const call = ($, command: string, id = command) => $.tool.call({ tool: 'Bash', command, tool_use_id: id })
 
 // Golden

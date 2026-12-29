@@ -5,6 +5,8 @@ import core from './events.fixture.js'
 
 export const CONTEXT = '# dotHey session context\nstatus: READY'
 export const STATUS = { status: 'READY', message: 'READY: Work as usual.', feature: { id: 'f006', name: 'claude-mod', stage: 'planned' }, ui: { toasts: true, promptLine: true, answerLine: true } }
+// The spinner events:rules gives, with frames of the tests' own.
+export const SPINNER = { frames: ['◰', '◳', '◲', '◱'], ms: 250 }
 export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] }
 
 // What Claude Code measures of a session with no answer yet.
@@ -78,7 +80,7 @@ export function session(on, { surfaces = ['terminal'], fail = false, failOn = []
     const given = answers[e.argv.slice(2).join(' ')]
     const named = typeof given === 'function' ? given() : given
     if (named) return { value: { exitCode: 0, stdout: JSON.stringify(named), stderr: '' } }
-    const answer = e.argv.includes('events:rules') ? { core, plugins: [] }
+    const answer = e.argv.includes('events:rules') ? { core, plugins: [], spinner: SPINNER }
       : e.argv.includes('hooks:run') ? { hookSpecificOutput: { additionalContext: context } }
       : e.argv.includes('status:show') ? await status() : null
     // What the panel reads, with nothing to say unless a test gives it

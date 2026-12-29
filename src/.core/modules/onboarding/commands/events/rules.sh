@@ -4,7 +4,7 @@ DESCRIPTION="Show dotHey's event declarations: core's and each plugin's events.j
 HIDDEN=true
 JSON=true
 
-hey::use framework.console.output framework.helpers.json
+hey::use framework.console.output framework.helpers.json framework.ui.theme
 
 usage() {
   cat <<EOF2
@@ -18,12 +18,23 @@ Usage:
   bash hey events:rules [--json]
 
 Options:
-  --json       Print {"core": {...}, "plugins": [{"plugin", "events"}]}.
+  --json       Print {"core": {...}, "plugins": [{"plugin", "events"}],
+               "spinner": {"frames": [...], "ms"}}; "spinner" is dotHey's, each
+               frame shown for "ms" milliseconds.
   -h, --help   Show this help.
 
 Notes:
   - A plugin's events.json that isn't valid JSON is left out, with a warning.
 EOF2
+}
+
+# The theme's spinner, as JSON.
+spinner() {
+  local frame frames=""
+  for frame in "${UI_SPINNER_FRAMES[@]}"; do
+    frames="$frames${frames:+,}$(framework.helpers.json::string "$frame")"
+  done
+  printf '{"frames":[%s],"ms":%s}' "$frames" "$((UI_SPINNER_REDRAW_MS * UI_SPINNER_HOLD))"
 }
 
 handle() {
@@ -43,7 +54,7 @@ handle() {
     plugins="$plugins${plugins:+,}{\"plugin\":$(framework.helpers.json::string "$plugin"),\"events\":$document}"
   done < <(paths::plugins)
   if $HEY_JSON; then
-    printf '{"core":%s,"plugins":[%s]}\n' "$core" "$plugins"
+    printf '{"core":%s,"plugins":[%s],"spinner":%s}\n' "$core" "$plugins" "$(spinner)"
   else
     framework.helpers.json::keys "$core" .events
   fi

@@ -119,21 +119,25 @@ UI_STYLE_PROGRESS_TODO="gray"
 UI_STYLE_PROGRESS_LABEL="bold"
 
 # Steps: how many show at once, around the current one, and what marks the
-# current one: pointer, or loader (a one-character loop while steps::run works).
+# current one: pointer, or loader (the spinner's frames while steps::run works).
 UI_STEPS_VISIBLE=5
 UI_STEPS_CURRENT=pointer
-UI_STEPS_LOADER_FRAMES=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
-UI_STEPS_LOADER_FRAMES_ASCII=('|' '/' '-' "\\")
 UI_STYLE_STEP_DONE="green"
 UI_STYLE_STEP_CURRENT="bold cyan"
 UI_STYLE_STEP_PENDING="gray"
 UI_STYLE_STEP_FAILED="bold red"
 
-# Spinner: one frame every UI_SPINNER_INTERVAL seconds, the first
-# UI_SPINNER_GRACE_FRAMES of them not drawn when there's no label.
-UI_SPINNER_FRAMES=(' ·●' ' •⏺' ' ⏺•' ' ●·' ' ⏺•' ' •⏺' ' ·●')
-UI_SPINNER_FRAMES_ASCII=(' |' ' /' ' -' " \\")
-UI_SPINNER_INTERVAL=0.07
+# Spinner, the one definition for the commands and the Claude Code mod, which
+# gets it from events:rules (install.sh, which runs alone, has its own copy):
+# redrawn every UI_SPINNER_REDRAW_MS, the first UI_SPINNER_GRACE_FRAMES times
+# not when there's no label. A frame stays for UI_SPINNER_HOLD of them, so it
+# turns slowly and what it waits for is still noticed at once.
+UI_SPINNER_FRAMES=(◐ ◓ ◑ ◒)
+UI_SPINNER_FRAMES_ASCII=('|' '/' '-' "\\")
+UI_SPINNER_REDRAW_MS=70
+UI_SPINNER_HOLD=3
+# The same as UI_SPINNER_REDRAW_MS, in the seconds sleep takes.
+printf -v UI_SPINNER_INTERVAL '0.%03d' "$UI_SPINNER_REDRAW_MS"
 UI_SPINNER_GRACE_FRAMES=4
 # Whether the label stays once the command is done, or goes with the spinner.
 UI_SPINNER_KEEP=true
