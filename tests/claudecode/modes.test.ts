@@ -104,6 +104,21 @@ test('toasts and the line above the prompt turn on each on its own', async ($, o
   expect(await shows($, 'READY', 'AbovePrompt', BAND)).toBe(false)
 })
 
+test("the line under a task's answer shows only when it's turned on", async ($, on) => {
+  let ui = {}
+  session(on, { status: () => withUi(ui) })
+  await start($)
+  const answer = 'Done.'
+  const isAdded: boolean[] = []
+  for (ui of [{}, { answerLine: true }]) {
+    await $.prompt.submit({ text: 'hi', wait: false })
+    await $.turn.start({ turnId: 't' })
+    await $.tool.call({ tool: 'Read', file_path: '/work/a' })
+    isAdded.push((await $.turn.complete({ turnId: 't', reason: 'answer', answer, durationMs: 1500, isAborted: false, usage: null })).text !== answer)
+  }
+  expect(isAdded).toEqual([false, true])
+})
+
 // Edge
 
 test('a wrong mode says which ones exist and changes nothing', async ($, on) => {

@@ -197,6 +197,7 @@ const listed = new Map()
 // The settings the interface follows (.hey/hey.json › ui).
 const hasToasts = () => mode !== OFF && status?.ui?.toasts === true
 const hasPromptLine = () => mode !== OFF && status?.ui?.promptLine === true
+const hasAnswerLine = () => showsIn(mode, LINE_FROM) && status?.ui?.answerLine === true
 
 // Records a call's <changes>, and what its row shows from then on.
 function track(id, changes) {
@@ -1060,7 +1061,7 @@ export function register(on) {
   })
 
   // The turn's end: a process its skill finished closes with its card, a
-  // task's answer gets its line, and a chat is left as it is
+  // task's answer gets its line when that's on, and a chat is left as it is
   on('turn.complete', async ($, e, next) => {
     if (e.agentId) return next(e)
     const source = { ...SOURCE, turn: e.turnId }
@@ -1080,7 +1081,7 @@ export function register(on) {
     if (hasCard) await showCard($)
     if (finish !== null && !hasCard) finish = null
     await persist($)
-    if (hasCard || mode === OFF || !isTakenOver(turn) || !showsIn(mode, LINE_FROM)) return ended
+    if (hasCard || mode === OFF || !isTakenOver(turn) || !hasAnswerLine()) return ended
     // The line alone: a text other than the answer is shown under it, and
     // Claude Code's own result is the answer itself
     return { ...ended, text: lineOf(e.durationMs, usd) }

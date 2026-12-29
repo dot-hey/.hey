@@ -16,7 +16,8 @@
   "ui": {
     "_description": "Optional UI elements in Claude Code's interface.",
     "toasts": false,
-    "promptLine": false
+    "promptLine": false,
+    "answerLine": false
   },
   "keybindings": [
     { "context": "Global", "bindings": { "ctrl+x s": "command:hey-status" } }

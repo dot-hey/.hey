@@ -19,7 +19,7 @@ Usage:
 Options:
   --json       Print {"status", "message", "meaning", "next", "version", "setup":
                {"harnesses", "pending"}, "feature": {"id", "name", "stage"} | null, "ui": {"toasts",
-               "promptLine"}, "keybindings": [{"context", "bindings"}],
+               "promptLine", "answerLine"}, "keybindings": [{"context", "bindings"}],
                "metrics": {"log"}, "tests": {"commands"}};
                "message" is the status with its meaning and next step,
                "meaning" the meaning alone, "next" the step alone, "version" the release installed or null, the last four
@@ -86,10 +86,10 @@ handle() {
       "$(framework.helpers.json::string "${name#*--}")" "$(framework.helpers.json::string "$(core.modules.onboarding.service::stage_of "$file")")")
   fi
   if $HEY_JSON; then
-    printf '{"status":%s,"message":%s,"meaning":%s,"next":%s,"version":%s,"setup":{"harnesses":%s,"pending":%s},"feature":%s,"ui":{"toasts":%s,"promptLine":%s},"keybindings":%s,"metrics":{"log":%s},"tests":{"commands":%s}}\n' \
+    printf '{"status":%s,"message":%s,"meaning":%s,"next":%s,"version":%s,"setup":{"harnesses":%s,"pending":%s},"feature":%s,"ui":{"toasts":%s,"promptLine":%s,"answerLine":%s},"keybindings":%s,"metrics":{"log":%s},"tests":{"commands":%s}}\n' \
       "$(framework.helpers.json::string "$status")" "$(framework.helpers.json::string "$(core.guarantees.codes::line "$status")")" \
       "$(string_or_null "$(code_meaning "$status")")" "$(string_or_null "$(next_step "$status")")" "$(string_or_null "$(hey::version)")" "$(state_list setup.harnesses)" "$(state_list setup.pending)" \
-      "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(setting_list keybindings)" "$(switch metrics.log)" "$(setting_list tests.commands)"
+      "$feature" "$(switch ui.toasts)" "$(switch ui.promptLine)" "$(switch ui.answerLine)" "$(setting_list keybindings)" "$(switch metrics.log)" "$(setting_list tests.commands)"
   elif [ "$feature" = null ]; then
     printf '%s\n' "$status"
   else

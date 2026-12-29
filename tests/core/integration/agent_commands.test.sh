@@ -51,7 +51,7 @@ test_the_status_gives_the_interface_the_settings_it_follows() {
   edit_settings ".state.version = \"9.8.7\" | .state.setup = $setup"
   hey status:show --json
   assert_succeeded
-  assert_same "[\"9.8.7\",$setup,$bindings,[\"./check.sh\"],{\"toasts\":true,\"promptLine\":false},true,null]" \
+  assert_same "[\"9.8.7\",$setup,$bindings,[\"./check.sh\"],{\"toasts\":true,\"promptLine\":false,\"answerLine\":false},true,null]" \
     "$(json '[.version, .setup, .keybindings, .tests.commands, .ui, .metrics.log, .feature]' "$OUTPUT")"
 }
 
@@ -61,7 +61,7 @@ test_a_status_with_nothing_set_or_out_of_shape_is_still_whole() {
   settings '"keybindings": {"ctrl+x p": "x"}, "tests": {"commands": "./check.sh"}'
   hey status:show --json
   assert_succeeded
-  assert_same '[null,{"harnesses":[],"pending":[]},[],[],{"toasts":false,"promptLine":false},false]' \
+  assert_same '[null,{"harnesses":[],"pending":[]},[],[],{"toasts":false,"promptLine":false,"answerLine":false},false]' \
     "$(json '[.version, .setup, .keybindings, .tests.commands, .ui, .metrics.log]' "$OUTPUT")"
 }
 

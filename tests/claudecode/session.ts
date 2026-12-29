@@ -4,7 +4,7 @@ import { mock } from 'claude-code/testing'
 import core from './events.fixture.js'
 
 export const CONTEXT = '# dotHey session context\nstatus: READY'
-export const STATUS = { status: 'READY', message: 'READY: Work as usual.', feature: { id: 'f006', name: 'claude-mod', stage: 'planned' }, ui: { toasts: true, promptLine: true } }
+export const STATUS = { status: 'READY', message: 'READY: Work as usual.', feature: { id: 'f006', name: 'claude-mod', stage: 'planned' }, ui: { toasts: true, promptLine: true, answerLine: true } }
 export const COMPOSE = { model: 'claude-test', promptModel: 'claude-test', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] }
 
 // What Claude Code measures of a session with no answer yet.
