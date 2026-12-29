@@ -44,7 +44,7 @@ Rules for shell commands apply to each command of a call separately. For example
 A listener's `row` declares the step that an event displays. Its fields are documented in `events.json`.
 
 - **Title:** an action and its object, such as "Checking decisions". It stays the same while the call runs and after it.
-- **Words:** they come from the declaration and from facts such as paths, identifiers, and results. Never display the description that the model wrote for a call.
+- **Words:** they come from the declaration and from facts such as paths, identifiers, and results. Never display the description that the model wrote for a call. The only exception is the entry of a background task, which uses it as the name of work that dotHey doesn't recognize.
 - **Lines under the title:** what was found or produced (`item`, `change`, `outcome`) is displayed from the mode `focused` on; the command (`detail`) and the material read (`source`), only in `verbose`.
 
 ## Test runs

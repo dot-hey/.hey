@@ -1,41 +1,8 @@
 # shellcheck shell=bash
 
-hey::use framework.console.args framework.console.output framework.console.prompt framework.helpers.json framework.helpers.text core.system.link.service
+hey::use framework.console.args framework.console.output framework.console.prompt core.harnesses.harness framework.helpers.json framework.helpers.text core.system.link.service
 
 LINK_VERBOSE=false
-
-# An entry that stays as it is, listed only with --verbose.
-core.system.link.console::unchanged_entry() {
-  ! $LINK_VERBOSE || framework.console.output::entry dim "$UI_MARK_UNCHANGED" "$@"
-}
-
-# A link's line: its origin → its destination.
-core.system.link.console::link_entry() {
-  local origin="$1" label="$2" reason="broken"
-  [ ! -e "$BASE/$label" ] || reason="not in your links"
-  case "$3" in
-    link) framework.console.output::entry blue "$UI_MARK_LINKED" "$(hey::relative "$origin") $UI_ARROW $label" ;;
-    ok) core.system.link.console::unchanged_entry "$label" "already linked" ;;
-    move) framework.console.output::entry blue "$UI_MARK_LINKED" "$(hey::relative "$origin") $UI_ARROW $label" "moved; relink" ;;
-    prune) framework.console.output::entry red "$UI_MARK_REMOVED" "$label" "$reason; remove" ;;
-    unlink) framework.console.output::entry red "$UI_MARK_REMOVED" "$label" "no longer listed; unlink" ;;
-    skip) framework.console.output::entry yellow "$UI_MARK_TAKEN" "$label" "exists; skip" ;;
-    relink) framework.console.output::entry red "$UI_MARK_TAKEN" "$label" "exists; replace" ;;
-    backup) framework.console.output::entry red "$UI_MARK_TAKEN" "$label" "exists; back up and replace" ;;
-  esac
-}
-
-# An append's line: its origin > its destination, in <owner>'s section.
-core.system.link.console::append_entry() {
-  local origin="$1" label="$2" owner="$3"
-  case "$4" in
-    append) framework.console.output::entry blue "$UI_MARK_APPENDED" "$(hey::relative "$origin") $UI_ARROW $label" "section of $owner" ;;
-    appended) core.system.link.console::unchanged_entry "$label" "section of $owner already appended" ;;
-    unappend) framework.console.output::entry red "$UI_MARK_REMOVED" "$label" "take back the section of $owner" ;;
-    create) framework.console.output::entry green "$UI_MARK_ADDED" "$label" "from $(hey::relative "$origin")" ;;
-    exists) core.system.link.console::unchanged_entry "$label" "exists; keep" ;;
-  esac
-}
 
 # An edit of the links in hey.json.
 core.system.link.console::map_entry() {
@@ -45,48 +12,127 @@ core.system.link.console::map_entry() {
   esac
 }
 
-core.system.link.console::print_seeds() {
-  local note index change changed
-  for note in ${LINK_MAP_NOTES[@]+"${LINK_MAP_NOTES[@]}"}; do
-    core.system.link.console::map_entry "$note"
-  done
+# The changes to show, one per line: <kind>, <path>, and <note>, which only
+# --verbose shows (but a replacement's). The kinds, in the order they show:
+# 1 added, 2 linked again, 3 edited, 4 replaced, 5 removed, 6 taken, 7 as it is.
+core.system.link.console::plan_rows() {
+  local index path origin kind
+  [ ${#LINK_MAP_NOTES[@]} -eq 0 ] || core.system.link.console::row 3 "$(hey::relative "$SETTINGS_FILE")"
   for index in ${LINK_HOOK_PATHS[@]+"${!LINK_HOOK_PATHS[@]}"}; do
-    if [ "${LINK_HOOK_MODES[$index]}" = on ]; then
-      # Written over a link, the settings become a file of the project's own.
-      change="dotHey's hooks and ask rules"
-      [ ! -L "${LINK_HOOK_PATHS[$index]}" ] || change="dotHey's hooks and ask rules, in a file with the linked one's content"
-      framework.console.output::entry green "$UI_MARK_ADDED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "$change"
-    else
-      framework.console.output::entry red "$UI_MARK_REMOVED" "$(hey::relative "${LINK_HOOK_PATHS[$index]}")" "dotHey's hooks and ask rules"
-    fi
+    path="${LINK_HOOK_PATHS[$index]}"
+    kind=3
+    [ -e "$path" ] || kind=1
+    core.system.link.console::row "$kind" "$(hey::relative "$path")" "dotHey's hooks and ask rules"
   done
-  if core.system.link.service::has_mod_changes; then
-    changed="${LINK_MOD_PATHS[0]:-${LINK_MOD_PRUNES[0]-}}"
-    framework.console.output::entry green "$UI_MARK_ADDED" "$(hey::relative "${changed%/*}")" "dotHey's skills, for the mod"
-  fi
+  for path in ${LINK_MOD_PATHS[@]+"${LINK_MOD_PATHS[@]}"}; do
+    core.system.link.console::row 1 "$(hey::relative "$path")"
+  done
+  for path in ${LINK_MOD_PRUNES[@]+"${LINK_MOD_PRUNES[@]}"}; do
+    core.system.link.console::row 5 "$(hey::relative "$path")"
+  done
   case "$(core.system.link.service::user_state)" in
-    create) framework.console.output::entry green "$UI_MARK_ADDED" "$DOTHEY_NAME/USER.md" "from USER.example.md" ;;
-    existing) core.system.link.console::unchanged_entry "$DOTHEY_NAME/USER.md" "exists; keep" ;;
+    create) core.system.link.console::row 1 "$DOTHEY_NAME/USER.md" ;;
+    existing) core.system.link.console::row 7 "$DOTHEY_NAME/USER.md" ;;
   esac
+  for index in ${LINK_ACTIONS[@]+"${!LINK_ACTIONS[@]}"}; do
+    origin="from $(hey::relative "${LINK_ORIGINS[$index]}")"
+    core.system.link.console::link_row "${LINK_ACTIONS[$index]}" "${LINK_LABELS[$index]}" "$origin"
+  done
+  for index in ${LINK_APPEND_ACTIONS[@]+"${!LINK_APPEND_ACTIONS[@]}"}; do
+    path="${LINK_APPEND_LABELS[$index]}"
+    case "${LINK_APPEND_ACTIONS[$index]}" in
+      append)
+        kind=3
+        [ -e "$BASE/$path" ] || kind=1
+        core.system.link.console::row "$kind" "$path" "section of ${LINK_APPEND_MARKERS[$index]}"
+        ;;
+      unappend) core.system.link.console::row 3 "$path" "without the section of ${LINK_APPEND_MARKERS[$index]}" ;;
+      create) core.system.link.console::row 1 "$path" "from $(hey::relative "${LINK_APPEND_ORIGINS[$index]}")" ;;
+      appended | exists) core.system.link.console::row 7 "$path" ;;
+    esac
+  done
+}
+
+core.system.link.console::row() {
+  printf '%s\t%s\t%s\n' "$1" "$2" "${3-}"
+}
+
+core.system.link.console::link_row() {
+  local label="$2" origin="$3"
+  case "$1" in
+    link) core.system.link.console::row 1 "$label" "$origin" ;;
+    move) core.system.link.console::row 2 "$label" "$origin" ;;
+    relink) core.system.link.console::row 4 "$label" "a link of yours" ;;
+    backup) core.system.link.console::row 4 "$label" "yours is kept as a backup" ;;
+    prune | unlink) core.system.link.console::row 5 "$label" ;;
+    skip) core.system.link.console::row 6 "$label" "already exists" ;;
+    ok) core.system.link.console::row 7 "$label" ;;
+  esac
+}
+
+# The rows on stdin as they show: links and removals in the same folder count
+# as one, while what is edited or replaced is always named. With <verbose>,
+# every path is, and what stays as it is shows too.
+core.system.link.console::folded() {
+  awk -F "$LINK_TAB" -v OFS="$LINK_TAB" -v verbose="$1" '
+    verbose == "true" { print; next }
+    $1 >= 6 { next }
+    $1 == 4 { print; next }
+    {
+      folder = $2
+      if ($1 == 3 || !sub(/[^\/]+\/?$/, "", folder) || folder == "") { print $1, $2, ""; next }
+      key = $1 OFS folder
+      if (!((key, $2) in seen)) { seen[key, $2] = 1; count[key]++; only[key] = $2 }
+    }
+    END { for (key in count) if (count[key] > 1) print key " (" count[key] ")", ""; else { split(key, parts, OFS); print parts[1], only[key], "" } }
+  ' | LC_ALL=C sort -u -t "$LINK_TAB" -k1,1n -k2,2 -k3,3
 }
 
 # Each planned change, as a line.
 core.system.link.console::print_changes() {
-  local index
-  core.system.link.console::print_seeds
-  for index in ${LINK_ACTIONS[@]+"${!LINK_ACTIONS[@]}"}; do
-    core.system.link.console::link_entry "${LINK_ORIGINS[$index]}" "${LINK_LABELS[$index]}" "${LINK_ACTIONS[$index]}"
-  done
-  for index in ${LINK_APPEND_ACTIONS[@]+"${!LINK_APPEND_ACTIONS[@]}"}; do
-    core.system.link.console::append_entry "${LINK_APPEND_ORIGINS[$index]}" "${LINK_APPEND_LABELS[$index]}" "${LINK_APPEND_MARKERS[$index]}" "${LINK_APPEND_ACTIONS[$index]}"
-  done
+  local kind text note
+  while IFS="$LINK_TAB" read -r kind text note; do
+    case "$kind" in
+      1) framework.console.output::entry green "$UI_MARK_ADDED" "$text" "$note" ;;
+      2 | 3) framework.console.output::entry yellow "$UI_MARK_CHANGED" "$text" "$note" ;;
+      4) framework.console.output::entry red "$UI_MARK_TAKEN" "$text" "$note" ;;
+      5) framework.console.output::entry red "$UI_MARK_REMOVED" "$text" "$note" ;;
+      6) framework.console.output::entry yellow "$UI_MARK_UNCHANGED" "$text" "$note" ;;
+      7) framework.console.output::entry dim "$UI_MARK_UNCHANGED" "$text" "$note" ;;
+    esac
+  done < <(core.system.link.console::plan_rows | core.system.link.console::folded "$LINK_VERBOSE")
+}
+
+# What the changes are for: "Linking dotHey to Claude Code, Codex and Pi:", or
+# the one plugin whose links they are.
+core.system.link.console::plan_title() {
+  local subject="${LINK_ONLY_GROUP:-dotHey}" chosen id names="" last=""
+  if [ "$LINK_ONLY_MODE" = unlink ]; then
+    printf 'Unlinking %s:\n' "$subject"
+    return
+  fi
+  chosen=$(hey::state setup.harnesses "[]" 2>/dev/null) || chosen="[]"
+  while IFS= read -r id; do
+    core.harnesses.harness::exists "$id" || continue
+    names="$names${last:+${names:+, }$last}"
+    last=$(core.harnesses.harness::data "$id" .name)
+  done < <(framework.helpers.json::values "$chosen" '.[]')
+  printf 'Linking %s%s:\n' "$subject" "${last:+ to ${names:+$names and }$last}"
 }
 
 core.system.link.console::print_notices() {
+  core.system.link.console::print_warnings
+  core.system.link.console::print_overridable
+}
+
+core.system.link.console::print_warnings() {
   local index
   for index in ${LINK_NOTICES[@]+"${!LINK_NOTICES[@]}"}; do
     framework.console.output::warn "${LINK_NOTICES[$index]}"
   done
+}
+
+core.system.link.console::print_overridable() {
   [ "$LINK_OVERRIDABLE" -eq 0 ] \
     || framework.console.output::next "To replace the $LINK_OVERRIDABLE taken destination(s) above, run ${LINK_OVERWRITE_COMMAND:-bash hey link} --overwrite (files are backed up first)."
 }
@@ -156,22 +202,25 @@ core.system.link.console::print_result() {
 # what applies them.
 core.system.link.console::confirm_changes() {
   local confirmed="$1" preview="$2" command="$3"
-  framework.console.output::line "This will:"
+  framework.console.output::line "$(core.system.link.console::plan_title)"
+  framework.console.output::line
   core.system.link.console::print_changes
-  core.system.link.console::print_notices
+  framework.console.output::line
+  core.system.link.console::print_warnings
+  ! $LINK_VERBOSE || core.system.link.console::print_overridable
   if ! $preview && ! $confirmed && ! framework.console.prompt::can_ask; then
     framework.console.output::line "No one at a terminal to confirm, so this is only a preview."
     preview=true
   fi
   if $preview; then
     framework.console.output::line "Preview only — nothing changed."
-    framework.console.output::next "To apply $(framework.helpers.text::plural "$LINK_CHANGES" change): $OUTPUT_MANUAL_RUN $command"
+    framework.console.output::next "To apply it: $OUTPUT_MANUAL_RUN $command"
     exit 0
   fi
   if $confirmed; then
-    framework.console.output::line "Applying $(framework.helpers.text::plural "$LINK_CHANGES" change) (-y)…"
+    framework.console.output::line "Applying (-y)…"
   else
-    framework.console.prompt::confirm_or_exit "Do you want to apply $(framework.helpers.text::plural "$LINK_CHANGES" change)?" y "$command"
+    framework.console.prompt::confirm_or_exit "Apply?" y "$command"
   fi
 }
 

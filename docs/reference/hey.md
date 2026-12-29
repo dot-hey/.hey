@@ -50,7 +50,7 @@ Options:
                        <name>.bak-<time> first. A real directory is always
                        skipped. Also --force.
   --preview            Optional. Show the changes, and stop. Also --dry-run.
-  -v, --verbose        Optional. List the entries that stay as they are, too.
+  -v, --verbose        Optional. Name every file, with those that stay as they are.
   -y, --yes            Optional. Apply without asking. Only at a terminal, or
                        when dotHey itself runs it.
   --json               Optional. Print the changes as {"changes": [{"action",

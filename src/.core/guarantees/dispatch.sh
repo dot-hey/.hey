@@ -100,15 +100,17 @@ core.guarantees.dispatch::run() {
   GUARANTEE_CONTEXT="${GUARANTEE_CONTEXT//<\/system-reminder>/"$close"}"
 }
 
-# A tool call through every guard that's on, the first refusal winning. A
-# call that can't be read is refused: guards fail closed.
+# A tool call through every guard that's on, the first refusal winning. Each
+# refuses only what the call surely does. An event whose fields can't be read
+# is refused, as there's no telling what the call is.
 core.guarantees.dispatch::guard() {
   local entry file setting
   hey::use core.guarantees.calls
-  if $GUARANTEE_UNREADABLE || ! core.guarantees.calls::read; then
+  if $GUARANTEE_UNREADABLE; then
     core.guarantees.dispatch::deny HEY-G-UNREADABLE || true
     return 0
   fi
+  core.guarantees.calls::read
   for entry in "${GUARANTEE_GUARDS[@]}"; do
     file="${entry%%:*}"
     setting="${entry#*:}"

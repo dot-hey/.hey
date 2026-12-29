@@ -16,16 +16,17 @@ CALLS_MARK=$'\034'
 CALLS_GLOBS=$'\005\006\016'
 CALLS_COMMAND=""
 CALLS_RECORDS=""
-CALLS_DIRECTORIES=()
+# Where the command being looked at runs; CALLS_UNKNOWN when only running it
+# tells.
+CALLS_DIRECTORY=""
+CALLS_REAL=""
 
-# The records of GUARANTEE_COMMAND, into CALLS_RECORDS; fails when a command
-# the shell would run can't be read.
+# The records of GUARANTEE_COMMAND, into CALLS_RECORDS: none for a command that
+# can't be read to its end, as nothing can be said of it for sure.
 core.guarantees.calls::read() {
   [ "$CALLS_COMMAND" != "$GUARANTEE_COMMAND" ] || return 0
-  CALLS_RECORDS=$(printf '%s' "$GUARANTEE_COMMAND" | LC_ALL=C awk -v cwd="$(core.guarantees.calls::directory)" -f "$CALLS_READER") || return 1
-  if [[ $'\n'"$CALLS_RECORDS"$'\n' == *$'\nE\n'* ]] && bash -n -c "$GUARANTEE_COMMAND" 2>/dev/null; then
-    return 1
-  fi
+  CALLS_RECORDS=$(printf '%s' "$GUARANTEE_COMMAND" | LC_ALL=C awk -v cwd="$(core.guarantees.calls::directory)" -f "$CALLS_READER") || CALLS_RECORDS=""
+  [[ $'\n'"$CALLS_RECORDS"$'\n' != *$'\nE\n'* ]] || CALLS_RECORDS=""
   CALLS_COMMAND="$GUARANTEE_COMMAND"
 }
 
@@ -35,40 +36,26 @@ core.guarantees.calls::directory() {
 }
 
 # Runs <callback> <use> <path> <real path> for every path the call names,
-# until one fails: <use> is C (given to a program), I (read), O (written) or X
-# (removed, moved or re-permissioned, with all in it). A path with a part only
-# known as it runs keeps CALLS_UNKNOWN in its place.
+# until one fails: <use> is C (given to a program), I (read), O (written), R
+# (removed or re-permissioned alone) or X (the same, or moved, with all in it).
+# A path with a part only known as it runs keeps CALLS_UNKNOWN in its place.
 core.guarantees.calls::each_path() {
-  local callback="$1" use fields index first
-  CALLS_DIRECTORIES=("$(core.guarantees.calls::directory)")
+  local callback="$1" use fields index first=7
+  CALLS_DIRECTORY=$(core.guarantees.calls::directory)
   while IFS="$CALLS_FIELD" read -r -a fields; do
     use="${fields[0]-}"
     case "$use" in
+      D) CALLS_DIRECTORY="${fields[1]-}" ;;
       C)
-        first=7
         for ((index = first; index < ${#fields[@]}; index++)); do
           [ "${fields[index]:0:1}" = W ] || continue
           core.guarantees.calls::each_candidate "$callback" C "${fields[index]:1}" || return 1
         done
-        case "${fields[first]-}" in
-          Wcd | Wpushd) core.guarantees.calls::enter "${fields[first + 1]-W}" ;;
-        esac
         ;;
       I) [ "${fields[2]-}" != "<" ] || core.guarantees.calls::each_candidate "$callback" I "${fields[3]-}" || return 1 ;;
-      O | X) core.guarantees.calls::each_candidate "$callback" "$use" "${fields[2]-}" || return 1 ;;
+      O | R | X) core.guarantees.calls::each_candidate "$callback" "$use" "${fields[2]-}" || return 1 ;;
     esac
   done <<< "$CALLS_RECORDS"
-}
-
-# A cd among the commands: the ones after it may run there.
-core.guarantees.calls::enter() {
-  local word="${1:1}" here directories=("${CALLS_DIRECTORIES[@]}") found
-  [[ "$word" != *["$CALLS_UNKNOWN$CALLS_MARK$CALLS_GLOBS"]* ]] || return 0
-  for here in "${directories[@]}"; do
-    case "$word" in /*) ;; *) word="$here/$word" ;; esac
-    framework.helpers.fs::resolve_to found "$word" && [ -d "$found" ] || continue
-    CALLS_DIRECTORIES+=("$found")
-  done
 }
 
 # The paths a word can stand for: the word itself, and the value an option
@@ -92,32 +79,44 @@ core.guarantees.calls::each_candidate() {
   esac
 }
 
-# <word> as the files it names, from every directory the call may be in.
+# <word> as the files it names, from the directory its command runs in.
 core.guarantees.calls::each_expansion() {
-  local callback="$1" use="$2" word="$3" here path real pattern files=()
+  local callback="$1" use="$2" word="$3" path real pattern files=()
   [ -n "$word" ] || return 0
-  if [[ "$word" == *["$CALLS_UNKNOWN$CALLS_MARK"]* ]]; then
-    "$callback" "$use" "$word" "$word"
+  case "$word" in
+    /*) path="$word" ;;
+    *) path="$CALLS_DIRECTORY/$word" ;;
+  esac
+  if [[ "$path" == *["$CALLS_UNKNOWN$CALLS_MARK"]* ]]; then
+    "$callback" "$use" "$path" "$path"
     return
   fi
-  for here in "${CALLS_DIRECTORIES[@]}"; do
-    case "$word" in /*) path="$word" ;; *) path="$here/$word" ;; esac
-    if [[ "$word" == *["$CALLS_GLOBS"]* ]]; then
-      pattern=$(core.guarantees.calls::pattern "$path")
-      files=()
-      # Unquoted to expand, and only that: no IFS, so no splitting
-      # shellcheck disable=SC2086
-      while IFS= read -r real; do files+=("$real"); done < <(IFS=; set +f; printf '%s\n' $pattern)
-    else
-      # Quoted, a pattern's signs are only text: no file, no path
-      [[ "$word" != *[*?[]* ]] || [ -e "$path" ] || continue
-      files=("$path")
-    fi
-    for path in ${files[@]+"${files[@]}"}; do
-      framework.helpers.fs::resolve_to real "$path" || real="$path"
-      "$callback" "$use" "$path" "$real" || return 1
-    done
+  if [[ "$word" == *["$CALLS_GLOBS"]* ]]; then
+    pattern=$(core.guarantees.calls::pattern "$path")
+    # Unquoted to expand, and only that: no IFS, so no splitting
+    # shellcheck disable=SC2086
+    while IFS= read -r real; do files+=("$real"); done < <(IFS=; set +f; printf '%s\n' $pattern)
+  else
+    # Quoted, a pattern's signs are only text: no file, no path
+    [[ "$word" != *[*?[]* ]] || [ -e "$path" ] || return 0
+    files=("$path")
+  fi
+  for path in ${files[@]+"${files[@]}"}; do
+    core.guarantees.calls::resolve "$use" "$path"
+    "$callback" "$use" "$path" "$CALLS_REAL" || return 1
   done
+}
+
+# The file <path> stands for, into CALLS_REAL: what a link leads to, but the
+# link itself when it's what gets removed or moved.
+core.guarantees.calls::resolve() {
+  local use="$1" path="$2" folder
+  if [[ "$use" == [RX] ]] && [ -L "$path" ]; then
+    framework.helpers.fs::resolve_to folder "${path%/*}/" || folder="${path%/*}"
+    CALLS_REAL="${folder%/}/${path##*/}"
+    return
+  fi
+  framework.helpers.fs::resolve_to CALLS_REAL "$path" || CALLS_REAL="$path"
 }
 
 # <path> as a pattern the shell expands: only its unquoted signs are special.

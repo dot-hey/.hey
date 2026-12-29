@@ -4,9 +4,10 @@
 
 import { ANSWER, CARD, COLORS, ICONS, LABEL, MESSAGE, ROLES } from './theme.js'
 import { DONE, shown, summary } from '../listeners/progress.js'
+import { BACKGROUND_VIEW } from './background.js'
 import { DEFAULT_TITLE, linkPieces, plainText } from './card.js'
 import { linesText } from './changes.js'
-import { clip } from './format.js'
+import { clip, duration } from './format.js'
 import { spentText } from './usage.js'
 
 // The most characters of one line of a step, and the most items it lists
@@ -71,6 +72,7 @@ function joined(texts) {
 // A step's mark: a dot, plain while it runs, then in the color of how it ended.
 function markOf(el, step) {
   if (step.isRunning) return span(el, 'text', ICONS.step)
+  if (step.view === BACKGROUND_VIEW && !step.outcome) return icon(el, 'info', ICONS.background)
   return icon(el, step.outcome?.isError ? 'error' : 'success', ICONS.step)
 }
 
@@ -85,7 +87,7 @@ export function stepBlock(el, step, { root = '' } = {}) {
   if (step.title) {
     const service = step.service ? el.Text({ ...LABEL, children: ['[' + step.service + ']'] }) : null
     const target = step.target ? span(el, 'muted', clip(short(step.target), LINE_LIMIT / 2)) : null
-    rows.push(line(el, [markOf(el, step), service, span(el, step.outcome?.isError ? 'error' : 'title', clip(short(step.title), LINE_LIMIT)), target]))
+    rows.push(line(el, [markOf(el, step), service, span(el, step.outcome?.isError ? 'error' : 'title', clip(short(step.title), LINE_LIMIT)), step.view === BACKGROUND_VIEW && target ? span(el, 'muted', SEPARATOR.trim()) : null, target]))
   }
   for (const text of step.details) rows.push(under(el, 'muted', ICONS.command, short(text)))
   if (step.sources.length) rows.push(under(el, 'muted', ICONS.item, joined(step.sources.map(short))))
@@ -98,6 +100,16 @@ export function stepBlock(el, step, { root = '' } = {}) {
     rows.push(under(el, isError ? 'error' : 'success', isError ? ICONS.error : ICONS.success, short(text)))
   }
   return el.Box({ flexDirection: 'column', ...(step.title ? { marginTop: 1 } : {}), children: rows })
+}
+
+// A background task's <ending> (lib/background.js): how it ended, its name and
+// how long it took, and under it what else there is to say.
+export function taskEnding(el, { title, role, icon: glyph, name, ms, note }) {
+  const said = [name ? span(el, 'text', clip(name, LINE_LIMIT / 2)) : null, ms ? span(el, 'muted', duration(ms)) : null].filter(Boolean)
+  const parts = said.flatMap((part) => [span(el, 'muted', SEPARATOR.trim()), part])
+  const rows = [line(el, [icon(el, role, ICONS[glyph]), span(el, role === 'error' ? 'error' : 'title', title), ...parts])]
+  if (note) rows.push(under(el, 'muted', ICONS.item, note))
+  return el.Box({ flexDirection: 'column', marginTop: 1, children: rows })
 }
 
 // What Claude asked, and what the person answered.

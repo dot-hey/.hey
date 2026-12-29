@@ -10,13 +10,31 @@ Each harness reads its instructions, skills, and agents from specific locations 
 
 ```sh
 bash hey link                # shows the changes, then applies them
-bash hey link -v             # also lists the links that don't change
+bash hey link -v             # names every file, with those that don't change
 bash hey link --overwrite    # replaces existing files, after creating a backup
 ```
 
 Existing folders are never replaced, even with `--overwrite`.
 
 Run the command again whenever you add, rename, or remove a skill, an agent, or a context file. It always shows you the changes and asks for confirmation first. Without a terminal, it only shows them.
+
+The preview names the harnesses you chose, then lists only what will change:
+
+```
+Linking dotHey to Claude Code:
+
+  + .claude/rules/ (5)
+  + .hey/USER.md
+  ~ .claude/settings.json
+  - .claude/rules/OLD.md
+```
+
+| Mark | Meaning |
+|---|---|
+| `+` | Added. Several links in the same folder show as the folder and their number |
+| `~` | Edited, or linked again after dotHey's file moved |
+| `!` | Replaced, only with `--overwrite` |
+| `-` | Removed |
 
 ## The links
 

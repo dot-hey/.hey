@@ -35,11 +35,14 @@ To define a context file as a rule, add `type: rule` to its frontmatter. Rules l
 | dotHey's core | Direct changes to `.hey/.core/`, to dotHey's entries in the harness's settings, and to the guards themselves | Always enabled |
 | Git directory | Commands and file tools that are given a path in `.git/` | `guards.gitDir` |
 | Remote scripts | Running what the same command downloads or decodes, such as `curl … \| sh`, also through a file or another program | `guards.remoteExec` |
-| Unencrypted requests | Commands and fetches that are given an `http://` address. `curl` and `wget` need the address, or its `https://`, written in the command | `guards.http` |
+| Unencrypted requests | Fetches, and commands that connect, such as `curl` or `git clone`, that are given an `http://` address. For `curl` and `wget`, also an address without `https://` | `guards.http` |
 
 Only you can change these [settings](../configuration/settings.md).
 
-Guards decide on what a command does, and read it as the shell does, including variables, substitutions, and scripts inside it. Text that only mentions something, such as a commit message or a search, is never refused.
+Guards decide on what a command does, and read it as the shell does, including variables, substitutions, folder changes, and scripts inside it. They refuse a command only when it's certain that it does something forbidden:
+
+- Text that only mentions something, such as a commit message or a search, is never refused.
+- What is only known when the command runs, such as an address in a variable or a folder from `mktemp`, goes ahead. So does a command that dotHey can't read.
 
 Commands can run programs, and a command doesn't show what a program does. For this reason, the protections differ:
 
@@ -88,6 +91,9 @@ Each step names an action and its object in dotHey's own words, never in the mod
 | ✓ or ✗ | Its result, all in green or in red |
 | `[Linear]` | The integration that a step calls, on a soft background |
 | ? | A question to you, in yellow |
+| ◌ | A background task that started, or that was stopped |
+
+A command or subagent that Claude leaves in the background has an entry of its own when it starts, and another when it ends: "Background task done", "failed" or "stopped", with its name and how long it took. Its name is dotHey's title for the work, or Claude's description when dotHey doesn't recognize it.
 
 While Claude works, one line under the steps turns, with the name of the current step once it's known.
 
@@ -113,7 +119,7 @@ The panel opens with every session until dotHey is ready. After that, it opens w
 
 | Mode | Displays |
 |---|---|
-| `quiet` | Your messages, the current step, and Claude's answers |
+| `quiet` | Your messages, the current step, the end of background tasks, and Claude's answers |
 | `focused` | The steps, with the results that matter, and the questions |
 | `verbose` | Everything dotHey knows about each step, such as commands and files read, and Claude's text between the calls. Every session starts in this mode, and a mode chosen lasts the session, also when the extension reloads |
 | `off` | Claude Code's own interface, without dotHey's output |

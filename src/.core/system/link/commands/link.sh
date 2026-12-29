@@ -21,7 +21,7 @@ Options:
                        replaced, a file is backed up as <name>.bak-<time> first.
                        A real directory is always skipped. Also --force.
   --preview            Show the changes, and stop. Also --dry-run.
-  -v, --verbose        List the entries that stay as they are, too.
+  -v, --verbose        Name every file, with those that stay as they are.
   -y, --yes            Apply without asking. Only at a terminal, or when dotHey
                        itself runs it.
   --json               Print the changes as {"changes": [{"action", "origin",

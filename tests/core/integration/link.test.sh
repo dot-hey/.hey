@@ -67,6 +67,64 @@ test_the_projects_own_file_is_replaced_only_when_asked_and_kept_aside() {
   assert_same mine "$(cat "$PROJECT"/AGENTS.md.bak-*)"
 }
 
+# --- What the preview shows
+
+scenario::previewed() {
+  mkdir -p "$PROJECT/notes"
+  printf 'mine\n' > "$PROJECT/taken.md"
+  printf 'mine\n' > "$PROJECT/notes/a.md"
+  printf 'mine\n' > "$PROJECT/notes/b.md"
+  links "link:@hey:RULES.md->docs/->alone/rules.md->taken.md" "link:@hey:SECURITY.md->docs/" "append:@hey:RULES.md->notes/a.md->notes/b.md"
+  hey link --preview
+}
+
+test_the_preview_counts_what_goes_into_one_folder() {
+  outcome_of previewed
+  assert_succeeded
+  assert_contains "docs/ (2)" "$OUTPUT"
+  assert_not_contains "docs/RULES.md" "$OUTPUT"
+}
+
+test_the_preview_names_what_is_alone_in_its_folder() {
+  outcome_of previewed
+  assert_contains "alone/rules.md" "$OUTPUT"
+}
+
+test_the_preview_names_each_file_it_edits() {
+  outcome_of previewed
+  assert_contains "notes/a.md" "$OUTPUT"
+  assert_contains "notes/b.md" "$OUTPUT"
+}
+
+test_the_preview_leaves_out_what_will_not_change() {
+  outcome_of previewed
+  assert_not_contains "taken.md" "$OUTPUT"
+}
+
+test_a_verbose_preview_names_every_file() {
+  local path
+  continue_from previewed
+  hey link --preview -v
+  assert_succeeded
+  for path in docs/RULES.md docs/SECURITY.md taken.md; do
+    assert_contains "$path" "$OUTPUT"
+  done
+}
+
+test_the_preview_names_each_file_it_replaces() {
+  continue_from previewed
+  hey link --preview --overwrite
+  assert_contains "taken.md" "$OUTPUT"
+  assert_same mine "$(cat "$PROJECT/taken.md")"
+}
+
+test_the_preview_names_the_harness_it_links_to() {
+  project::new claude
+  chosen claude
+  hey link --preview
+  assert_contains "$(jq -r .name "$DOTHEY/.core/harnesses/claude/harness.json")" "$OUTPUT"
+}
+
 # --- What an entry may link, all in one map
 
 scenario::every_origin() {

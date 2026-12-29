@@ -27,7 +27,7 @@ UI_INDENT="   "
 # A listed change (framework.console.output::entry).
 UI_MARK_ADDED="+"
 UI_MARK_REMOVED="-"
-UI_MARK_CHANGED="*"
+UI_MARK_CHANGED="~"
 UI_MARK_LINKED="~"
 UI_MARK_APPENDED=">"
 UI_MARK_TAKEN="!"

@@ -11,9 +11,10 @@
 import { compile, derive, envelope, factOfCall, isClosing, reactionTo } from './lib/events.js'
 import { handle } from './listeners/index.js'
 import { DONE, PLAN, PROCEDURE, initial, isUnderWay, labelOf, restored } from './listeners/progress.js'
+import { BACKGROUND_VIEW, endingOf } from './lib/background.js'
 import { cardOf, createFacts } from './lib/card.js'
 import { changesText, withChanges } from './lib/changes.js'
-import { READY, answerBox, currentStep, indicator, messageBox, nothing, reply, reportCard, stepList } from './lib/components.js'
+import { READY, answerBox, currentStep, indicator, messageBox, nothing, reply, reportCard, stepList, taskEnding } from './lib/components.js'
 import { statusTabs, TAB_IDS } from './lib/tabs.js'
 import { firstTip, MOD_TIPS, tipsOf } from './lib/tips.js'
 import { PANEL, PANEL_ELSEWHERE, PANEL_SURFACES } from './lib/theme.js'
@@ -292,6 +293,10 @@ function stepsOf(shown) {
   steps ??= layout(entries, mode)
   return shown.flatMap(([id]) => (calls.has(id) ? steps.get(id) : alone.get(id)) || [])
 }
+
+// What the background task that call <id> started is called; nothing for one
+// from before the session was resumed.
+const taskNameOf = (id) => calls.get(id)?.parts.find((part) => part.view === BACKGROUND_VIEW)?.target || ''
 
 // Whether reply <id> shows in the mode. One that may still turn out to be of a
 // kind that doesn't waits, so nothing shows and then goes.
@@ -1179,8 +1184,11 @@ export function register(on) {
     return currentStep($.ui.resolve(e), workName(), spinnerMark())
   })
 
-  // What the person typed, on a background; any other message as Claude Code draws it
+  // What the person typed, on a background, and a background task's end, as an
+  // entry of its own; any other message as Claude Code draws it
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    const ending = mode === OFF || e.props.isExpanded ? null : endingOf(e.props, taskNameOf(e.props.task?.toolUseId))
+    if (ending) return taskEnding($.ui.resolve(e), ending)
     const drawnByClaudeCode = await next(e)
     if (mode === OFF || e.props.isExpanded || !TYPED.includes(e.props.origin?.kind)) return drawnByClaudeCode
     return messageBox($.ui.resolve(e), drawnByClaudeCode)

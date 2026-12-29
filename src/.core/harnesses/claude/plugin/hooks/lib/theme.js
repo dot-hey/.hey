@@ -20,6 +20,7 @@ export const ICONS = {
   step: '⏺',
   item: '└',
   command: '•',
+  background: '◌',
   finished: '✅',
   failed: '❌',
   question: '?',

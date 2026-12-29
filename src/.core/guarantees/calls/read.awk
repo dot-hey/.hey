@@ -7,10 +7,13 @@
 #     as text (a message, a pattern, what echo prints)
 #   O id path      a file it writes: a redirect's, or a utility's that writes
 #   X id path      a path it removes, moves or re-permissions, with all in it
+#   R id path      a path it does so to alone, not to what it holds
 #   I id op text   what it reads: < a file, << a heredoc, <<< a string
 #   G group parent a substitution, $(…), `…` or <(…), and the one it's in
 #   P group pipe stage  a group that stands for what comes into a pipe's
 #     stage, as read takes it into a variable
+#   D dir          the folder the records after it start from, once a cd changed
+#     it; \035 when it's only known as it runs
 #   E              it couldn't be read to its end
 #
 # In a word, \034<group>\034 stands for a substitution's output, \035 for a
@@ -34,6 +37,9 @@ BEGIN {
   set_of("rm rmdir unlink shred chmod chown chgrp mv", REMOVER)
   set_of("truncate touch mkdir tee", WRITER)
   set_of("cp ln install rsync mv", COPIER)
+  set_of("cd pushd popd", MOVER)
+  set_of("curl wget aria2c", DOWNLOADER)
+  CWD = cwd
   while ((getline line) > 0) text = text (lines++ ? "\n" : "") line
   S = text; P = 1; L = length(S)
   parse_list("")
@@ -43,6 +49,35 @@ BEGIN {
 function at(n) { return substr(S, P, n) }
 function mark(group) { return MARK group MARK }
 function base(word) { sub(/^.*\//, "", word); return word }
+
+# --- The folder commands run in
+
+function go(folder) {
+  if (folder == CWD) return
+  CWD = folder
+  print "D" FIELD plain(folder)
+}
+
+# Where cd leads from here: as the shell takes it, .. undoing the last step.
+function change_folder(id, first, last, name,   k, word, count, parts, kept, n) {
+  if (name == "popd") { go(UNKNOWN); return }
+  for (k = first + 1; k <= last && WORD[id, k] ~ /^-[LPe@-]+$/; k++);
+  word = k <= last ? WORD[id, k] : (name == "cd" ? variable("HOME") : UNKNOWN)
+  if (word ~ /[\034\035\005\006\016]/ || word == "-" || word ~ /^\+[0-9]/) { go(UNKNOWN); return }
+  if (word !~ /^\//) {
+    if (CWD == UNKNOWN) return
+    word = CWD "/" word
+  }
+  count = split(word, parts, "/"); n = 0
+  for (k = 1; k <= count; k++) {
+    if (parts[k] == "" || parts[k] == ".") continue
+    if (parts[k] == "..") { if (n) n--; continue }
+    kept[++n] = parts[k]
+  }
+  word = ""
+  for (k = 1; k <= n; k++) word = word "/" kept[k]
+  go(word == "" ? "/" : word)
+}
 
 # --- Lists, pipelines and compound commands
 
@@ -103,14 +138,16 @@ function parse_list(closers,   c, word, before, found) {
   return found
 }
 
-function parse_pipeline(   pipe, stage) {
-  pipe = ++PIPES; stage = 0
+# Each stage of a pipe runs in a shell of its own, so its cd ends with it.
+function parse_pipeline(   pipe, stage, folder) {
+  pipe = ++PIPES; stage = 0; folder = CWD
   while (1) {
     skip_blanks()
     if (ahead() == "!") { P++; skip_blanks() }
     parse_command(pipe, stage)
     skip_blanks()
-    if (at(1) != "|" || at(2) == "||") return
+    if (at(1) != "|" || at(2) == "||") { if (stage) go(folder); return }
+    go(folder)
     P += at(2) == "|&" ? 2 : 1
     stage++
     skip_lines()
@@ -125,11 +162,13 @@ function parse_inside(closers, pipe, stage,   pipe_before, stage_before, found) 
   return found
 }
 
-function parse_command(pipe, stage,   word, id) {
-  word = ahead()
+# A subshell's cd ends with it, a function's comes only when it's called, and
+# after a branch or a loop there's no telling whether its cd ran.
+function parse_command(pipe, stage,   word, id, folder) {
+  word = ahead(); folder = CWD
   id = ++COMMANDS; COUNT[id] = 0
   if (at(2) == "((") { P += 2; skip_arithmetic() }
-  else if (at(1) == "(") { P++; parse_inside(" ) ", pipe, stage) }
+  else if (at(1) == "(") { P++; parse_inside(" ) ", pipe, stage); go(folder) }
   else if (word == "{") { P++; parse_inside(" } ", pipe, stage) }
   else if (word == "if") { P += 2; parse_inside(" fi ", pipe, stage) }
   else if (word == "while" || word == "until") { P += 5; parse_inside(" done ", pipe, stage) }
@@ -140,9 +179,11 @@ function parse_command(pipe, stage,   word, id) {
     if (at(2) == "()") P += 2
     skip_lines()
     parse_command(pipe, stage)
+    go(folder)
     return
   }
   else { parse_simple(id, pipe, stage); return }
+  if (word ~ /^(if|while|until|for|select|case)$/ && CWD != folder) go(UNKNOWN)
   read_redirects(id)
 }
 
@@ -224,7 +265,7 @@ function read_all_words(id,   before) {
   }
 }
 
-function parse_simple(id, pipe, stage,   c, before) {
+function parse_simple(id, pipe, stage,   c, before, folder) {
   while (P <= L) {
     read_redirects(id)
     c = at(1)
@@ -234,7 +275,9 @@ function parse_simple(id, pipe, stage,   c, before) {
       if (COUNT[id] != 1 || !match(substr(S, P, 40), /^\([ \t]*\)/)) break
       P += RLENGTH
       skip_lines()
+      folder = CWD
       parse_command(pipe, stage)
+      go(folder)
       return
     }
     before = P
@@ -358,7 +401,7 @@ function read_array(name,   slot, before) {
 
 function variable(name) {
   if (name in VALUE) return VALUE[name]
-  if (name == "PWD") return cwd
+  if (name == "PWD") return CWD
   if (name in ENVIRON) return ENVIRON[name]
   return UNKNOWN
 }
@@ -388,12 +431,12 @@ function enter(   group) {
 }
 
 # $( or <( already read: its commands, up to the closing one.
-function substitution(   group, group_before) {
-  group = enter()
+function substitution(   group, group_before, folder) {
+  group = enter(); folder = CWD
   # Its commands read the same input as the one it's in
   group_before = GROUP; GROUP = group
   parse_list(" ) ")
-  GROUP = group_before
+  GROUP = group_before; go(folder)
   QUOTED = 0
   return mark(group)
 }
@@ -408,7 +451,7 @@ function backquoted(   text, c, group, group_before) {
   P++
   group = enter()
   group_before = GROUP; GROUP = group
-  run_text(text, PARENT_PIPE, PARENT_STAGE)
+  run_shell(text, PARENT_PIPE, PARENT_STAGE)
   GROUP = group_before
   QUOTED = 0
   return mark(group)
@@ -520,7 +563,7 @@ function read_heredoc(n,   body, line, end, id, s, p, l) {
     S = s; P = p; L = l
   }
   record("I", id FIELD "<<", body)
-  if (RUNS_INPUT[id]) run_text(body, RUN_PIPE[id], RUN_STAGE[id])
+  if (RUNS_INPUT[id]) run_shell(body, RUN_PIPE[id], RUN_STAGE[id])
 }
 
 # --- What a command does
@@ -541,6 +584,13 @@ function run_text(text, pipe, stage,   s, p, l, opened, next_one) {
   S = s; P = p; L = l
   # The heredocs still waiting outside keep their turn
   if (opened == HEREDOCS) HEREDOC_NEXT = next_one
+}
+
+# <text> as a shell of its own runs it: its cd ends with it.
+function run_shell(text, pipe, stage,   folder) {
+  folder = CWD
+  run_text(text, pipe, stage)
+  go(folder)
 }
 
 function is_option(word) { return word ~ /^-./ }
@@ -564,7 +614,8 @@ function analyse(id, first, pipe, stage,   name, last, k, kinds, out, shell_at) 
   if (name in DECLARER) for (k = first + 1; k <= last; k++) if (WORD[id, k] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) assign(WORD[id, k])
   if (name ~ /^(read|mapfile|readarray)$/) take_input(id, first, last, pipe, stage)
   find_written(id, first, last, name)
-  if (shell_at && shell_at <= last) run_text(WORD[id, shell_at], pipe, stage)
+  if (name in MOVER) change_folder(id, first, last, name)
+  if (shell_at && shell_at <= last) run_shell(WORD[id, shell_at], pipe, stage)
   else if (name in SHELL && reads_program(id, first, last)) run_input(id, pipe, stage)
   else if (name == "eval") run_text(joined(id, first, last, 0), pipe, stage)
   else if (name == "find") {
@@ -584,7 +635,9 @@ function take_input(id, first, last, pipe, stage,   k, group) {
 
 # Marks T the words the program only takes as text.
 function find_text(id, first, last, name, kinds,   k, word, before, all, given, seen) {
-  all = (name in PRINTER || name == "hey")
+  all = (name in PRINTER || name in DECLARER || name ~ /^(hey|test|\[|\[\[|basename|dirname)$/)
+  # Listed as a folder, nothing in it is read
+  if (name == "ls") for (k = first + 1; k <= last; k++) if (WORD[id, k] ~ /^-[a-zA-Z]*d/) all = 1
   if (name in SEARCHER) for (k = first + 1; k <= last; k++) if (WORD[id, k] ~ /^(-[a-zA-Z]*[ef]|--(regexp|expression|file)(=.*)?)$/) given = 1
   for (k = first + 1; k <= last; k++) {
     word = WORD[id, k]; before = WORD[id, k - 1]
@@ -596,6 +649,9 @@ function find_text(id, first, last, name, kinds,   k, word, before, all, given, 
     if (before ~ /^(-m|--(message|title|body|description|notes|subject))$/) kinds[k] = "T"
     if (word ~ /^--(message|title|body|description|notes|subject)=/) kinds[k] = "T"
     if (word ~ /^--?(exclude|ignore|skip|not)[a-z-]*=/ || before ~ /^--?(exclude|ignore|skip|not)[a-z-]*$/) kinds[k] = "T"
+    if ((name ~ /^(ls|tree|eza|exa)$/ && before == "-I") || (name ~ /^(diff|zip|unzip)$/ && before ~ /^-[a-zA-Z]*x$/)) kinds[k] = "T"
+    # git works on its own folder by its own rules
+    if (name == "git" && (word ~ /^--git-dir=/ || before == "--git-dir")) kinds[k] = "T"
     # An address given to a program that never connects
     if ((name in LOCAL || name in SEARCHER) && word ~ /^[a-z]+:\/\//) kinds[k] = "T"
     if (all) kinds[k] = "T"
@@ -604,13 +660,16 @@ function find_text(id, first, last, name, kinds,   k, word, before, all, given, 
 
 # The files it writes, for the utilities whose operands say so. What others
 # write isn't told by their words.
-function find_written(id, first, last, name,   k, word, inplace, target, count, ended, operand) {
+function find_written(id, first, last, name,   k, word, inplace, target, count, ended, operand, is_deep, is_linked) {
+  if (name in DOWNLOADER) { find_saved(id, first, last, name); return }
   for (k = first + 1; k <= last; k++) {
     word = WORD[id, k]
     if (name == "dd" && word ~ /^of=/) record("O", id, substr(word, 4))
     if (!ended && word == "--") { ended = 1; continue }
     if (!ended && is_option(word)) {
-      if (word ~ /^-[A-Za-z]*i|^--in-place/) inplace = 1
+      if (word ~ /^-[A-Za-z0]*i|^--in-place/ && word !~ /^-[MmI]/) inplace = 1
+      if (word ~ /^-[A-Za-z]*[rR]|^--recursive/) is_deep = 1
+      if (word ~ /^-[A-Za-z]*[nhT]|^--no-/) is_linked = 1
       if (word ~ /^--target-directory=/) target = substr(word, index(word, "=") + 1)
       if (word ~ /^(-t|--target-directory)$/ && name in COPIER && k < last) target = WORD[id, ++k]
       continue
@@ -618,11 +677,31 @@ function find_written(id, first, last, name,   k, word, inplace, target, count, 
     operand[++count] = word
   }
   for (k = 1; k <= count; k++) {
-    if (name in REMOVER && (name != "mv" || target != "" || k < count)) record("X", id, operand[k])
+    if (name in REMOVER && (name != "mv" || target != "" || k < count)) record(name == "mv" || is_deep ? "X" : "R", id, operand[k])
     if (name in WRITER || ((name == "sed" || name == "perl") && inplace)) record("O", id, operand[k])
   }
   if (name in COPIER && target != "") record("O", id, target)
-  else if (name in COPIER && count > 1) record("O", id, operand[count])
+  else if (name in COPIER && count > 1) record(name == "ln" && is_linked ? "R" : "O", id, operand[count])
+}
+
+# The files a download is saved to: the one it's told, or the address's own
+# name.
+function find_saved(id, first, last, name,   k, word, given, own, address, option) {
+  own = (name == "wget" || name == "aria2c")
+  option = name == "wget" ? "^(-[a-zA-Z]*O|--output-document=)" : "^(-[a-zA-Z]*o|--output=)"
+  for (k = first + 1; k <= last; k++) {
+    word = WORD[id, k]
+    if (match(word, option) && word !~ /^--[a-z-]+$/) {
+      given = substr(word, RLENGTH + 1)
+      if (given == "" && word !~ /=$/) given = WORD[id, ++k]
+    }
+    else if (word ~ /^--(output|output-document|out)$/) given = WORD[id, ++k]
+    else if (name == "curl" && word ~ /^(-[a-zA-Z]*O[a-zA-Z]*|--remote-name)$/) own = 1
+    else if (word ~ /^[a-z]+:\/\//) address = word
+  }
+  if (given != "") { if (given != "-") record("O", id, given); return }
+  sub(/[?#].*$/, "", address)
+  if (own && address ~ /^[a-z]+:\/\/[^\/]+\/.*[^\/]$/) record("O", id, base(address))
 }
 
 function joined(id, first, last, is_printed,   k, out) {
@@ -645,9 +724,9 @@ function reads_program(id, first, last,   k) {
 # a heredoc (read once its body comes), or what echo prints to it.
 function run_input(id, pipe, stage,   owner) {
   owner = (id in OWNER) ? OWNER[id] : id
-  if (owner in STRING) run_text(STRING[owner], pipe, stage)
+  if (owner in STRING) run_shell(STRING[owner], pipe, stage)
   else if (owner in FROM) { RUNS_INPUT[owner] = 1; RUN_PIPE[owner] = pipe; RUN_STAGE[owner] = stage }
-  else if (stage == 1 && (pipe in PRINTED)) run_text(PRINTED[pipe], pipe, stage)
+  else if (stage == 1 && (pipe in PRINTED)) run_shell(PRINTED[pipe], pipe, stage)
 }
 
 # A program that runs another: from the first word that can be its name.

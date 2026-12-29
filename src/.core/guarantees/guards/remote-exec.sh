@@ -3,6 +3,7 @@
 # remoteExec: nothing a call downloads, or decodes, is run by that same call:
 # piped, substituted, or saved to a file first. It follows the data from the
 # program that brings it to the one that runs it, through any step between.
+# Code that only takes a value from a download is no download.
 
 hey::use core.guarantees.calls
 
@@ -11,18 +12,24 @@ core.guarantees.guards.remote-exec::check() {
 }
 
 core.guarantees.guards.remote-exec::runs_nothing_remote() {
-  printf '%s\n' "$CALLS_RECORDS" | LC_ALL=C awk -F '\037' '
+  printf '%s\n' "$CALLS_RECORDS" | LC_ALL=C awk -F '\037' -v FOLDER="$(core.guarantees.calls::directory)" '
     function base(word) { sub(/^.*\//, "", word); return word }
 
     # Whether <id> brings in what nobody has read: a download, or a decoding.
-    function brings(id,   k, word) {
-      if (NAME[id] ~ /^(curl|wget|aria2c|lynx|fetch|https?)$/) return 1
-      for (k = 2; k <= COUNT[id]; k++) {
-        word = WORD[id, k]
-        if (KIND[id, k] == "W" && word ~ /^[a-z][a-z0-9+.-]*:\/\// && word !~ /^file:/) return 1
-        if (NAME[id] ~ /^(base64|base32|openssl|uudecode|xxd)$/ && word ~ /^(-d|-D|-r|--decode)$/) return 1
-      }
+    function brings(id,   k) {
+      if (NAME[id] ~ /^(curl|wget|aria2c|lynx|w3m|fetch|https?|xh|uudecode)$/) return 1
+      if (NAME[id] !~ /^(base64|base32|openssl|xxd)$/) return 0
+      for (k = 2; k <= COUNT[id]; k++) if (WORD[id, k] ~ /^(-d|-D|-r|--decode)$/) return 1
       return 0
+    }
+
+    # <word> as the path it is from where its command runs; one with a part
+    # only known as it runs stands for itself.
+    function place(word) {
+      if (word == "" || word ~ /^\// || word ~ /^\034[0-9]+\034/) return word
+      if (FOLDER == "\035" || word ~ /\035/) return ""
+      while (sub(/^\.\//, "", word));
+      return FOLDER "/" word
     }
 
     function is_inside(group, outer) {
@@ -42,8 +49,10 @@ core.guarantees.guards.remote-exec::runs_nothing_remote() {
       return found
     }
 
-    # Whether a substitution in <word> gives something remote.
+    # Whether <word> is what substitutions give, and that is remote.
     function is_remote(word,   group) {
+      gsub(/[ \t\036]/, "", word)
+      if (word !~ /^(\034[0-9]+\034)+$/) return 0
       while (match(word, /\034[0-9]+\034/)) {
         group = substr(word, RSTART + 1, RLENGTH - 2); word = substr(word, RSTART + RLENGTH)
         if (is_remote_group(group)) return 1
@@ -70,19 +79,16 @@ core.guarantees.guards.remote-exec::runs_nothing_remote() {
       return 0
     }
 
-    # Text the command holds, changed on its way to the shell that runs it.
-    function takes_disguised(id,   other) {
-      if (STAGE[id] < 2) return 0
-      for (other in NAME) if (PIPE[other] == PIPE[id] && STAGE[other] == 0 && NAME[other] ~ /^(echo|printf)$/) return 1
-      return 0
+    # Whether word <k> of <id> is a file the call saved a download to before.
+    function is_brought(id, k,   path) {
+      path = PLACE[id, k]
+      return path != "" && (path in BROUGHT) && BROUGHT[path] < id + 0
     }
-
-    function is_brought(word) { return word != "\035" && (base(word) in BROUGHT) }
 
     # Whether <id> runs something remote: as its program, its code, or its input.
     function runs_remote(id,   k, word, name) {
       name = NAME[id]
-      if (is_remote(WORD[id, 1]) || (WORD[id, 1] ~ /\// && is_brought(WORD[id, 1]))) return 1
+      if (is_remote(WORD[id, 1]) || (WORD[id, 1] ~ /\// && is_brought(id, 1))) return 1
       if (name == "eval") { for (k = 2; k <= COUNT[id]; k++) if (is_remote(WORD[id, k])) return 1; return 0 }
       if (name !~ /^((ba|z|da|k|a|fi)?sh|source|\.|python[0-9.]*|perl[0-9.]*|ruby|node|nodejs|php|deno|bun|lua|tclsh|osascript|pwsh)$/) return 0
       for (k = 2; k <= COUNT[id]; k++) {
@@ -97,35 +103,29 @@ core.guarantees.guards.remote-exec::runs_nothing_remote() {
           }
           continue
         }
-        return is_remote(word) || is_brought(word)
+        return is_remote(word) || is_brought(id, k)
       }
       if (name == "source" || name == ".") return 0
       if (is_remote(INPUT[id])) return 1
-      return takes_remote(PIPE[id], STAGE[id]) || takes_disguised(id)
+      return takes_remote(PIPE[id], STAGE[id])
     }
 
+    $1 == "D" { FOLDER = $2 }
     $1 == "G" { OUTER[$2] = $3 }
     $1 == "P" { TAKEN_PIPE[$2] = $3; TAKEN_STAGE[$2] = $4 }
     $1 == "I" { INPUT[$2] = INPUT[$2] $4 }
-    $1 == "O" { WRITTEN[++writes] = $3; WRITER[writes] = $2 }
+    $1 == "O" { WRITTEN[++writes] = place($3); WRITER[writes] = $2 }
     $1 == "C" {
       id = $2; GROUP[id] = $3; PIPE[id] = $4; STAGE[id] = $5
       PARENT[$4] = $6; PARENT_STAGE[$4] = $7; COUNT[id] = NF - 7
-      for (k = 8; k <= NF; k++) { KIND[id, k - 7] = substr($k, 1, 1); WORD[id, k - 7] = substr($k, 2) }
+      for (k = 8; k <= NF; k++) { WORD[id, k - 7] = substr($k, 2); PLACE[id, k - 7] = place(WORD[id, k - 7]) }
       NAME[id] = base(WORD[id, 1])
     }
 
     END {
-      for (id in NAME) {
-        if (!brings(id)) continue
-        for (k = 2; k <= COUNT[id]; k++) {
-          word = WORD[id, k]
-          if (word !~ /^-/) { sub(/[?#].*$/, "", word); BROUGHT[base(word)] = 1 }
-        }
-      }
       for (k = 1; k <= writes; k++) {
         id = WRITER[k]
-        if ((id in NAME) && gives_remote(PIPE[id], STAGE[id])) BROUGHT[base(WRITTEN[k])] = 1
+        if ((id in NAME) && gives_remote(PIPE[id], STAGE[id]) && !(WRITTEN[k] in BROUGHT)) BROUGHT[WRITTEN[k]] = id + 0
       }
       delete BROUGHT[""]
       for (id in NAME) if (runs_remote(id)) exit 1

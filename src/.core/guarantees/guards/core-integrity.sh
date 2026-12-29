@@ -2,9 +2,9 @@
 
 # coreIntegrity, a guarantee that can't be switched off: the model never
 # changes dotHey's core, takes dotHey's entries out of the harness's settings,
-# or changes the guards in hey.json. What a call says it writes is refused
-# here, before it runs; what a program changes on its own is found and put
-# back right after (protection.sh).
+# or changes the guards in hey.json. What a call surely writes is refused
+# here, before it runs; what can't be told beforehand is found and put back
+# right after (protection.sh).
 
 hey::use core.guarantees.calls core.guarantees.protection core.guarantees.documents
 
@@ -28,9 +28,8 @@ core.guarantees.guards.core-integrity::check() {
 # entry that runs it, or what watches over them, nor removes a folder that
 # holds them.
 core.guarantees.guards.core-integrity::allows() {
-  local use="$1" path="$2" real="$3" guarded
-  case "$use" in O | X) ;; *) return 0 ;; esac
-  [[ "/$path/" != *"$CALLS_UNKNOWN"*"/$DOTHEY_NAME/${CORE_DIR##*/}/"* ]] || return 1
+  local use="$1" real="$3" guarded
+  case "$use" in O | R | X) ;; *) return 0 ;; esac
   for guarded in "$CORE_DIR" "$ENTRY_FILE" "$PROTECTION_STATE"; do
     ! framework.helpers.fs::is_inside "$real" "$guarded" || return 1
     [ "$use" != X ] || ! framework.helpers.fs::is_inside "$guarded" "$real" || return 1

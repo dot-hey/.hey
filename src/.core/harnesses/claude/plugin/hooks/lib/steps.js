@@ -2,6 +2,7 @@
 // Code draws one row per call, and a call may make several steps, so the row
 // where a step starts holds the whole of it. Pure: calls in, steps out.
 
+import { BACKGROUND_VIEW, STARTED, isLaunched, taskName } from './background.js'
 import { plainText } from './card.js'
 import { mergedChanges, withChanges } from './changes.js'
 import { derive, reactionTo, rowOfCall } from './events.js'
@@ -29,6 +30,7 @@ export function stateOf({ input, output, isRunning, isErrored, isInterrupted }) 
 // as a shell call may hold several commands. A part never gives way to another
 // as the call goes on, so what was shown keeps its place and its title. A call
 // whose changes dotHey's watch put back ({ restored }: the files) ends with that.
+// One left in the background is told as that alone.
 export function partsOf(compiled, call, source) {
   const before = derive(compiled, 'tool', { tool: call.tool, input: call.input }, source)
   const result = { isError: call.isErrored, deny: call.deny, result: call.output }
@@ -53,6 +55,11 @@ export function partsOf(compiled, call, source) {
   if (call.deny) for (const part of parts.values()) part.outcome ??= { text: '', isError: true }
   const last = [...parts.values()].at(-1)
   if (call.isInterrupted && last) last.outcome = { text: 'Interrupted', isError: true, from: last.from }
+  if (!call.isRunning && !call.isErrored && isLaunched(call.output)) {
+    const known = before.length ? [...parts.values()].find((part) => part.title)?.title : ''
+    parts.clear()
+    parts.set(BACKGROUND_VIEW, launchedPart(call, known))
+  }
   if (call.restored) {
     if (!parts.size) plain(compiled, parts, call)
     const changed = [...parts.values()].at(-1)
@@ -72,6 +79,10 @@ export function restoredIn(contexts) {
 }
 
 const newPart = (call) => ({ title: '', service: '', target: '', view: '', from: FOCUSED, details: [], sources: [], items: [], changes: new Map(), outcome: null, isRunning: Boolean(call.isRunning) })
+
+// The part of a <call> whose work goes on in the background, <known> being
+// dotHey's title for it.
+const launchedPart = (call, known) => ({ ...newPart(call), title: STARTED, target: taskName(call.input, known), view: BACKGROUND_VIEW, details: [plainText(call.input?.command)].filter(Boolean) })
 
 // What names a part, from its <row>.
 const nameOf = (row, from) => ({ title: plainText(row.title), service: plainText(row.service), target: plainText(row.target), from: from || FOCUSED, view: row.view || '' })
